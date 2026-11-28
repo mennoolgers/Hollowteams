@@ -38,6 +38,8 @@
     slides: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>',
     brb: '<path d="M9 6v12M15 6v12"/>',
     poll: '<path d="M5 20V11M12 20V5M19 20v-6"/>',
+    quiz: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.3M12 17v.01"/>',
+    rating: '<path d="M4 16h16"/><circle cx="14" cy="16" r="2.5"/><path d="M6 12v-2M10 12V8M14 11V6M18 12V9"/>',
     words: '<path d="M4 9h7M4 14h11M4 19h6"/><path d="M15 5h5M17 10h3"/>',
     people: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.8 14.2c2.3.1 4 1.6 4.6 4.3"/>',
     map: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
@@ -53,11 +55,11 @@
 
   const GROUPS = [
     ["Scenes", ["preshow", "slides", "brb"]],
-    ["Moments", ["poll", "map", "words"]],
+    ["Moments", ["poll", "quiz", "rating", "map", "words"]],
     ["Overlays", ["countdown", "logo", "people"]],
   ];
   const KIND = { preshow: "Countdown + music", slides: "Scene", brb: "Scene", 
-                 poll: "Chat answers", map: "Chat places", words: "Chat words", logo: "Overlay", people: "Live count" };
+                 poll: "Chat answers", map: "Chat places", words: "Chat words", quiz: "A to D answers", rating: "1 to 10 scale", logo: "Overlay", people: "Live count" };
   const PRESETS = [3, 5, 10, 15];
 
   // ---- building the parts that depend on the effect list ----------------------
@@ -147,6 +149,8 @@
     renderPoll();
     renderMap();
     renderWords();
+    renderQuiz();
+    renderRating();
     renderPeople();
     renderTimeline();
     renderChat();
@@ -265,6 +269,42 @@
     $("chatText").textContent = reading ? S.chat.charAt(0).toUpperCase() + S.chat.slice(1) : (S.chat ? "Chat: " + S.chat : "Chat reader off");
   }
 
+  function renderQuiz() {
+    const q = S.quiz;
+    $("quizCard").hidden = !q;
+    if (!q) return;
+    const sel = $("quizSel");
+    const opts = q.questions.map((t, i) => (i + 1) + ". " + t).join("\n");
+    if (sel.dataset.opts !== opts) {
+      sel.dataset.opts = opts;
+      sel.innerHTML = q.questions.map((t, i) => '<option value="' + (i + 1) + '">' + (i + 1) + ". " + esc(t) + "</option>").join("");
+    }
+    if (document.activeElement !== sel) sel.value = String(q.index + 1);
+    $("quizVotes").textContent = q.votes;
+    const total = Math.max(1, q.counts.reduce((a, b) => a + b, 0));
+    const html = q.answers.map((a, i) => '<li class="' + (q.revealed && i === q.correct ? "is-right" : "") + '"><i class="fill" style="width:' +
+      Math.round(100 * q.counts[i] / total) + '%"></i><span>' + "ABCDEF"[i] + ". " + esc(a) + (i === q.correct ? " ✓" : "") +
+      "</span><b>" + q.counts[i] + "</b></li>").join("");
+    if ($("quizRows").innerHTML !== html) $("quizRows").innerHTML = html;
+    $("quizReveal").textContent = q.revealed ? "Hide answer" : "Reveal answer";
+    $("quizRight").textContent = q.revealed ? (q.rightCount ? "Right (" + q.rightCount + "): " + q.right.join(", ") : "Nobody had it right.") :
+      (q.on ? "People type A, B, C or D in the chat. ✓ marks the right answer (only you see it here)." :
+       "Quiz is off. Switch it on in Effects, a scene or the Stream Deck.");
+  }
+
+  function renderRating() {
+    const r = S.rating;
+    $("ratingCard").hidden = !r;
+    if (!r) return;
+    $("ratingQ").textContent = r.question;
+    $("ratingAvg").textContent = r.average === null ? "?" : r.average.toFixed(1);
+    $("ratingN").textContent = r.answers;
+    $("ratingBefore").textContent = r.before ? "Round " + r.round + ". Before: " + Number(r.before.avg).toFixed(1) +
+      " (" + r.before.n + " answers)" + (r.average !== null ? ", change " + (r.average - r.before.avg >= 0 ? "+" : "") +
+      (r.average - r.before.avg).toFixed(1) : "") + "." :
+      "Ask again later with “Ask again (compare)” to show the change.";
+  }
+
   function renderWords() {
     const w = S.words;
     $("wordsCard").hidden = !w;
@@ -320,6 +360,13 @@
   $("pollReset").addEventListener("click", () => press("/effect/poll/reset"));
   $("mapReset").addEventListener("click", () => press("/effect/map/reset"));
   $("wordsNext").addEventListener("click", () => press("/effect/words/next"));
+  $("quizReveal").addEventListener("click", () => press("/effect/quiz/reveal"));
+  $("quizNext").addEventListener("click", () => press("/effect/quiz/next"));
+  $("quizReset").addEventListener("click", () => press("/effect/quiz/reset"));
+  $("quizSel").addEventListener("change", (e) => press("/effect/quiz/go?n=" + e.target.value));
+  $("ratingAgain").addEventListener("click", () => press("/effect/rating/again"));
+  $("ratingNext").addEventListener("click", () => press("/effect/rating/next"));
+  $("ratingReset").addEventListener("click", () => press("/effect/rating/reset"));
   $("wordsReset").addEventListener("click", () => press("/effect/words/reset"));
   const addWord = () => {
     const v = $("wordsAdd").value.trim();
@@ -456,7 +503,7 @@
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const cur = () => ED && ED.timeline.scenes[ED.sel];
   function blankScene(name) {
-    return { name: name, show: [], fire: [], slides: { deck: "", slide: 1 }, map: { area: "" }, words: { question: "" }, poll: { question: "" },
+    return { name: name, show: [], fire: [], slides: { deck: "", slide: 1 }, map: { area: "" }, words: { question: "" }, quiz: { n: 0 }, rating: { question: "", again: false }, poll: { question: "" },
              countdown: { minutes: (S && S.timerMinutes) || 5 }, question: "",
              preshow: { minutes: 5, at: "", style: "", event: "", tagline: "", details: "", presenter: "", time_slot: "", agenda: "" } };
   }
@@ -515,6 +562,18 @@
     $("scPoll").hidden = !sc.show.includes("poll");
     $("scMap").hidden = !sc.show.includes("map");
     $("scWords").hidden = !sc.show.includes("words");
+    $("scQuiz").hidden = !sc.show.includes("quiz");
+    $("scRating").hidden = !sc.show.includes("rating");
+    sc.quiz = Object.assign({ n: 0 }, sc.quiz || {});
+    sc.rating = Object.assign({ question: "", again: false }, sc.rating || {});
+    const qs = (S.quiz && S.quiz.questions) || [];
+    const qsel = $("scQuizN");
+    const qopts = '<option value="0">Keep the current question</option>' +
+      qs.map((t, i) => '<option value="' + (i + 1) + '">' + (i + 1) + ". " + esc(t) + "</option>").join("");
+    if (qsel.innerHTML !== qopts) qsel.innerHTML = qopts;
+    setVal("scQuizN", String(sc.quiz.n || 0));
+    setVal("scRatingQ", sc.rating.question);
+    setVal("scRatingAgain", sc.rating.again ? "again" : "");
     sc.words = Object.assign({ question: "" }, sc.words || {});
     setVal("scWordsQ", sc.words.question);
     sc.map = Object.assign({ area: "" }, sc.map || {});
@@ -583,6 +642,9 @@
   $("scQuestion").addEventListener("input", (e) => { cur().poll.question = e.target.value; });
   $("scMapArea").addEventListener("change", (e) => { cur().map.area = e.target.value; });
   $("scWordsQ").addEventListener("input", (e) => { cur().words.question = e.target.value; });
+  $("scQuizN").addEventListener("change", (e) => { cur().quiz.n = parseInt(e.target.value, 10) || 0; });
+  $("scRatingQ").addEventListener("input", (e) => { cur().rating.question = e.target.value; });
+  $("scRatingAgain").addEventListener("change", (e) => { cur().rating.again = e.target.value === "again"; });
   $("scMinutes").addEventListener("input", (e) => { cur().countdown.minutes = parseFloat(e.target.value) || 5; });
   $("scQuestionMode").addEventListener("change", (e) => { cur().question = e.target.value; });
   $("scPreMinutes").addEventListener("input", (e) => { cur().preshow.minutes = parseFloat(e.target.value) || 5; });

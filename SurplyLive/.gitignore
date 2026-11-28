@@ -16,3 +16,4 @@ music/*
 !music/README.txt
 config.yaml.bak
 people_probe.txt
+ratings.json

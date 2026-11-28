@@ -94,6 +94,14 @@ class Timelines:
             slide = 1
         out["slides"] = {"deck": str(slides.get("deck") or "")[:200], "slide": slide}
         area = str((scene.get("map") or {}).get("area") or "").lower()
+        quiz = scene.get("quiz") or {}
+        try:
+            quiz_n = max(0, min(99, int(quiz.get("n") or 0)))
+        except (TypeError, ValueError):
+            quiz_n = 0
+        out["quiz"] = {"n": quiz_n}
+        rating = scene.get("rating") or {}
+        out["rating"] = {"question": str(rating.get("question") or "").strip()[:120], "again": bool(rating.get("again"))}
         out["words"] = {"question": str((scene.get("words") or {}).get("question") or "").strip()[:120]}
         out["map"] = {"area": area if area in ("europe", "world", "netherlands") else ""}
         out["poll"] = {"question": str((scene.get("poll") or {}).get("question") or "").strip()[:200]}

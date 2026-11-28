@@ -176,6 +176,14 @@ h2 { margin: 0; font-family: "Space Grotesk", Inter, sans-serif; font-size: 16px
   background: var(--raised); color: var(--text); padding: 0 12px; font: inherit; font-size: 13px; }
 #mapAddPlace:focus { outline: 2px solid var(--accent, #6FA8DC); outline-offset: 1px; }
 #mapSeg { align-self: flex-start; }
+.quiz-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.quiz-rows li { position: relative; display: flex; justify-content: space-between; gap: 10px; font-size: 13px;
+  padding: 7px 10px; border-radius: 8px; background: rgba(148,178,209,0.08); overflow: hidden; }
+.quiz-rows li .fill { position: absolute; inset: 0 auto 0 0; background: rgba(111,168,220,0.28); transition: width .4s; }
+.quiz-rows li.is-right .fill { background: rgba(62,200,120,0.45); }
+.quiz-rows li span, .quiz-rows li b { position: relative; }
+.quiz-rows li b { font-variant-numeric: tabular-nums; }
+.field select#quizSel { width: 100%; }
 .map-empty { margin: 0; font-size: 13px; opacity: .7; }
 .poll-q { margin: 0; font-size: 15px; font-weight: 600; }
 .bars { display: flex; flex-direction: column; gap: 6px; }

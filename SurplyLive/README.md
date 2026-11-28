@@ -104,6 +104,48 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Quiz and rating scale (version 3.4)
+
+### Quiz (multiple choice)
+Switch on **Quiz** (Effects → Moments, a scene, or the Stream Deck). A card beside you shows the
+question with answers A to D; people type a letter in the chat and the bars grow live.
+Press **Reveal**: the right answer turns green with a check, the others fade, and the people who
+got it right are named, fastest first ("Ana, Sophie, Lena and 9 more"). Top right shows "8/14 right".
+
+* Accepted: "C", "c", "C!", "Answer: C", "C) because..." and the answer typed out ("About 30%").
+  A lowercase "a" at the start of a sentence ("a great question") is not a vote.
+* One vote per person; a new letter changes it, until you reveal.
+* Questions, answers (2 to 6) and the right letter are in `config.yaml` → `quiz:` → `questions:`.
+  The window's Quiz card shows which answer is right (only you see that), lets you pick a question,
+  and has Reveal, Next question and Clear. A timeline scene can pick a question number.
+
+| Stream Deck key | URL | Icon |
+|---|---|---|
+| Show / hide the quiz | `http://127.0.0.1:8765/effect/quiz` | `quiz.png` |
+| Reveal the answer (again: hide it) | `http://127.0.0.1:8765/effect/quiz/reveal` | `quiz-reveal.png` |
+| Next question | `http://127.0.0.1:8765/effect/quiz/next` | `quiz-next.png` |
+| Question 3 | `http://127.0.0.1:8765/effect/quiz/go?n=3` | |
+
+### Rating scale
+Switch on **Rating** and ask "How confident are you about AI at work, 1 to 10?". People type a
+number; the big average glides along a coloured slider, with small bars showing how the answers
+are spread.
+
+* **Ask again (compare):** at the end of your talk, press it. The first round stays on the slider
+  as a faint "Before 4.7" marker, the cloud of answers starts empty, and next to the new average
+  a chip shows the change ("+3.0 since before"). In a timeline scene choose "Ask again and compare".
+* The last round of each question is remembered in `ratings.json`, so the comparison still works
+  if SurplyLive was restarted in between. **Clear** in the window forgets it.
+* "7", "7/10", "7.5" all count; long messages with numbers in them do not.
+* Questions, the range and the words at both ends: `config.yaml` → `rating:`.
+
+| Stream Deck key | URL | Icon |
+|---|---|---|
+| Show / hide the rating | `http://127.0.0.1:8765/effect/rating` | `rating.png` |
+| Ask again and compare | `http://127.0.0.1:8765/effect/rating/again` | `rating-again.png` |
+| Next question | `http://127.0.0.1:8765/effect/rating/next` | |
+| With your own question | `http://127.0.0.1:8765/effect/rating?text=How%20energetic%20do%20you%20feel%3F` | |
+
 ## Word cloud and people count (version 3.3)
 
 ### Word cloud

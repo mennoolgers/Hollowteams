@@ -146,6 +146,33 @@
           <button id="pollReset" class="ghost grow">Reset votes</button>
         </div>
       </section>
+      <section id="quizCard" class="panel" aria-labelledby="quiz-h" hidden>
+        <div class="row between">
+          <h2 id="quiz-h">Quiz</h2>
+          <span class="map-count"><strong id="quizVotes">0</strong> answers</span>
+        </div>
+        <label class="field"><select id="quizSel" aria-label="Quiz question"></select></label>
+        <ol id="quizRows" class="quiz-rows"></ol>
+        <p id="quizRight" class="map-empty"></p>
+        <div class="row">
+          <button id="quizReveal" class="soft grow">Reveal answer</button>
+          <button id="quizNext" class="soft grow">Next question</button>
+          <button id="quizReset" class="ghost">Clear</button>
+        </div>
+      </section>
+      <section id="ratingCard" class="panel" aria-labelledby="rating-h" hidden>
+        <div class="row between">
+          <h2 id="rating-h">Rating</h2>
+          <span class="map-count"><strong id="ratingAvg">?</strong> average · <span id="ratingN">0</span> answers</span>
+        </div>
+        <p id="ratingQ" class="poll-q"></p>
+        <p id="ratingBefore" class="map-empty"></p>
+        <div class="row">
+          <button id="ratingAgain" class="soft grow">Ask again (compare)</button>
+          <button id="ratingNext" class="soft grow">Next question</button>
+          <button id="ratingReset" class="ghost">Clear</button>
+        </div>
+      </section>
       <section id="wordsCard" class="panel" aria-labelledby="words-h" hidden>
         <div class="row between">
           <h2 id="words-h">Word cloud</h2>
@@ -247,6 +274,13 @@
       </div>
       <div id="scPoll" class="sub" hidden>
         <label class="col grow"><span>Poll question</span><input id="scQuestion" type="text" maxlength="200" placeholder="Empty: the next question from your settings"></label>
+      </div>
+      <div id="scQuiz" class="sub" hidden>
+        <label class="col grow"><span>Quiz question</span><select id="scQuizN"></select></label>
+      </div>
+      <div id="scRating" class="sub" hidden>
+        <label class="col grow"><span>Rating question</span><input id="scRatingQ" type="text" maxlength="120" placeholder="Empty: keep the current question"></label>
+        <label class="col"><span>Compare</span><select id="scRatingAgain"><option value="">First time</option><option value="again">Ask again and compare</option></select></label>
       </div>
       <div id="scWords" class="sub" hidden>
         <label class="col grow"><span>Word cloud question</span><input id="scWordsQ" type="text" maxlength="120" placeholder="Empty: keep the current question"></label>

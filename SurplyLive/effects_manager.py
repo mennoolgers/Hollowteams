@@ -52,7 +52,7 @@ class EffectsManager:
                  "scene": bool(getattr(self.effects[n], "scene_option", True))} for n in self.button_order()]
 
     def button_order(self) -> list:
-        preferred = ["slides", "poll", "map", "words", "countdown", "logo", "people", "brb", "preshow"]
+        preferred = ["slides", "poll", "quiz", "rating", "map", "words", "countdown", "logo", "people", "brb", "preshow"]
         return [n for n in preferred if n in self.effects] + \
                sorted(n for n in self.effects if n not in preferred)
 
@@ -116,6 +116,20 @@ class EffectsManager:
                         fx.set(True, now, {"text": question} if question else {})
                     elif question and question != fx.question:
                         fx.handle("next", now, {"text": question})
+                elif name == "quiz":
+                    n = int((scene.get("quiz") or {}).get("n") or 0)
+                    if n and n - 1 != fx.index % len(fx.questions):
+                        fx.handle("go", now, {"n": n})
+                    if not fx.is_on():
+                        fx.set(True, now, {})
+                elif name == "rating":
+                    cfg = scene.get("rating") or {}
+                    if cfg.get("question"):
+                        fx.handle("question", now, {"text": cfg["question"]})
+                    if cfg.get("again"):
+                        fx.handle("again", now, {})
+                    if not fx.is_on():
+                        fx.set(True, now, {})
                 elif name == "words":
                     question = str((scene.get("words") or {}).get("question") or "").strip()
                     if question:

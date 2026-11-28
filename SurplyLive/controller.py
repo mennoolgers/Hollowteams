@@ -14,7 +14,7 @@ from settings import CONFIG_FILE, HERE, load_config, load_state, save_state
 from timeline import Timelines
 from web import start_server
 
-VERSION = "3.3"
+VERSION = "3.4"
 
 
 class Controller:
@@ -54,7 +54,7 @@ class Controller:
 
         self.chat = None
         chat_cfg = self.config["chat"]
-        if any(n in self.effects.effects for n in ("poll", "map", "words", "people")) and (chat_cfg.get("zoom", True) or chat_cfg.get("teams", True)):
+        if any(n in self.effects.effects for n in ("poll", "map", "words", "people", "quiz", "rating")) and (chat_cfg.get("zoom", True) or chat_cfg.get("teams", True)):
             self.chat = ChatReaders(self._chat_message,
                                     zoom=chat_cfg.get("zoom", True), teams=chat_cfg.get("teams", True))
             self.chat.start()
@@ -75,7 +75,7 @@ class Controller:
         if history:
             return                          # was already in the chat: never a poll answer
         print(f"chat: {voter or name!r} wrote {text[:60]!r}", flush=True)   # visible in surplylive.log
-        for listener in ("poll", "map", "words"):    # yes/no answers, places, words for the cloud
+        for listener in ("poll", "map", "words", "quiz", "rating"):   # answers for each chat activity
             self.effects.command(listener, "chat", {"name": name, "text": text, "voter": voter or name})
 
     # ---- chat questions on screen -------------------------------------------------
@@ -292,6 +292,10 @@ class Controller:
             data["poll"] = fx["poll"].summary()
         if "words" in fx:
             data["words"] = fx["words"].summary()
+        if "quiz" in fx:
+            data["quiz"] = fx["quiz"].summary()
+        if "rating" in fx:
+            data["rating"] = fx["rating"].summary()
         if "people" in fx:
             data["people"] = fx["people"].summary()
         if "map" in fx:
@@ -331,6 +335,10 @@ class Controller:
             scene["map"] = {"area": fx["map"].area}
         if "words" in fx:
             scene["words"] = {"question": fx["words"].question}
+        if "quiz" in fx:
+            scene["quiz"] = {"n": fx["quiz"].index + 1}
+        if "rating" in fx:
+            scene["rating"] = {"question": fx["rating"].question, "again": False}
         return self.timelines.clean_scene(scene)
 
     def open_path(self, what):

@@ -218,6 +218,36 @@ def main():
             d.polygon([(114 * k, 66 * k), (120 * k, 78 * k), (108 * k, 78 * k)], fill=white)
         label(img, text, white); finish(img, name)
 
+    # Quiz: four answer bars with letters; Reveal shows the green one with a check
+    for name, text in (("quiz", "Quiz"), ("quiz-reveal", "Reveal"), ("quiz-next", "Next quiz")):
+        img = base(c); d = ImageDraw.Draw(img)
+        widths = (34, 52, 70, 26)
+        for i, (letter, bw) in enumerate(zip("ABCD", widths)):
+            y = 18 + i * 19
+            right = name == "quiz-reveal" and letter == "C"
+            d.rounded_rectangle((26 * k, y * k, 118 * k, (y + 15) * k), 4 * k, fill=(*rgb(c["deep"]), 255))
+            d.rounded_rectangle((26 * k, y * k, (40 + bw) * k, (y + 15) * k), 4 * k,
+                                fill=(62, 200, 120) if right else (*rgb(c["accent"]), 255))
+            d.text((33 * k, (y + 7.5) * k), "✓" if right else letter, font=font(11, "Bold"), fill=white, anchor="mm")
+        if name == "quiz-next":
+            d.line((104 * k, 84 * k, 114 * k, 92 * k, 104 * k, 100 * k), fill=white, width=4 * k, joint="curve")
+        label(img, text, white); finish(img, name)
+
+    # Rating: a coloured slider with a knob; Again shows a faint "before" knob too
+    for name, text in (("rating", "Rating"), ("rating-again", "Ask again")):
+        img = base(c); d = ImageDraw.Draw(img)
+        d.text((72 * k, 34 * k), "7.4", font=font(26, "Bold"), fill=white, anchor="mm")
+        for i in range(84):
+            t = i / 83
+            col = tuple(int(a + (b - a) * min(1, t * 2)) for a, b in zip((224, 122, 95), (233, 196, 106))) if t < 0.5 else \
+                tuple(int(a + (b - a) * (t - 0.5) * 2) for a, b in zip((233, 196, 106), (62, 200, 120)))
+            d.line(((30 + i) * k, 66 * k, (30 + i) * k, 72 * k), fill=col, width=k + 1)
+        if name == "rating-again":
+            d.ellipse((50 * k, 62 * k, 64 * k, 76 * k), fill=(*rgb(c["deep"]), 255), outline=(170, 190, 210), width=2 * k)
+        d.ellipse((84 * k, 61 * k, 100 * k, 77 * k), fill=white)
+        d.ellipse((88 * k, 65 * k, 96 * k, 73 * k), fill=(120, 200, 110))
+        label(img, text, white); finish(img, name)
+
     # People in the call: live dot, two heads and a number
     img = glow_spot(base(c), (30, 18, 114, 90), (62, 220, 129), alpha=45)
     d = ImageDraw.Draw(img)
