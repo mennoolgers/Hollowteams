@@ -203,7 +203,7 @@ is needed. (BarRaider's API Ninja plugin is Windows-only, so it does not apply t
 | Logo | `http://127.0.0.1:8765/effect/logo` | `logo.png` |
 | Warm glow | `http://127.0.0.1:8765/effect/glow` | `glow.png` |
 | Back in a moment | `http://127.0.0.1:8765/effect/brb` | `brb.png` |
-| Clear all | `http://127.0.0.1:8765/clear` | `clear.png` |
+| Clear all | `http://127.0.0.1:8765/clear` | `clear.png`, or the green `me.png` ("Me": back to just your camera) |
 
 Extra ideas: a "10 min" countdown key with `http://127.0.0.1:8765/effect/countdown?minutes=10`,
 or a key that always shows one phrase: `http://127.0.0.1:8765/effect/keyword?text=Well%20done`.

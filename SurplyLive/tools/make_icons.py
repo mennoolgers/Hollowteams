@@ -280,6 +280,20 @@ def main():
     for name in presentations:
         finish(presentation_icon(tc, name), "presentation-" + re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-"))
 
+    # "Me": clear every effect, back to just the camera. Emerald, its own colour.
+    mc = {"primary": "#14B88C", "deep": "#053F33", "accent": "#B9F2E0", "text": "#FFFFFF"}
+    mint, forest = rgb(mc["accent"]), rgb(mc["deep"])
+    img = glow_spot(base(mc), (36, 12, 108, 84), (255, 255, 255), blur=14, alpha=90)
+    d = ImageDraw.Draw(img)
+    # camera frame corners
+    for (x, y, dx, dy) in ((26, 20, 1, 1), (118, 20, -1, 1), (26, 98, 1, -1), (118, 98, -1, -1)):
+        d.line([(x * k, (y + 14 * dy) * k), (x * k, y * k), ((x + 14 * dx) * k, y * k)],
+               fill=mint, width=5 * k, joint="curve")
+    # you
+    d.ellipse((56 * k, 30 * k, 88 * k, 62 * k), fill=white)
+    d.pieslice((40 * k, 66 * k, 104 * k, 130 * k), 180, 360, fill=white)
+    label(img, "Me", white); finish(img, "me")
+
     print(f"Icons saved in {OUT}")
 
 
