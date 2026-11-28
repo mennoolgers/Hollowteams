@@ -14,7 +14,7 @@ from settings import CONFIG_FILE, HERE, load_config, load_state, save_state
 from timeline import Timelines
 from web import start_server
 
-VERSION = "3.0"
+VERSION = "3.0.1"
 
 
 class Controller:
@@ -34,6 +34,7 @@ class Controller:
         self.queue = []                     # selected message ids, in the order you chose them
         self._chat_lock = threading.Lock()
         self.webview = None                 # set by app.py when a native window is used
+        self._map_seen = None               # last map (Europe / World / Netherlands) seen
         self.camera_list = []
         self.camera_name = None
         self.permission = cameras.camera_permission()
@@ -43,7 +44,7 @@ class Controller:
 
         self._apply_saved_slide_choices()
         if "map" in self.effects.effects and self.state.get("map_area"):
-            self.effects.command("map", "area", {"name": self.state["map_area"]})
+            self.effects.command("map", "choose", {"name": self.state["map_area"]})
         self.timelines = Timelines(self.effects, self.state)
         self.timelines.on_question = self.scene_question
         self.refresh_cameras(select=self.state.get("camera_name"))
@@ -214,7 +215,7 @@ class Controller:
             return False
         self.state["map_area"] = area
         save_state(self.state)
-        self.effects.command("map", "area", {"name": area})
+        self.effects.command("map", "choose", {"name": area})
         return True
 
     def slide_option(self, key, value):
@@ -285,6 +286,12 @@ class Controller:
             data["poll"] = fx["poll"].summary()
         if "map" in fx:
             data["map"] = fx["map"].summary()
+            area = data["map"]["area"]                 # changed by a Stream Deck key or a scene: remember it
+            if area != self._map_seen:
+                if self._map_seen is not None and area != self.state.get("map_area"):
+                    self.state["map_area"] = area
+                    save_state(self.state)
+                self._map_seen = area
         data["timeline"] = self.timelines.summary()
         fx_highlight = fx.get("highlight")
         if fx_highlight is not None and not fx_highlight.is_on() and self.highlighted is not None \

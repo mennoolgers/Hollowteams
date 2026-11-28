@@ -131,7 +131,7 @@ counted at the top right ("+3 outside this map") and appear when you switch to a
 
 | Stream Deck key | URL | Icon |
 |---|---|---|
-| Europe map | `http://127.0.0.1:8765/effect/map/area?name=europe` | `map-europe.png` |
+| Europe map (shows it; press again to hide) | `http://127.0.0.1:8765/effect/map/area?name=europe` | `map-europe.png` |
 | World map | `http://127.0.0.1:8765/effect/map/area?name=world` | `map-world.png` |
 | Netherlands map | `http://127.0.0.1:8765/effect/map/area?name=netherlands` | `map-netherlands.png` |
 | Show the map with a choice | `http://127.0.0.1:8765/effect/map?area=world` | `map.png` |

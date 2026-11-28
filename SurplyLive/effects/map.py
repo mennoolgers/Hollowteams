@@ -6,7 +6,7 @@ Three maps: Europe, the whole world, or the Netherlands (towns and villages).
 Web addresses (Stream Deck):
   /effect/map                       show / hide the map
   /effect/map?area=world            show it with the world map (also europe, netherlands)
-  /effect/map/area?name=netherlands switch to another map
+  /effect/map/area?name=netherlands show that map (press again to hide it)
   /effect/map/reset                 remove all pins
   /effect/map/add?name=Ana&place=Lyon     add a person by hand (also handy for testing)
 
@@ -317,7 +317,15 @@ class Map(Effect):
             self.inbox = [m for m in self.inbox if now - m[0] < max(self.lookback, 10)][-400:]
             if self.fade.on:
                 self._take_inbox(now)
-        elif action == "area":
+        elif action == "area":                     # Stream Deck key: this map, shown (again: hidden)
+            new = area_name(options.get("name") or options.get("area"), self.area)
+            if self.fade.on and new == self.area:
+                self.set(False, now)
+            else:
+                self._set_area(new, now)
+                if not self.fade.on:
+                    self.set(True, now, {})
+        elif action == "choose":                   # the window's Europe / World / Netherlands switch
             self._set_area(options.get("name") or options.get("area"), now)
         elif action == "reset":
             self.people.clear()

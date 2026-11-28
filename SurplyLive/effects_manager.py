@@ -119,7 +119,7 @@ class EffectsManager:
                 elif name == "map":
                     area = (scene.get("map") or {}).get("area")
                     if area:
-                        fx.handle("area", now, {"name": area})
+                        fx.handle("choose", now, {"name": area})
                     if not fx.is_on():
                         fx.set(True, now, {})
                 elif name == "preshow":
