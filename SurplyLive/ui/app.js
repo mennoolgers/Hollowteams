@@ -41,6 +41,7 @@
     poll: '<path d="M5 20V11M12 20V5M19 20v-6"/>',
     countdown: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/>',
     logo: '<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="6" y="7" width="5" height="5" rx="1"/>',
+    highlight: '<path d="M4 5h16v11H9l-5 4z"/><path d="M12 8.5v.01M12 11v2"/>',
     glow: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     other: '<path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/>',
   };
@@ -311,6 +312,7 @@
   function describe(sc) {
     const parts = sc.show.map(titleOf);
     if (sc.fire.length) parts.push("plays " + sc.fire.map(titleOf).join(", "));
+    if (sc.question) parts.push({ latest: "shows the latest chat question", next: "shows the next selected question", hide: "hides the chat question" }[sc.question]);
     return parts.length ? parts.join(", ") : "Just you, no effects";
   }
 
@@ -332,7 +334,7 @@
         b.innerHTML = '<span class="badge"></span><span class="num"></span><span class="nm"></span><span class="chips"></span>';
         b.querySelector(".num").textContent = "SCENE " + (i + 1);
         b.querySelector(".nm").textContent = sc.name;
-        b.querySelector(".chips").innerHTML = sc.show.concat(sc.fire).map(svgSmall).join("");
+        b.querySelector(".chips").innerHTML = sc.show.concat(sc.fire).concat(sc.question && sc.question !== "hide" ? ["highlight"] : []).map(svgSmall).join("");
         b.title = describe(sc);
         b.addEventListener("click", () => press("/timeline/go?n=" + (i + 1)));
         strip.appendChild(b);
@@ -375,7 +377,7 @@
   const cur = () => ED && ED.timeline.scenes[ED.sel];
   function blankScene(name) {
     return { name: name, show: [], fire: [], slides: { deck: "", slide: 1 }, poll: { question: "" },
-             countdown: { minutes: (S && S.timerMinutes) || 5 }, keyword: "" };
+             countdown: { minutes: (S && S.timerMinutes) || 5 }, keyword: "", question: "" };
   }
   async function captureLook() {
     try { return await (await fetch("/api/timeline/capture", { cache: "no-store" })).json(); }
@@ -441,6 +443,7 @@
     setVal("scQuestion", sc.poll.question);
     setVal("scMinutes", sc.countdown.minutes);
     setVal("scKeywordText", sc.keyword);
+    setVal("scQuestionMode", sc.question || "");
     $("scUp").disabled = ED.sel === 0;
     $("scDown").disabled = ED.sel === tl.scenes.length - 1;
   }
@@ -481,6 +484,7 @@
   $("scQuestion").addEventListener("input", (e) => { cur().poll.question = e.target.value; });
   $("scMinutes").addEventListener("input", (e) => { cur().countdown.minutes = parseFloat(e.target.value) || 5; });
   $("scKeywordText").addEventListener("input", (e) => { cur().keyword = e.target.value; });
+  $("scQuestionMode").addEventListener("change", (e) => { cur().question = e.target.value; });
 
   $("edAdd").addEventListener("click", () => {
     const scenes = ED.timeline.scenes;
@@ -595,29 +599,39 @@
         b.querySelector(".who").textContent = m.name + (m.source ? "  ·  " + (m.source === "teams" ? "Teams" : "Zoom") : "");
         b.querySelector(".when").textContent = m.time;
         b.querySelector(".what").textContent = m.text;
-        b.title = "Show this message on screen";
-        b.addEventListener("click", () => {
-          if (S && S.highlighted === m.id) post("/api/chat/hide");
-          else post("/api/chat/highlight", { id: m.id });
-        });
+        b.title = "Select this message for the screen (click again to deselect)";
+        b.addEventListener("click", () => post("/api/chat/select", { id: m.id }));
         li.appendChild(b);
         list.appendChild(li);
       }
       if (nearBottom || !list.dataset.scrolled) { list.scrollTop = list.scrollHeight; list.dataset.scrolled = "1"; }
     }
+    const queue = S.queue || [];
+    $("chatNext").textContent = S.highlighted && queue.length < 2 && queue.includes(S.highlighted)
+      ? "Next question (none left)" : "Next question";
     list.querySelectorAll(".msg").forEach((b) => {
-      const on = Number(b.dataset.id) === S.highlighted;
+      const id = Number(b.dataset.id);
+      const on = id === S.highlighted;
+      const pos = queue.indexOf(id);
       b.setAttribute("aria-pressed", on ? "true" : "false");
-      let tag = b.querySelector(".tag");
-      if (on && !tag) {
+      b.classList.toggle("queued", pos >= 0 && !on);
+      const top = b.querySelector(".top");
+      let tag = b.querySelector(".tag, .num");
+      const label = on ? "ON SCREEN" : pos >= 0 ? String(pos + 1) : "";
+      if (label && !tag) {
         tag = document.createElement("span");
-        tag.className = "tag";
-        tag.textContent = "ON SCREEN";
-        b.querySelector(".top").insertBefore(tag, b.querySelector(".when"));
-      } else if (!on && tag) tag.remove();
+        top.insertBefore(tag, b.querySelector(".when"));
+      }
+      if (tag && !label) tag.remove();
+      else if (tag) {
+        tag.className = on ? "tag" : "num";
+        tag.textContent = label;
+        tag.title = on ? "On screen now" : "Number " + (pos + 1) + " in your queue";
+      }
     });
   }
   $("chatHide").addEventListener("click", () => post("/api/chat/hide"));
+  $("chatNext").addEventListener("click", () => post("/api/chat/next"));
   $("chatPop").addEventListener("click", async () => {
     let ok = false;
     try {

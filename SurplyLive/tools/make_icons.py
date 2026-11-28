@@ -226,6 +226,17 @@ def main():
             d.text((72 * k, 52 * k), "?", font=font(40, "Bold"), fill=rgb(c["primary"]), anchor="mm")
         label(img, text, white); finish(img, name)
 
+    # Next selected question: speech bubble with "?" and a gold forward arrow
+    img = glow_spot(base(c), (30, 16, 114, 92), accent, alpha=70)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((22 * k, 24 * k, 100 * k, 78 * k), 16 * k, fill=white)
+    d.polygon([(38 * k, 76 * k), (32 * k, 94 * k), (54 * k, 77 * k)], fill=white)
+    d.text((61 * k, 51 * k), "?", font=font(36, "Bold"), fill=rgb(c["primary"]), anchor="mm")
+    d.ellipse((92 * k, 60 * k, 124 * k, 92 * k), fill=gold)
+    d.line((100 * k, 76 * k, 114 * k, 76 * k), fill=rgb(c["deep"]), width=4 * k)
+    d.line((109 * k, 70 * k, 115 * k, 76 * k, 109 * k, 82 * k), fill=rgb(c["deep"]), width=4 * k, joint="curve")
+    label(img, "Next question", white); finish(img, "chat-next")
+
     # ---- Timeline keys: all hot pink, so they stand apart from the blue effect keys ----
     tc = {"primary": "#FF2E88", "deep": "#5C0632", "accent": "#FFC1DC", "text": "#FFFFFF"}
     pink, blush, plum = rgb(tc["primary"]), rgb(tc["accent"]), rgb(tc["deep"])

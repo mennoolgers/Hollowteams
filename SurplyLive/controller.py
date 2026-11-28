@@ -14,7 +14,7 @@ from settings import CONFIG_FILE, HERE, load_config, load_state, save_state
 from timeline import Timelines
 from web import start_server
 
-VERSION = "2.4"
+VERSION = "2.5"
 
 
 class Controller:
@@ -30,6 +30,9 @@ class Controller:
         self._feed_keys = set()
         self._feed_next = 0
         self.highlighted = None             # id of the message shown on screen
+        self._highlighted_at = 0.0
+        self.queue = []                     # selected message ids, in the order you chose them
+        self._chat_lock = threading.Lock()
         self.webview = None                 # set by app.py when a native window is used
         self.camera_list = []
         self.camera_name = None
@@ -40,6 +43,7 @@ class Controller:
 
         self._apply_saved_slide_choices()
         self.timelines = Timelines(self.effects, self.state)
+        self.timelines.on_question = self.scene_question
         self.refresh_cameras(select=self.state.get("camera_name"))
 
         self.port = self.config["server"]["port"]
@@ -70,12 +74,15 @@ class Controller:
         print(f"chat: {voter or name!r} wrote {text[:60]!r}", flush=True)   # visible in surplylive.log
         self.effects.command("poll", "chat", {"name": name, "text": text, "voter": voter or name})
 
-    # ---- highlighting a chat message --------------------------------------------
+    # ---- chat questions on screen -------------------------------------------------
+    # You select messages in the Chat panel; they wait in a queue in that order.
+    # "Next question" hides the one on screen (and drops it from the queue), then shows
+    # the new number 1. "Hide question" hides it and drops it from the queue.
     def highlight(self, message_id: int) -> bool:
         message = next((m for m in self.feed if m["id"] == message_id), None)
         if message is None or "highlight" not in self.effects.effects:
             return False
-        self.highlighted = message_id
+        self.highlighted, self._highlighted_at = message_id, time.time()
         self.effects.command("highlight", "show", {"name": message["name"], "text": message["text"]})
         return True
 
@@ -85,9 +92,48 @@ class Controller:
                 return self.highlight(message["id"])
         return False
 
+    def toggle_select(self, message_id: int) -> bool:
+        """Click in the Chat panel: put a message in the queue, or take it out again."""
+        if not any(m["id"] == message_id for m in self.feed):
+            return False
+        with self._chat_lock:
+            if message_id in self.queue:
+                self.queue.remove(message_id)
+                if message_id == self.highlighted:
+                    self._hide()
+            else:
+                self.queue.append(message_id)
+        return True
+
+    def next_question(self) -> bool:
+        with self._chat_lock:
+            if self.highlighted is not None:
+                if self.highlighted in self.queue:
+                    self.queue.remove(self.highlighted)
+                self._hide()
+            self.queue = [i for i in self.queue if any(m["id"] == i for m in self.feed)]
+            if not self.queue:
+                return False                 # nothing selected: nothing is shown
+            return self.highlight(self.queue[0])
+
     def hide_highlight(self):
+        with self._chat_lock:
+            if self.highlighted in self.queue:
+                self.queue.remove(self.highlighted)
+            self._hide()
+
+    def _hide(self):
         self.highlighted = None
         self.effects.command("highlight", "off")
+
+    def scene_question(self, what: str):
+        """A timeline scene can show the latest or next question, or hide it."""
+        if what == "latest":
+            self.highlight_latest(question_only=True)
+        elif what == "next":
+            self.next_question()
+        elif what == "hide":
+            self.hide_highlight()
 
     def open_chat_window(self) -> bool:
         """The Chat panel in its own small window (stays on top, so it can sit next to Teams)."""
@@ -223,10 +269,15 @@ class Controller:
             data["poll"] = fx["poll"].summary()
         data["timeline"] = self.timelines.summary()
         fx_highlight = fx.get("highlight")
-        if fx_highlight is not None and not fx_highlight.is_on():
-            self.highlighted = None          # hidden by Clear all, the Stream Deck, ...
+        if fx_highlight is not None and not fx_highlight.is_on() and self.highlighted is not None \
+                and time.time() - self._highlighted_at > 1.0:
+            with self._chat_lock:            # hidden by Clear all or the Me key: also deselect it
+                if self.highlighted in self.queue:
+                    self.queue.remove(self.highlighted)
+                self.highlighted = None
         data["chatFeed"] = list(self.feed)[-120:]
         data["highlighted"] = self.highlighted
+        data["queue"] = list(self.queue)
         data["nativeWindow"] = self.webview is not None
         return data
 

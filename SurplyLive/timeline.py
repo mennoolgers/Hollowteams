@@ -10,7 +10,8 @@ A scene looks like:
    "slides": {"deck": "Talk.pdf", "slide": 3},
    "poll": {"question": "Is this your first time here?"},
    "countdown": {"minutes": 5},
-   "keyword": "Curiosity"}
+   "keyword": "Curiosity",
+   "question": "latest"}                  # chat question: "", "latest", "next" or "hide"
 """
 import json
 import re
@@ -37,6 +38,7 @@ class Timelines:
             self._write(self._example())
         self.current = None
         self.index = -1                  # -1: not started yet; Next shows scene 1
+        self.on_question = None          # set by the controller: shows/hides chat questions
         names = self.names()
         self.select(self.state.get("timeline") if self.state.get("timeline") in names else names[0])
 
@@ -99,6 +101,8 @@ class Timelines:
             minutes = 5.0
         out["countdown"] = {"minutes": max(0.5, min(180.0, minutes))}
         out["keyword"] = str(scene.get("keyword") or "").strip()[:80]
+        question = str(scene.get("question") or "")
+        out["question"] = question if question in ("latest", "next", "hide") else ""
         return out
 
     # ---- choosing and moving ---------------------------------------------------
@@ -138,7 +142,10 @@ class Timelines:
 
     def apply(self, scene: dict):
         """Show a scene now (also used for 'Try it now' in the editor)."""
-        self.manager.command("scene", "apply", {"scene": self.clean_scene(scene)})
+        scene = self.clean_scene(scene)
+        self.manager.command("scene", "apply", {"scene": scene})
+        if scene["question"] and self.on_question is not None:
+            self.on_question(scene["question"])
 
     # ---- editing -----------------------------------------------------------------
     def save(self, timeline: dict, old_name: str = None):

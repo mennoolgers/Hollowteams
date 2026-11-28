@@ -149,11 +149,12 @@
         <div class="row between">
           <h2 id="chat-h">Chat</h2>
           <div class="row tight">
-            <button id="chatHide" class="danger small" hidden>Hide from screen</button>
+            <button id="chatNext" class="soft small" title="Hide the question on screen and show your next selected one">Next question</button>
+            <button id="chatHide" class="danger small" hidden>Hide</button>
             <button id="chatPop" class="ghost small" title="Open the chat in its own small window">Pop out</button>
           </div>
         </div>
-        <p class="hint" id="chatHint">Click a message to show it on screen. Click it again to hide it.</p>
+        <p class="hint" id="chatHint">Click questions to select them, in the order you want them. Next question shows them one by one.</p>
         <ol id="chatList" class="chat-list" aria-live="polite"></ol>
         <p id="chatEmpty" class="empty-chat">No chat messages yet. Open the meeting chat in Teams or Zoom.</p>
       </section>
@@ -208,6 +209,17 @@
       <div id="scFire" class="show-grid"></div>
       <div id="scKeyword" class="sub" hidden>
         <label class="col grow"><span>Key word text</span><input id="scKeywordText" type="text" maxlength="80" placeholder="Empty: the next word from your settings"></label>
+      </div>
+      <h3>Chat question when the scene starts</h3>
+      <div class="sub">
+        <label class="col grow"><span class="sr">Chat question</span>
+          <select id="scQuestionMode">
+            <option value="">Leave as it is</option>
+            <option value="latest">Show the latest question from the chat</option>
+            <option value="next">Show my next selected question</option>
+            <option value="hide">Hide the question</option>
+          </select>
+        </label>
       </div>
     </div>
   </div>

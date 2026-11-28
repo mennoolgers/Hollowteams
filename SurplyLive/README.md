@@ -77,26 +77,33 @@ reads whichever is in use; the status bar says e.g. **"Chat: reading the Teams c
 * If Teams changes its layout in an update, run **`run_teams_probe.command`** again and send
   `teams_chat_probe.txt` to your developer.
 
-## Chat panel and highlighted questions (version 2.4)
+## Chat panel and questions on screen (version 2.5)
 
 The **Chat** panel (right side of the window) lists every message from the Teams or Zoom meeting
-chat: name, time and text. Messages that were already there when SurplyLive found the chat are
-shown slightly dimmed (they never count as poll answers).
+chat. Messages that were already there when SurplyLive found the chat are slightly dimmed.
 
-* **Click a message** to show it on screen: a calm card at the bottom with the person's name,
-  photo (or initials) and the question. Click it again, or **Hide from screen**, to remove it.
-  Clicking another message swaps the card. Clear all also hides it; timeline scenes leave it alone.
-* **Pop out** opens the chat in its own small window that stays on top, so you can put it next
-  to Teams. Closing the main window closes it too.
-* **Photos:** Teams does not share participants' photos with other apps, so by default you see a
-  coloured circle with initials. For people you know, put a photo in the **`people`** folder,
-  named like they appear in the chat, e.g. `people/Ana Ribeiro.jpg`. Updates keep this folder.
+**Select questions, then bring them on screen one by one:**
+* **Click** messages to select them, in the order you want them: they get numbers 1, 2, 3...
+  Click again to deselect.
+* **Next question** (Stream Deck or the button in the panel): hides the question on screen and
+  deselects it, then shows the new number 1. With nothing selected, nothing is shown.
+* **Hide question**: hides the question on screen and deselects it; number 2 becomes number 1.
+* Clear all and the Me key also hide (and deselect) it. Timeline scenes leave it alone, unless the
+  scene says otherwise (below).
+* The card shows the person's name, photo or initials and the question, on a slightly
+  see-through background (`opacity` under `highlight:` in config.yaml, 0.5 to 1.0; default 0.85).
+* **Pop out** opens the chat in its own small window that stays on top.
+* **Photos:** Teams does not share participants' photos with other apps. Put photos of people you
+  know in the **`people`** folder, named like they appear in the chat (`people/Ana Ribeiro.jpg`).
+
+**In the timeline** (Edit → a scene → "Chat question when the scene starts"): leave as it is,
+show the latest question from the chat, show my next selected question, or hide the question.
 
 | Stream Deck key | URL | Icon |
 |---|---|---|
-| Show the latest question (a message with "?") | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
-| Show the latest message | `http://127.0.0.1:8765/chat/latest` | |
-| Hide the question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
+| Next question | `http://127.0.0.1:8765/chat/next` | `chat-next.png` |
+| Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
+| Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
 ## SurplyLive as a Mac app
 

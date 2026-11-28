@@ -6,10 +6,10 @@ e.g.  people/Ana Ribeiro.jpg . Without a photo, a coloured circle with initials 
 """
 import re
 
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
-from fx import (HERE, Effect, blend, ease_in_cubic, ease_out_cubic, font, mix, rgb, soft_card,
-                to_array, wrap_text)
+from fx import (HERE, Effect, blend, ease_in_cubic, ease_out_cubic, font, mix, rgb, to_array,
+                wrap_text)
 
 PEOPLE = HERE / "people"
 IN, OUT = 0.5, 0.4
@@ -42,6 +42,8 @@ class Highlight(Effect):
     def __init__(self, ctx, cfg):
         super().__init__(ctx, cfg)
         self.label = str(self.cfg.get("label", "Question from"))
+        # Slightly see-through card (1.0 = solid). Blends the card into the picture.
+        self.card_opacity = max(0.5, min(1.0, float(self.cfg.get("opacity", 0.85))))
         self.current = None        # (sprite, shown at)
         self.leaving = None        # (sprite, hide started at)
         self.last = None           # last {"name", "text"} shown
@@ -140,8 +142,7 @@ class Highlight(Effect):
         text_w = max([int(text_font.getlength(l)) for l in lines] + [int(name_font.getlength(label)) + 12])
         w = pad + av + pad + text_w + pad + int(H * 0.01)
         h = max(av + 2 * pad, pad + int(name_font.size * 1.6) + line_h * len(lines) + pad)
-        img, (ox, oy) = soft_card(w, h, (*mix(c["deep"], (0, 0, 0), 0.25), 242), radius=int(H * 0.03),
-                                  shadow_blur=22, shadow_offset=10, shadow_opacity=0.42)
+        img, (ox, oy) = self._glass_card(w, h, mix(c["deep"], (0, 0, 0), 0.25), int(H * 0.03))
         d = ImageDraw.Draw(img)
         d.rounded_rectangle((ox + int(H * 0.03), oy, ox + w - int(H * 0.03), oy + 4), 2, fill=(*c["accent"], 255))
         img.alpha_composite(self._avatar(name, av), (ox + pad, oy + (h - av) // 2))
@@ -152,6 +153,23 @@ class Highlight(Effect):
         for i, line in enumerate(lines):
             d.text((tx, ty + i * line_h + line_h / 2), line, font=text_font, fill=(*c["text"], 255), anchor="lm")
         return to_array(img)
+
+    def _glass_card(self, w, h, colour, radius, blur=22, offset=10, shadow=0.42):
+        """A slightly see-through card. Its shadow sits only around it (not underneath),
+        so the picture itself shines through the card."""
+        m = blur * 2 + offset
+        size = (w + 2 * m, h + 2 * m)
+        card_mask = Image.new("L", size, 0)
+        ImageDraw.Draw(card_mask).rounded_rectangle((m, m, m + w, m + h), radius, fill=255)
+        shadow_mask = Image.new("L", size, 0)
+        ImageDraw.Draw(shadow_mask).rounded_rectangle((m, m + offset, m + w, m + h + offset), radius,
+                                                      fill=int(255 * shadow))
+        shadow_mask = ImageChops.subtract(shadow_mask.filter(ImageFilter.GaussianBlur(blur)), card_mask)
+        img = Image.new("RGBA", size, (0, 0, 0, 0))
+        img.putalpha(shadow_mask)
+        card = Image.new("RGBA", size, (*colour, 0))
+        card.putalpha(card_mask.point(lambda v: int(v * self.card_opacity)))
+        return Image.alpha_composite(img, card), (m, m)
 
     @staticmethod
     def _tracked(draw, xy, text, fnt, fill, spacing=1.5):

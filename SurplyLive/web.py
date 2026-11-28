@@ -12,9 +12,10 @@ Stream Deck uses:
   /timeline/prev          previous scene      /timeline/first   back to scene 1
   /timeline/go?n=3        jump to scene 3
   /timeline/switch        next presentation   /timeline/switch?name=Workshop   a named one
+  /chat/next              next selected question (hides and deselects the one on screen)
+  /chat/hide              hide the question on screen (and deselect it)
   /chat/latest            show the newest chat message on screen
   /chat/question          show the newest chat message with a question mark
-  /chat/hide              hide the chat message
 
 The control window also uses /api/... addresses. The ones that change your camera
 or output only answer the window itself (they need a special header that other
@@ -127,6 +128,9 @@ def start_server(controller, port: int):
                 return self._json(404, {"ok": False, "error": f"no effect '{parts[1]}'",
                                         "effects": list(manager.effects)})
             if parts[0] == "chat" and len(parts) == 2:
+                if parts[1] == "next":
+                    ok = controller.next_question()
+                    return self._json(200, {"ok": ok, "shown": ok})
                 if parts[1] == "latest":
                     ok = controller.highlight_latest()
                 elif parts[1] == "question":
@@ -214,6 +218,15 @@ def start_server(controller, port: int):
                     ok = False
                 if not ok:
                     return self._json(404, {"ok": False, "error": "no such message"})
+            elif parts == ["chat", "select"]:
+                try:
+                    ok = controller.toggle_select(int(body.get("id", -1)))
+                except (TypeError, ValueError):
+                    ok = False
+                if not ok:
+                    return self._json(404, {"ok": False, "error": "no such message"})
+            elif parts == ["chat", "next"]:
+                controller.next_question()
             elif parts == ["chat", "hide"]:
                 controller.hide_highlight()
             elif parts == ["window", "chat"]:
