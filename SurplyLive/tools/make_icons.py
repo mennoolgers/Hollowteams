@@ -212,46 +212,65 @@ def main():
             d.line((100 * k, 84 * k, 110 * k, 92 * k, 100 * k, 100 * k), fill=white, width=4 * k, joint="curve")
         label(img, text, white); finish(img, name)
 
-    # Timeline: next / previous scene, switch presentation
-    for name, text, back in (("scene-next", "Next scene", False), ("scene-prev", "Prev scene", True)):
-        img = base(c); d = ImageDraw.Draw(img)
-        for j, x in enumerate((40, 64)):
-            pts = ((x + 22, 30), (x, 52), (x + 22, 74)) if back else ((x, 30), (x + 22, 52), (x, 74))
-            d.line([(px * k, py * k) for px, py in pts], fill=white if j == (0 if back else 1) else accent,
-                   width=9 * k, joint="curve")
+    # ---- Timeline keys: all hot pink, so they stand apart from the blue effect keys ----
+    tc = {"primary": "#FF2E88", "deep": "#5C0632", "accent": "#FFC1DC", "text": "#FFFFFF"}
+    pink, blush, plum = rgb(tc["primary"]), rgb(tc["accent"]), rgb(tc["deep"])
+
+    def chevrons(d, xs, back, top=30, mid=52, bottom=74):
+        for j, x in enumerate(xs):
+            lead = j == (0 if back else len(xs) - 1)
+            colour = white if lead else blush
+            pts = ((x + 22, top), (x, mid), (x + 22, bottom)) if back else ((x, top), (x + 22, mid), (x, bottom))
+            d.line([(px * k, py * k) for px, py in pts], fill=colour, width=10 * k, joint="curve")
             for px, py in (pts[0], pts[2]):
-                d.ellipse(((px - 4.5) * k, (py - 4.5) * k, (px + 4.5) * k, (py + 4.5) * k),
-                          fill=white if j == (0 if back else 1) else accent)
+                d.ellipse(((px - 5) * k, (py - 5) * k, (px + 5) * k, (py + 5) * k), fill=colour)
+
+    def progress(d, lit):
+        for i in range(4):
+            x = 52 + i * 13
+            on = i == lit
+            d.rounded_rectangle(((x - (6 if on else 3)) * k, 88 * k, (x + (6 if on else 3)) * k, 94 * k), 3 * k,
+                                fill=white if on else (*blush, 255))
+
+    # Next / previous scene: bold chevrons with a soft glow and a little progress bar
+    for name, text, back in (("scene-next", "Next scene", False), ("scene-prev", "Prev scene", True)):
+        img = glow_spot(base(tc), (30, 16, 114, 92), (255, 255, 255), blur=16, alpha=60)
+        d = ImageDraw.Draw(img)
+        chevrons(d, (38, 62), back, top=28, mid=52, bottom=76)
+        progress(d, 1 if back else 2)
         label(img, text, white); finish(img, name)
-    img = base(c); d = ImageDraw.Draw(img)
-    for j, (x, y) in enumerate(((30, 30), (46, 44))):
-        d.rounded_rectangle((x * k, y * k, (x + 60) * k, (y + 38) * k), 7 * k,
-                            fill=accent if j == 0 else white, outline=rgb(c["primary"]), width=3 * k)
-    d.line((96 * k, 92 * k, 112 * k, 92 * k), fill=white, width=4 * k)
-    d.line((106 * k, 86 * k, 112 * k, 92 * k, 106 * k, 98 * k), fill=white, width=4 * k, joint="curve")
+
+    # Switch presentation: two cards with swap arrows
+    img = glow_spot(base(tc), (24, 16, 120, 96), (255, 255, 255), blur=16, alpha=50)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((26 * k, 22 * k, 84 * k, 64 * k), 8 * k, fill=blush)
+    d.rounded_rectangle((26 * k, 22 * k, 84 * k, 32 * k), 8 * k, fill=(*plum, 255))
+    d.rectangle((26 * k, 28 * k, 84 * k, 32 * k), fill=(*plum, 255))
+    d.rounded_rectangle((52 * k, 44 * k, 112 * k, 88 * k), 8 * k, fill=white, outline=pink, width=3 * k)
+    d.rounded_rectangle((52 * k, 44 * k, 112 * k, 55 * k), 8 * k, fill=pink)
+    d.rectangle((52 * k, 50 * k, 112 * k, 55 * k), fill=pink)
+    for y, w in ((66, 40), (76, 28)):
+        d.rounded_rectangle((60 * k, y * k, (60 + w) * k, (y + 5) * k), 2 * k, fill=(*blush, 255))
+    d.arc((94 * k, 14 * k, 122 * k, 42 * k), 200, 340, fill=white, width=4 * k)
+    d.polygon([(118 * k, 22 * k), (124 * k, 30 * k), (113 * k, 30 * k)], fill=white)
     label(img, "Switch talk", white); finish(img, "presentation-switch")
 
     # Back to scene 1: rewind to the start, with a small "1"
-    img = glow_spot(base(c), (34, 22, 110, 90), accent, alpha=80)
+    img = glow_spot(base(tc), (34, 22, 110, 90), (255, 255, 255), blur=16, alpha=55)
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle((24 * k, 34 * k, 33 * k, 80 * k), 4 * k, fill=white)
-    for j, x in enumerate((42, 64)):
-        pts = ((x + 22, 34), (x, 57), (x + 22, 80))
-        colour = white if j == 0 else accent
-        d.line([(px * k, py * k) for px, py in pts], fill=colour, width=9 * k, joint="curve")
-        for px, py in (pts[0], pts[2]):
-            d.ellipse(((px - 4.5) * k, (py - 4.5) * k, (px + 4.5) * k, (py + 4.5) * k), fill=colour)
+    d.rounded_rectangle((24 * k, 33 * k, 34 * k, 81 * k), 4 * k, fill=white)
+    chevrons(d, (42, 64), True, top=34, mid=57, bottom=80)
     d.ellipse((100 * k, 12 * k, 124 * k, 36 * k), fill=gold)
-    d.text((112 * k, 24.5 * k), "1", font=font(15, "Bold"), fill=rgb(c["deep"]), anchor="mm")
+    d.text((112 * k, 24.5 * k), "1", font=font(15, "Bold"), fill=plum, anchor="mm")
     label(img, "Scene 1", white); finish(img, "scene-first")
 
     # Jump to scene N (1 to 9): a scene card with a big number
     for n in range(1, 10):
-        img = glow_spot(base(c), (30, 14, 114, 98), accent, alpha=70)
+        img = glow_spot(base(tc), (30, 14, 114, 98), (255, 255, 255), blur=16, alpha=45)
         d = ImageDraw.Draw(img)
-        d.rounded_rectangle((28 * k, 20 * k, 116 * k, 94 * k), 14 * k, outline=accent, width=4 * k,
-                            fill=(*rgb(c["deep"]), 255))
-        d.text((44 * k, 33 * k), "SCENE", font=font(11, "Bold"), fill=accent, anchor="lm")
+        d.rounded_rectangle((28 * k, 20 * k, 116 * k, 94 * k), 14 * k, outline=white, width=4 * k,
+                            fill=(*plum, 255))
+        d.text((44 * k, 33 * k), "SCENE", font=font(11, "Bold"), fill=blush, anchor="lm")
         d.text((72 * k, 64 * k), str(n), font=font(44, "Bold"), fill=white, anchor="mm")
         d.line((92 * k, 82 * k, 104 * k, 82 * k), fill=gold, width=4 * k)
         d.line((99 * k, 77 * k, 104 * k, 82 * k, 99 * k, 87 * k), fill=gold, width=4 * k, joint="curve")
@@ -259,7 +278,7 @@ def main():
 
     # One named presentation (more with --presentation "Name")
     for name in presentations:
-        finish(presentation_icon(c, name), "presentation-" + re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-"))
+        finish(presentation_icon(tc, name), "presentation-" + re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-"))
 
     print(f"Icons saved in {OUT}")
 
