@@ -371,8 +371,9 @@ area behind the slide darkens so the slide stands out).
 
 ### In the window
 * **Slides** button: show / hide.  **‹ Back** / **Next ›**: previous / next slide.
-* **Auto shape / Landscape / Portrait:** Auto follows each slide's own shape. Landscape or
-  Portrait force that shape; a slide of the other shape is cropped to fit.
+* **Auto shape / Landscape / Portrait / Full screen:** Auto follows each slide's own shape.
+  Landscape or Portrait force that shape; a slide of the other shape is cropped to fit.
+  **Full screen** fills the whole picture with the slide (you are not visible; no frame or tilt).
 * **Slide in / Fade:** how the slide appears.
 * **3D tilt:** the slide turns slightly, as if it stands at an angle next to you (its left edge
   leans away). Switch it off for a flat slide. Stronger or softer: `tilt_amount` in `config.yaml`
@@ -389,7 +390,7 @@ The app remembers these choices. Fine-tuning (darkness, how far you move, slide 
 | Previous slide | `http://127.0.0.1:8765/effect/slides/prev` | `slide-prev.png` |
 | Back to slide 1 | `http://127.0.0.1:8765/effect/slides/first` | |
 | Jump to slide 5 | `http://127.0.0.1:8765/effect/slides/go?n=5` | |
-| Landscape / Portrait / Auto | `http://127.0.0.1:8765/effect/slides/landscape` (or `/portrait`, `/auto`) | |
+| Landscape / Portrait / Auto / Full screen | `http://127.0.0.1:8765/effect/slides/landscape` (or `/portrait`, `/auto`, `/full`) | |
 | Next deck in the folder | `http://127.0.0.1:8765/effect/slides/deck` | |
 
 Note: the slides are pictures of your deck, so animations and videos inside PowerPoint do not play.

@@ -58,7 +58,7 @@ effects:
   slides:                  # Slides beside you
     folder: slides         # put PDF exports (or folders of slide images) here
     deck: ""               # file name to start with; empty = the first one in the folder
-    orientation: auto      # auto (follows each slide), landscape or portrait (crops to fit)
+    orientation: auto      # auto (follows each slide), landscape, portrait (crops to fit) or full (whole picture)
     animation: slide       # slide (glides in from the right) or fade
     frame: true            # thin white frame around the slide
     tilt: true             # slight 3D turn: the left edge leans away (tilt_amount: 0.5 = less, 1.5 = more)

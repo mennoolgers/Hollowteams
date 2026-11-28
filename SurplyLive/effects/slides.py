@@ -7,6 +7,7 @@ Web addresses (Stream Deck):
   /effect/slides/next            next slide        /effect/slides/prev   previous slide
   /effect/slides/first           back to slide 1   /effect/slides/go?n=5 jump to slide 5
   /effect/slides/landscape       /effect/slides/portrait     /effect/slides/auto
+  /effect/slides/full            (the slide fills the whole picture)
   /effect/slides/deck            switch to the next deck in the folder
 """
 import io
@@ -189,6 +190,8 @@ class Slides(Effect):
         pw, ph = page.size
         aspect = pw / ph
         orient = self.opts["orientation"]
+        if orient == "full":
+            return self.W, self.H                      # the whole picture
         if orient not in ("landscape", "portrait"):
             orient = "portrait" if aspect < 1 else "landscape"
         if orient == "landscape":
@@ -210,6 +213,13 @@ class Slides(Effect):
     def _build(self, page):
         """A finished card: slide cropped to shape, rounded corners, white frame, soft shadow."""
         w, h = self._card_size(page)
+        if self.opts["orientation"] == "full":          # full screen: the slide covers everything
+            pw, ph = page.size
+            scale = max(w / pw, h / ph)                # fill the picture, trim what sticks out
+            page = page.resize((max(w, round(pw * scale)), max(h, round(ph * scale))), Image.LANCZOS)
+            left, top = (page.width - w) // 2, (page.height - h) // 2
+            page = page.crop((left, top, left + w, top + h)).convert("RGBA")
+            return to_array(page), 0, w, h, (0, 0, w, h)
         frame_px = max(4, int(self.H * 0.008)) if self.opts["frame"] else 0
         radius = int(self.H * 0.028)
         iw, ih = w - 2 * frame_px, h - 2 * frame_px
@@ -289,7 +299,7 @@ class Slides(Effect):
             self._go(self.count - 1, now)
         elif action == "go":
             self._go(int(options.get("n", 1)) - 1, now)
-        elif action in ("landscape", "portrait", "auto"):
+        elif action in ("landscape", "portrait", "auto", "full"):
             self.opts["orientation"] = action
             self._remake()
         elif action == "deck":
@@ -316,7 +326,7 @@ class Slides(Effect):
                     self.opts[key] = as_bool(options[key])
             if options.get("animation") in ("slide", "fade"):
                 self.opts["animation"] = options["animation"]
-            if options.get("orientation") in ("landscape", "portrait", "auto") \
+            if options.get("orientation") in ("landscape", "portrait", "auto", "full") \
                     and options["orientation"] != self.opts["orientation"]:
                 self.opts["orientation"], rebuild = options["orientation"], True
             if rebuild:
@@ -406,10 +416,13 @@ class Slides(Effect):
                 self.previous, self.swap_t = self.shown, now
             self.shown = current
         card = self.shown or self.previous
-        card_w = card[2] if card else int(self.W * self.size)
+        full = self.opts["orientation"] == "full"
+        card_w = card[2] if card else (self.W if full else int(self.W * self.size))
         right_margin = int(self.W * 0.035)
         card_left = self.W - right_margin - card_w
 
+        if full:                                       # full screen: the camera stays as it is
+            return self._render_cards(frame, card, card_left, card_w, level, now)
         # 1. Move the camera picture left, to make room.
         free_centre = card_left / 2
         shift = int(max(0.0, self.W / 2 - free_centre) * self.camera_shift * level)
@@ -428,7 +441,10 @@ class Slides(Effect):
         # 3. Darken towards the slide, so it stands out.
         if self.shade > 0:
             self._apply_shade(frame, card_left, level)
-        # 4. The slide itself (with a cross-fade when it changes).
+        return self._render_cards(frame, card, card_left, card_w, level, now)
+
+    def _render_cards(self, frame, card, card_left, card_w, level, now):
+        """4. The slide itself (with a cross-fade when it changes)."""
         slide_in = self.opts["animation"] == "slide"
         p_in = ease_out_cubic(level) if slide_in else level
         offset = (1 - p_in) * (card_w * 0.45 + 80) if slide_in else 0
@@ -466,7 +482,7 @@ class Slides(Effect):
 
     def _draw(self, frame, card, offset, opacity):
         sprite, m, w, h, solid = card
-        x = self.W - int(self.W * 0.035) - w - m + offset
+        x = (self.W - int(self.W * 0.035) - w - m if w < self.W else 0) + offset
         y = (self.H - h) // 2 - m
         if opacity >= 0.998:
             blend_card(frame, sprite, x, y, solid)
