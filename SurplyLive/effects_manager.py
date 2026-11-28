@@ -113,8 +113,10 @@ class EffectsManager:
                     elif question and question != fx.question:
                         fx.handle("next", now, {"text": question})
                 elif name == "preshow":
-                    if not fx.is_on():                 # a running pre-show keeps its countdown
+                    if not fx.is_on():
                         fx.set(True, now, dict(scene.get("preshow") or {}))
+                    else:                              # already showing: new style/texts, same countdown
+                        fx.change(now, dict(scene.get("preshow") or {}))
                 elif name == "countdown":
                     minutes = (scene.get("countdown") or {}).get("minutes")
                     if not fx.is_on():                 # a running timer keeps running

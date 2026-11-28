@@ -132,6 +132,8 @@ class PreShow(Effect):
             self.player.preload(self.music_path)
         self.logo_img = self._load_logo()
         self.end_wall, self.total = None, 1.0
+        self.previous, self.switch_t = None, None      # the look we cross-fade from
+        self.timing = None                             # the start time / length the countdown uses
         self.layers, self._building = {}, set()
         self._digits, self._logos = {}, {}
         c = self.colours
@@ -400,23 +402,52 @@ class PreShow(Effect):
                 "label": self._label(o, 12 * u, 3.6 * u)}
 
     # ---- controls -------------------------------------------------------------------------
+    def _look(self, options):
+        """Style and texts from a scene (or the Stream Deck), on top of the defaults."""
+        o = dict(self.defaults)
+        for k in ("style", "event", "tagline", "details", "presenter", "time_slot", "agenda", "label", "end_text"):
+            if k in options:
+                o[k] = str(options[k])
+        if isinstance(options.get("agenda"), list):
+            o["agenda"] = "\n".join(options["agenda"])
+        o["style"] = o["style"].lower() if o["style"].lower() in STYLES else self.defaults["style"]
+        return o
+
+    def change(self, now, options=None):
+        """The pre-show is already showing: switch to another style or texts with a short
+        cross-fade. The countdown keeps running (unless a new time or length is given)."""
+        options = {k: v for k, v in (options or {}).items() if v not in (None, "")}
+        o = self._look(options)
+        if self._key(o) != self._key(self.opts):
+            self._build_async(o)
+            self.previous, self.switch_t = self.opts, None      # start fading once the new look is ready
+            self.opts = o
+        timing = (str(options.get("at", "")), str(float(options.get("minutes") or self.defaults["minutes"])))
+        if timing != self.timing:                     # a different start time or length: restart it
+            self._start_countdown(options)
+
+    def _start_countdown(self, options):
+        seconds = parse_start(options["at"]) if options.get("at") else None
+        if seconds is None:
+            seconds = float(options.get("minutes") or self.defaults["minutes"]) * 60
+        self.total = max(1.0, seconds)
+        self.end_wall = time.time() + seconds
+        self.timing = (str(options.get("at", "")), str(float(options.get("minutes") or self.defaults["minutes"])))
+
+    def handle(self, action, now, options):
+        if action == "style":                                     # /effect/preshow/style?style=aurora
+            if self.fade.on:
+                self.change(now, options)
+            else:
+                self.set(True, now, options)
+
     def set(self, on, now, options=None):
         options = {k: v for k, v in (options or {}).items() if v not in (None, "")}
         if on:
-            o = dict(self.defaults)
-            for k in ("style", "event", "tagline", "details", "presenter", "time_slot", "agenda", "label", "end_text"):
-                if k in options:
-                    o[k] = str(options[k])
-            if isinstance(options.get("agenda"), list):
-                o["agenda"] = "\n".join(options["agenda"])
-            o["style"] = o["style"].lower() if o["style"].lower() in STYLES else self.defaults["style"]
-            self.opts = o
+            o = self._look(options)
+            self.opts, self.previous = o, None
             self._build_async(o)
-            seconds = parse_start(options["at"]) if options.get("at") else None
-            if seconds is None:
-                seconds = float(options.get("minutes") or self.defaults["minutes"]) * 60
-            self.total = max(1.0, seconds)
-            self.end_wall = time.time() + seconds
+            self._start_countdown(options)
             if not self.fade.on and self.music_on and self.music_path.exists():
                 self.player.play(self.music_path, self.outputs)
         elif self.fade.on:
@@ -472,8 +503,24 @@ class PreShow(Effect):
             return frame
         o = self.opts
         parts = self.layers.get(self._key(o))
+        if self.previous is not None:                 # switching style: keep the old look until the
+            old_parts = self.layers.get(self._key(self.previous))      # new one is ready, then fade
+            if parts is None:
+                return self._finish(frame, getattr(self, "_render_" + self.previous["style"])(frame, now, old_parts), level)
+            if self.switch_t is None:                 # capture the old look once, then fade it out
+                self.switch_t = now
+                self._old_still = getattr(self, "_render_" + self.previous["style"])(frame, now, old_parts)
+            p = (now - self.switch_t) / 0.6
+            new = getattr(self, "_render_" + o["style"])(frame, now, parts)
+            if p >= 1:
+                self.previous, self._old_still = None, None
+                return self._finish(frame, new, level)
+            return self._finish(frame, cv2.addWeighted(self._old_still, 1 - p, new, p, 0), level)
         draw = getattr(self, "_render_" + o["style"])
         scene = draw(frame, now, parts)
+        return self._finish(frame, scene, level)
+
+    def _finish(self, frame, scene, level):
         if level >= 0.998:
             return scene
         return cv2.addWeighted(frame, 1 - level, scene, level, 0)
