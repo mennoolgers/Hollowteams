@@ -44,7 +44,8 @@ class EffectsManager:
 
     def status(self) -> list:
         return [{"name": n, "title": self.effects[n].title, "kind": self.effects[n].kind,
-                 "on": bool(self.effects[n].is_on())} for n in self.button_order()]
+                 "on": bool(self.effects[n].is_on()),
+                 "scene": bool(getattr(self.effects[n], "scene_option", True))} for n in self.button_order()]
 
     def button_order(self) -> list:
         preferred = ["slides", "poll", "keyword", "confetti", "countdown", "logo", "glow", "brb"]
@@ -88,8 +89,8 @@ class EffectsManager:
         """
         show = set(scene.get("show") or [])
         for name, fx in self.effects.items():
-            if fx.kind != "toggle":
-                continue
+            if fx.kind != "toggle" or not getattr(fx, "scene_option", True):
+                continue                         # e.g. a highlighted chat question stays put
             want = name in show
             try:
                 if not want:

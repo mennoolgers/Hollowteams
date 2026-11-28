@@ -12,6 +12,9 @@ Stream Deck uses:
   /timeline/prev          previous scene      /timeline/first   back to scene 1
   /timeline/go?n=3        jump to scene 3
   /timeline/switch        next presentation   /timeline/switch?name=Workshop   a named one
+  /chat/latest            show the newest chat message on screen
+  /chat/question          show the newest chat message with a question mark
+  /chat/hide              hide the chat message
 
 The control window also uses /api/... addresses. The ones that change your camera
 or output only answer the window itself (they need a special header that other
@@ -123,6 +126,17 @@ def start_server(controller, port: int):
                     return self._json(200, {"ok": True, "effect": parts[1], "action": action})
                 return self._json(404, {"ok": False, "error": f"no effect '{parts[1]}'",
                                         "effects": list(manager.effects)})
+            if parts[0] == "chat" and len(parts) == 2:
+                if parts[1] == "latest":
+                    ok = controller.highlight_latest()
+                elif parts[1] == "question":
+                    ok = controller.highlight_latest(question_only=True)
+                elif parts[1] == "hide":
+                    controller.hide_highlight()
+                    ok = True
+                else:
+                    return self._json(404, {"ok": False, "error": "unknown chat action"})
+                return self._json(200 if ok else 409, {"ok": ok})
             if parts[0] == "timeline" and len(parts) == 2:
                 return self._timeline(parts[1], options)
             if parts[0] == "api":
@@ -193,6 +207,18 @@ def start_server(controller, port: int):
             elif parts == ["timeline", "select"]:
                 if not controller.timelines.select(str(body.get("name", ""))):
                     return self._json(404, {"ok": False, "error": "no such presentation"})
+            elif parts == ["chat", "highlight"]:
+                try:
+                    ok = controller.highlight(int(body.get("id", -1)))
+                except (TypeError, ValueError):
+                    ok = False
+                if not ok:
+                    return self._json(404, {"ok": False, "error": "no such message"})
+            elif parts == ["chat", "hide"]:
+                controller.hide_highlight()
+            elif parts == ["window", "chat"]:
+                if not controller.open_chat_window():
+                    return self._json(409, {"ok": False, "error": "no native window"})
             elif parts == ["timeline", "try"]:
                 controller.timelines.apply(body.get("scene") or {})
             elif parts == ["open"]:

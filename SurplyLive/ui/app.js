@@ -59,7 +59,7 @@
   // ---- building the parts that depend on the effect list ----------------------
   let builtFor = "";
   function buildEffects() {
-    const names = S.effects.map((e) => e.name);
+    const names = S.effects.filter((e) => e.scene !== false).map((e) => e.name);
     const key = names.join(",");
     if (key === builtFor) return;
     builtFor = key;
@@ -142,6 +142,7 @@
     renderSlides();
     renderPoll();
     renderTimeline();
+    renderChat();
 
     // Status bar
     const chat = S.chat;
@@ -423,7 +424,7 @@
     $("edScene").hidden = !sc;
     if (!sc) return;
     setVal("scName", sc.name);
-    buildOptions($("scShow"), S.effects.filter((e) => e.kind === "toggle"), sc.show);
+    buildOptions($("scShow"), S.effects.filter((e) => e.kind === "toggle" && e.scene !== false), sc.show);
     buildOptions($("scFire"), S.effects.filter((e) => e.kind === "trigger"), sc.fire);
     $("scSlides").hidden = !sc.show.includes("slides");
     $("scPoll").hidden = !sc.show.includes("poll");
@@ -559,6 +560,76 @@
     soon();
   });
   editor.addEventListener("close", () => { ED = null; });
+
+  // ---- chat panel --------------------------------------------------------------
+  const AVATAR = ["#6FA8DC", "#E9C46A", "#E07A5F", "#8FD3A8", "#B79CED", "#F4A6C6", "#7FD1D9"];
+  function colourFor(name) {
+    let h = 0;
+    for (const ch of name) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+    return AVATAR[h % AVATAR.length];
+  }
+  function initialsOf(name) {
+    return name.split(/[\s,._-]+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
+  }
+  let chatKey = "";
+  function renderChat() {
+    const feed = S.chatFeed || [];
+    const list = $("chatList");
+    $("chatEmpty").hidden = feed.length > 0;
+    $("chatHide").hidden = !S.highlighted;
+    const key = feed.length ? feed[feed.length - 1].id + ":" + feed.length : "0";
+    if (key !== chatKey) {
+      const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
+      chatKey = key;
+      list.textContent = "";
+      for (const m of feed) {
+        const li = document.createElement("li");
+        const b = document.createElement("button");
+        b.className = "msg" + (m.history ? " old" : "");
+        b.dataset.id = m.id;
+        b.innerHTML = '<span class="av"></span><span class="body"><span class="top"><span class="who"></span>' +
+                      '<span class="when"></span></span><span class="what"></span></span>';
+        const av = b.querySelector(".av");
+        av.textContent = initialsOf(m.name);
+        av.style.background = colourFor(m.name);
+        b.querySelector(".who").textContent = m.name + (m.source ? "  ·  " + (m.source === "teams" ? "Teams" : "Zoom") : "");
+        b.querySelector(".when").textContent = m.time;
+        b.querySelector(".what").textContent = m.text;
+        b.title = "Show this message on screen";
+        b.addEventListener("click", () => {
+          if (S && S.highlighted === m.id) post("/api/chat/hide");
+          else post("/api/chat/highlight", { id: m.id });
+        });
+        li.appendChild(b);
+        list.appendChild(li);
+      }
+      if (nearBottom || !list.dataset.scrolled) { list.scrollTop = list.scrollHeight; list.dataset.scrolled = "1"; }
+    }
+    list.querySelectorAll(".msg").forEach((b) => {
+      const on = Number(b.dataset.id) === S.highlighted;
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      let tag = b.querySelector(".tag");
+      if (on && !tag) {
+        tag = document.createElement("span");
+        tag.className = "tag";
+        tag.textContent = "ON SCREEN";
+        b.querySelector(".top").insertBefore(tag, b.querySelector(".when"));
+      } else if (!on && tag) tag.remove();
+    });
+  }
+  $("chatHide").addEventListener("click", () => post("/api/chat/hide"));
+  $("chatPop").addEventListener("click", async () => {
+    let ok = false;
+    try {
+      const r = await fetch("/api/window/chat", { method: "POST", headers: { "Content-Type": "application/json", "X-SurplyLive": "1" }, body: "{}" });
+      ok = (await r.json()).ok;
+    } catch (e) { ok = false; }
+    if (!ok) window.open("/?view=chat", "surplylive-chat", "width=420,height=700");
+  });
+  if (new URLSearchParams(location.search).get("view") === "chat") {
+    document.body.classList.add("chat-only");
+    document.title = "SurplyLive Chat";
+  }
 
   refresh();
   setInterval(refresh, 400);

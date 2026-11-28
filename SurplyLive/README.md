@@ -77,6 +77,27 @@ reads whichever is in use; the status bar says e.g. **"Chat: reading the Teams c
 * If Teams changes its layout in an update, run **`run_teams_probe.command`** again and send
   `teams_chat_probe.txt` to your developer.
 
+## Chat panel and highlighted questions (version 2.4)
+
+The **Chat** panel (right side of the window) lists every message from the Teams or Zoom meeting
+chat: name, time and text. Messages that were already there when SurplyLive found the chat are
+shown slightly dimmed (they never count as poll answers).
+
+* **Click a message** to show it on screen: a calm card at the bottom with the person's name,
+  photo (or initials) and the question. Click it again, or **Hide from screen**, to remove it.
+  Clicking another message swaps the card. Clear all also hides it; timeline scenes leave it alone.
+* **Pop out** opens the chat in its own small window that stays on top, so you can put it next
+  to Teams. Closing the main window closes it too.
+* **Photos:** Teams does not share participants' photos with other apps, so by default you see a
+  coloured circle with initials. For people you know, put a photo in the **`people`** folder,
+  named like they appear in the chat, e.g. `people/Ana Ribeiro.jpg`. Updates keep this folder.
+
+| Stream Deck key | URL | Icon |
+|---|---|---|
+| Show the latest question (a message with "?") | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
+| Show the latest message | `http://127.0.0.1:8765/chat/latest` | |
+| Hide the question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
+
 ## SurplyLive as a Mac app
 
 Double-click **`make_app_mac.command`** once. It creates **SurplyLive** in your personal

@@ -35,10 +35,10 @@ fi
 
 # Keep your own things: take them out of the new copy before copying it over.
 cp "$SRC/config.yaml" "$SRC/config.example.yaml"
-rm -rf "$SRC/.venv" "$SRC/config.yaml" "$SRC/slides" "$SRC/timelines" "$SRC/assets/logo.png" \
+rm -rf "$SRC/.venv" "$SRC/config.yaml" "$SRC/slides" "$SRC/timelines" "$SRC/people" "$SRC/assets/logo.png" \
        "$SRC/.state.json" "$SRC/zoom_chat_probe.txt" "$SRC/teams_chat_probe.txt"
 cp -R "$SRC"/. "$HERE"/ || { echo "Copying failed."; pause; exit 1; }
-mkdir -p "$HERE/slides" "$HERE/timelines"
+mkdir -p "$HERE/slides" "$HERE/timelines" "$HERE/people"
 
 # Tell macOS these are your own files (removes the "downloaded from the internet" flag).
 xattr -dr com.apple.quarantine "$HERE" 2>/dev/null
@@ -54,7 +54,7 @@ else
 fi
 
 echo
-echo "Update finished. Your config.yaml, slides, timelines and logo were kept."
+echo "Update finished. Your config.yaml, slides, timelines, people photos and logo were kept."
 echo "New example settings, if any, are in config.example.yaml."
 if [ "$(basename "$HERE")" != "SurplyLive" ] && [ -f rename_to_surplylive.command ]; then
   echo

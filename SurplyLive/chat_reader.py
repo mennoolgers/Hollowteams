@@ -122,12 +122,11 @@ class ZoomChatReader(threading.Thread):
         for m in messages:
             counts[m] += 1
             keys.append((m, counts[m]))
-        fresh = [k[0] for k in keys if k not in self._seen]
+        fresh = [k for k in keys if k not in self._seen]
         self._seen.update(keys)
-        if not self._primed:                # first look: everything already there is old
-            self._primed = True
-            return []
-        return fresh
+        history = not self._primed          # first look: everything already there is old
+        self._primed = True
+        return [(m, n, history) for m, n in fresh]
 
     def run(self):
         if sys.platform != "darwin":
@@ -164,8 +163,9 @@ class ZoomChatReader(threading.Thread):
                     self._table = None
                     continue
                 self.status = "reading the chat"
-                for sender, _t, text in self._new_messages(parse_rows(rows)):
-                    self.on_message(sender, text, "zoom:" + sender)
+                for (sender, when, text), n, history in self._new_messages(parse_rows(rows)):
+                    self.on_message(sender, text, "zoom:" + sender, history=history,
+                                    key=f"zoom:{sender}|{when}|{text}|{n}")
             except Exception as exc:  # noqa: BLE001 - keep reading, report the problem
                 self.status = f"problem: {exc}"
                 self._table = None
@@ -319,13 +319,12 @@ class TeamsChatReader(threading.Thread):
         return messages
 
     def new_messages(self, messages):
-        fresh = [(name, text) for number, name, text in messages if number not in self._seen]
         # name: exactly as Teams writes it (tells people apart); shown as teams_name(name)
+        fresh = [(number, name, text) for number, name, text in messages if number not in self._seen]
         self._seen.update(number for number, _n, _t in messages)
-        if not self._primed:                  # first look: what is already there is old
-            self._primed = True
-            return []
-        return fresh
+        history = not self._primed            # first look: what is already there is old
+        self._primed = True
+        return [(number, name, text, history) for number, name, text in fresh]
 
     def _sources(self):
         """Running Teams apps and Edge browsers, as (kind, pid); new ones are woken up."""
@@ -398,8 +397,9 @@ class TeamsChatReader(threading.Thread):
                     self._list = None
                     continue
                 self.status = "reading the chat"
-                for name, text in self.new_messages(messages):
-                    self.on_message(teams_name(name), text, "teams:" + name)
+                for number, name, text, history in self.new_messages(messages):
+                    self.on_message(teams_name(name), text, "teams:" + name, history=history,
+                                    key=f"teams:{number}")
             except Exception as exc:  # noqa: BLE001 - keep reading, report the problem
                 self.status = f"problem: {exc}"
                 self._list = None

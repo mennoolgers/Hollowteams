@@ -10,3 +10,5 @@ surplylive.log.old
 timelines/*
 !timelines/README.txt
 teams_chat_probe.txt
+people/*
+!people/README.txt

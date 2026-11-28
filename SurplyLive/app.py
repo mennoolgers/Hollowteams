@@ -56,8 +56,19 @@ def show_error(message):
 
 
 def run_window(webview, controller):
-    webview.create_window(TITLE, controller.url, width=1320, height=900, min_size=(960, 680),
-                          background_color="#0D1926", text_select=False)
+    controller.webview = webview
+    main = webview.create_window(TITLE, controller.url, width=1320, height=900, min_size=(960, 680),
+                                 background_color="#0D1926", text_select=False)
+
+    def close_the_rest():               # closing the main window closes the chat window too
+        for window in list(webview.windows):
+            if window is not main:
+                try:
+                    window.destroy()
+                except Exception:  # noqa: BLE001
+                    pass
+
+    main.events.closed += close_the_rest
 
     def after_start():
         if sys.platform == "darwin":

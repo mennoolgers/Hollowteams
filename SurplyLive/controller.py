@@ -5,6 +5,7 @@ through the small local web server in web.py.
 """
 import threading
 import time
+from collections import deque
 
 import cameras
 from chat_reader import ChatReaders
@@ -13,7 +14,7 @@ from settings import CONFIG_FILE, HERE, load_config, load_state, save_state
 from timeline import Timelines
 from web import start_server
 
-VERSION = "2.3"
+VERSION = "2.4"
 
 
 class Controller:
@@ -25,6 +26,11 @@ class Controller:
         for err in self.effects.load_errors:
             print(err)
 
+        self.feed = deque(maxlen=300)       # chat messages for the Chat panel
+        self._feed_keys = set()
+        self._feed_next = 0
+        self.highlighted = None             # id of the message shown on screen
+        self.webview = None                 # set by app.py when a native window is used
         self.camera_list = []
         self.camera_name = None
         self.permission = cameras.camera_permission()
@@ -49,10 +55,48 @@ class Controller:
         self._running = True
         threading.Thread(target=self._watch, daemon=True).start()
 
-    def _chat_message(self, name, text, voter=None):
-        """A new chat message (from Zoom or Teams): the poll decides whether it is an answer."""
+    def _chat_message(self, name, text, voter=None, history=False, key=None):
+        """A chat message from Zoom or Teams: listed in the Chat panel; new ones may be poll answers."""
+        key = key or f"{voter or name}|{text}|{self._feed_next}"
+        if key in self._feed_keys:
+            return                          # seen before (e.g. the chat was reopened)
+        self._feed_keys.add(key)
+        self._feed_next += 1
+        source = (voter or "").split(":", 1)[0]
+        self.feed.append({"id": self._feed_next, "name": name, "text": text, "source": source,
+                          "time": time.strftime("%H:%M"), "history": history})
+        if history:
+            return                          # was already in the chat: never a poll answer
         print(f"chat: {voter or name!r} wrote {text[:60]!r}", flush=True)   # visible in surplylive.log
         self.effects.command("poll", "chat", {"name": name, "text": text, "voter": voter or name})
+
+    # ---- highlighting a chat message --------------------------------------------
+    def highlight(self, message_id: int) -> bool:
+        message = next((m for m in self.feed if m["id"] == message_id), None)
+        if message is None or "highlight" not in self.effects.effects:
+            return False
+        self.highlighted = message_id
+        self.effects.command("highlight", "show", {"name": message["name"], "text": message["text"]})
+        return True
+
+    def highlight_latest(self, question_only=False) -> bool:
+        for message in reversed(self.feed):
+            if not question_only or "?" in message["text"]:
+                return self.highlight(message["id"])
+        return False
+
+    def hide_highlight(self):
+        self.highlighted = None
+        self.effects.command("highlight", "off")
+
+    def open_chat_window(self) -> bool:
+        """The Chat panel in its own small window (stays on top, so it can sit next to Teams)."""
+        if self.webview is None:
+            return False
+        self.webview.create_window("SurplyLive Chat", self.url + "?view=chat", width=420, height=700,
+                                   min_size=(320, 360), background_color="#0D1926", on_top=True,
+                                   text_select=False)
+        return True
 
     @property
     def url(self):
@@ -178,6 +222,12 @@ class Controller:
         if "poll" in fx:
             data["poll"] = fx["poll"].summary()
         data["timeline"] = self.timelines.summary()
+        fx_highlight = fx.get("highlight")
+        if fx_highlight is not None and not fx_highlight.is_on():
+            self.highlighted = None          # hidden by Clear all, the Stream Deck, ...
+        data["chatFeed"] = list(self.feed)[-120:]
+        data["highlighted"] = self.highlighted
+        data["nativeWindow"] = self.webview is not None
         return data
 
     def capture_scene(self) -> dict:

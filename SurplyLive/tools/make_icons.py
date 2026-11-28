@@ -212,6 +212,20 @@ def main():
             d.line((100 * k, 84 * k, 110 * k, 92 * k, 100 * k, 100 * k), fill=white, width=4 * k, joint="curve")
         label(img, text, white); finish(img, name)
 
+    # Chat question: show the latest question / hide it (blue, like the other effects)
+    for name, text, hide in (("chat-question", "Question", False), ("chat-hide", "Hide question", True)):
+        img = glow_spot(base(c), (30, 16, 114, 92), accent, alpha=70)
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle((28 * k, 24 * k, 116 * k, 80 * k), 16 * k, fill=white)
+        d.polygon([(46 * k, 78 * k), (40 * k, 96 * k), (62 * k, 79 * k)], fill=white)
+        if hide:
+            for y, w in ((40, 56), (54, 40)):
+                d.rounded_rectangle((44 * k, y * k, (44 + w) * k, (y + 7) * k), 3 * k, fill=(*rgb(c["deep"]), 90))
+            d.line((32 * k, 98 * k, 112 * k, 18 * k), fill=coral, width=8 * k)
+        else:
+            d.text((72 * k, 52 * k), "?", font=font(40, "Bold"), fill=rgb(c["primary"]), anchor="mm")
+        label(img, text, white); finish(img, name)
+
     # ---- Timeline keys: all hot pink, so they stand apart from the blue effect keys ----
     tc = {"primary": "#FF2E88", "deep": "#5C0632", "accent": "#FFC1DC", "text": "#FFFFFF"}
     pink, blush, plum = rgb(tc["primary"]), rgb(tc["accent"]), rgb(tc["deep"])
