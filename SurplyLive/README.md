@@ -63,6 +63,17 @@ A key icon with the name of any presentation:
 Switching presentation does not change the screen yet; the next press of **Next scene** starts
 its scene 1.
 
+## Microsoft Teams chat (in progress)
+
+The poll shows in Teams like in Zoom, but answers in the Teams chat are not read yet. To build
+that, run the Teams probe once:
+1. Start a **test** Teams meeting ("Meet now" on your own is fine) and open the meeting **chat**.
+2. Send `yes`, `nee` and `hello surplylive` (from a second device too, if you can).
+3. Double-click **`run_teams_probe.command`**. If macOS asks, allow **Terminal** under
+   Privacy & Security → Accessibility, then run it again.
+4. Send **`teams_chat_probe.txt`** (in the SurplyLive folder) to your developer. It holds the texts
+   visible in your Teams windows, so close other chats and use a test meeting.
+
 ## SurplyLive as a Mac app
 
 Double-click **`make_app_mac.command`** once. It creates **SurplyLive** in your personal
