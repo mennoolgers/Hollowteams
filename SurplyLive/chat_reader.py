@@ -177,6 +177,7 @@ class ZoomChatReader(threading.Thread):
 # ---------------------------------------------------------------------------
 TEAMS_BUNDLES = ("com.microsoft.teams2", "com.microsoft.teams")
 # Teams in a browser (teams.cloud.microsoft): Microsoft Edge, in its normal and preview versions.
+TEAMS_HOSTS = ("teams.cloud.microsoft", "teams.microsoft.com", "teams.live.com")
 EDGE_BUNDLES = ("com.microsoft.edgemac", "com.microsoft.edgemac.Beta",
                 "com.microsoft.edgemac.Dev", "com.microsoft.edgemac.Canary")
 _LAST_FIRST = re.compile(r"^\s*([^,]+),\s*([^,]+?)\s*$")
@@ -237,10 +238,29 @@ class TeamsChatReader(threading.Thread):
             except Exception:  # noqa: BLE001
                 pass
 
+    def _page_url(self, window):
+        """The web address of the tab a browser window shows (or '')."""
+        stack, seen = [(window, 0)], 0
+        while stack and seen < 400:
+            el, depth = stack.pop(0)
+            seen += 1
+            if self._get(el, "AXRole") == "AXWebArea":
+                return str(self._get(el, "AXURL") or "")
+            if depth < 14:
+                stack.extend((c, depth + 1) for c in self._children(el))
+        return ""
+
+    def _teams_windows(self, root):
+        """Browser windows showing Teams: by window title, or by the tab's web address."""
+        found = []
+        for w in self._get(root, "AXWindows") or []:
+            title = str(self._get(w, "AXTitle") or "").lower()
+            if "teams" in title or any(h in self._page_url(w).lower() for h in TEAMS_HOSTS):
+                found.append(w)
+        return found
+
     def _find_list(self, root, browser=False):
-        windows = self._get(root, "AXWindows") or []
-        if browser:                    # only browser windows showing a Teams tab
-            windows = [w for w in windows if "teams" in str(self._get(w, "AXTitle") or "").lower()]
+        windows = self._teams_windows(root) if browser else (self._get(root, "AXWindows") or [])
         stack = [(w, 0) for w in windows]
         seen = 0
         while stack and seen < 20000:
@@ -357,9 +377,10 @@ class TeamsChatReader(threading.Thread):
                     teams_open = False
                     for kind, pid in sources:
                         root = self._roots[pid]
-                        if kind == "edge" and not any("teams" in str(self._get(w, "AXTitle") or "").lower()
-                                                      for w in self._get(root, "AXWindows") or []):
-                            continue                  # Edge without a Teams tab: nothing to read
+                        if kind == "edge":
+                            self._wake(root)          # so its tabs' web addresses can be read
+                            if not self._teams_windows(root):
+                                continue              # Edge without a Teams tab: nothing to read
                         teams_open = True
                         self._wake(root)
                         found = self._find_list(root, browser=(kind == "edge"))
@@ -416,9 +437,11 @@ class ChatReaders:
         for _name, s in states:                       # a real problem first
             if s.startswith(("allow", "helper", "problem")):
                 return s
-        running = [s for name, s in states if "not running" not in s and s != "starting"]
+        running = [f"{name}: {s}" for name, s in states if "not running" not in s and s != "starting"]
+        if len(running) == 1:
+            return running[0].split(": ", 1)[1]        # e.g. "open the meeting chat in Teams"
         if running:
-            return running[0]                          # e.g. "open the meeting chat in Teams"
+            return " · ".join(running)                 # e.g. "Zoom: open the Chat panel in Zoom · Teams: ..."
         if not states:
             return "off"
         return " and ".join(name for name, _s in states) + " not running"

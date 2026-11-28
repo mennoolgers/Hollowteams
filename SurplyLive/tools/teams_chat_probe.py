@@ -17,7 +17,8 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "teams_chat_probe.txt"
 ATTRS = ("AXRole", "AXSubrole", "AXRoleDescription", "AXTitle", "AXValue", "AXDescription",
-         "AXIdentifier", "AXDOMIdentifier", "AXDOMClassList", "AXHelp")
+         "AXIdentifier", "AXDOMIdentifier", "AXDOMClassList", "AXHelp", "AXURL")
+TEAMS_HOSTS = ("teams.cloud.microsoft", "teams.microsoft.com", "teams.live.com")
 MARKERS = ("surplylive", "nee", "yes")
 MAX_NODES, MAX_DEPTH = 30000, 90
 
@@ -63,6 +64,17 @@ def main() -> int:
     print("Waking up Teams' readable layer...")
     time.sleep(3)
 
+    def page_url(window):
+        stack, seen = [(window, 0)], 0
+        while stack and seen < 400:
+            el, depth = stack.pop(0)
+            seen += 1
+            if get(el, "AXRole") == "AXWebArea":
+                return str(get(el, "AXURL") or "")
+            if depth < 14:
+                stack.extend((c, depth + 1) for c in get(el, "AXChildren") or [])
+        return ""
+
     lines, hits, count = [], [], 0
     started = time.time()
 
@@ -100,10 +112,12 @@ def main() -> int:
         is_edge = "edgemac" in str(app.bundleIdentifier() or "").lower()
         for window in get(root, "AXWindows") or []:
             title = str(get(window, "AXTitle") or "")
-            if is_edge and "teams" not in title.lower():
-                lines.append("## (an Edge window without Teams: skipped)")
+            url = page_url(window) if is_edge else ""
+            if is_edge and "teams" not in title.lower() and not any(h in url.lower() for h in TEAMS_HOSTS):
+                host = url.split("/")[2] if url.count("/") >= 2 else "?"
+                lines.append(f"## (Edge window without Teams, skipped: title starts {title[:30]!r}, site {host!r})")
                 continue
-            lines.append(f"## WINDOW title={title!r}")
+            lines.append(f"## WINDOW title={title!r} url={url[:120]!r}")
             walk(window, 1, [f"WINDOW {get(window, 'AXTitle')!r}"])
 
     hit_lines = []
