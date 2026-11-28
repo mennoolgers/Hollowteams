@@ -46,6 +46,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.video</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>LSArchitecturePriority</key><array><string>arm64</string><string>x86_64</string></array>
   <key>NSCameraUsageDescription</key>
   <string>Presenter Cam shows your webcam with effects and sends it to OBS Virtual Camera.</string>
 </dict>
@@ -63,7 +64,12 @@ fi
 LOG="$APP_DIR/presenter-cam.log"
 [ -f "$LOG" ] && [ "$(wc -c < "$LOG")" -gt 1000000 ] && mv "$LOG" "$LOG.old"
 echo "=== $(date) ===" >> "$LOG"
-exec ./.venv/bin/python app.py >> "$LOG" 2>&1
+# Finder may start this script in Intel mode (Rosetta). The helpers are made for this Mac's own
+# chip, so on Apple Silicon ask for the native (arm64) mode explicitly.
+if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = "1" ]; then
+  exec /usr/bin/arch -arm64 ./.venv/bin/python launch.py >> "$LOG" 2>&1
+fi
+exec ./.venv/bin/python launch.py >> "$LOG" 2>&1
 STARTER
 chmod +x "$APP/Contents/MacOS/PresenterCam"
 
