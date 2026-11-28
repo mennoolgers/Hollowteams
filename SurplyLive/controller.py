@@ -42,13 +42,17 @@ class Controller:
         self.chat = None
         chat_cfg = self.config["chat"]
         if "poll" in self.effects.effects and (chat_cfg.get("zoom", True) or chat_cfg.get("teams", True)):
-            self.chat = ChatReaders(
-                lambda name, text: self.effects.command("poll", "chat", {"name": name, "text": text}),
-                zoom=chat_cfg.get("zoom", True), teams=chat_cfg.get("teams", True))
+            self.chat = ChatReaders(self._chat_message,
+                                    zoom=chat_cfg.get("zoom", True), teams=chat_cfg.get("teams", True))
             self.chat.start()
 
         self._running = True
         threading.Thread(target=self._watch, daemon=True).start()
+
+    def _chat_message(self, name, text, voter=None):
+        """A new chat message (from Zoom or Teams): the poll decides whether it is an answer."""
+        print(f"chat: {voter or name!r} wrote {text[:60]!r}", flush=True)   # visible in surplylive.log
+        self.effects.command("poll", "chat", {"name": name, "text": text, "voter": voter or name})
 
     @property
     def url(self):

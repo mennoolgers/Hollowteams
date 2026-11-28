@@ -165,7 +165,7 @@ class ZoomChatReader(threading.Thread):
                     continue
                 self.status = "reading the chat"
                 for sender, _t, text in self._new_messages(parse_rows(rows)):
-                    self.on_message(sender, text)
+                    self.on_message(sender, text, "zoom:" + sender)
             except Exception as exc:  # noqa: BLE001 - keep reading, report the problem
                 self.status = f"problem: {exc}"
                 self._table = None
@@ -288,11 +288,12 @@ class TeamsChatReader(threading.Thread):
         for number, text, heading_name, last_author in contents:
             name = authors.get(number) or heading_name or last_author
             if name and text.strip():
-                messages.append((number, teams_name(name), text.strip()))
+                messages.append((number, " ".join(str(name).split()), text.strip()))
         return messages
 
     def new_messages(self, messages):
         fresh = [(name, text) for number, name, text in messages if number not in self._seen]
+        # name: exactly as Teams writes it (tells people apart); shown as teams_name(name)
         self._seen.update(number for number, _n, _t in messages)
         if not self._primed:                  # first look: what is already there is old
             self._primed = True
@@ -343,7 +344,7 @@ class TeamsChatReader(threading.Thread):
                     continue
                 self.status = "reading the chat"
                 for name, text in self.new_messages(messages):
-                    self.on_message(name, text)
+                    self.on_message(teams_name(name), text, "teams:" + name)
             except Exception as exc:  # noqa: BLE001 - keep reading, report the problem
                 self.status = f"problem: {exc}"
                 self._list = None

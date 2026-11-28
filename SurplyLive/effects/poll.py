@@ -57,7 +57,7 @@ class Poll(Effect):
         self.no_words = {w.lower() for w in self.cfg.get("no_words", ["no", "nee", "n", "nope", "👎"])}
         self.yes_colour = rgb(self.cfg.get("yes_colour", "#3E9E64"))
         self.no_colour = rgb(self.cfg.get("no_colour", "#D64C45"))
-        self.votes = {}            # name -> (answer, time)
+        self.votes = {}            # voter -> (answer, time, name shown)
         self.ratio = 0.5           # shown yes-share, eased towards the real one
         self.pop = {"yes": -1e9, "no": -1e9}
         self.last = None
@@ -100,11 +100,12 @@ class Poll(Effect):
         elif action == "reset":
             self.votes.clear()
         elif action == "vote":
-            self._vote(options.get("name", "Guest"), str(options.get("answer", "")).lower(), now)
+            self._vote(options.get("name", "Guest"), str(options.get("answer", "")).lower(), now,
+                       options.get("voter"))
         elif action == "chat":
             answer = self.parse(options.get("text", ""))
             if answer:
-                self._vote(options.get("name", "Guest"), answer, now)
+                self._vote(options.get("name", "Guest"), answer, now, options.get("voter"))
 
     def parse(self, text: str):
         words = re.findall(r"[\w']+|[^\w\s]", text.strip().lower())
@@ -116,18 +117,21 @@ class Poll(Effect):
             return "no"
         return None
 
-    def _vote(self, name, answer, now):
+    def _vote(self, name, answer, now, voter=None):
+        """One vote per person. 'voter' tells people apart (the name exactly as the chat app
+        gives it); 'name' is what is shown. Answering again moves that person's vote."""
         if not self.fade.on or answer not in ("yes", "no"):
             return
         name = " ".join(str(name).split())[:40] or "Guest"
-        previous = self.votes.get(name)
+        voter = " ".join(str(voter or name).split())
+        previous = self.votes.get(voter)
         if previous and previous[0] == answer:
             return                      # same answer again: nothing changes
-        self.votes[name] = (answer, now)
+        self.votes[voter] = (answer, now, name)
         self.pop[answer] = now
 
     def summary(self) -> dict:
-        answers = [a for a, _t in list(self.votes.values())]
+        answers = [v[0] for v in list(self.votes.values())]
         return {"on": self.fade.on, "question": self.question,
                 "yes": answers.count("yes"), "no": answers.count("no")}
 
@@ -227,8 +231,9 @@ class Poll(Effect):
         level = self.fade.value(now)
         dt = 0 if self.last is None else min(max(now - self.last, 0), 0.1)
         self.last = now
-        yes = [(n, t) for n, (a, t) in self.votes.items() if a == "yes"]
-        no = [(n, t) for n, (a, t) in self.votes.items() if a == "no"]
+        votes = list(self.votes.values())
+        yes = [(n, t) for a, t, n in votes if a == "yes"]
+        no = [(n, t) for a, t, n in votes if a == "no"]
         total = len(yes) + len(no)
         target = 0.5 if total == 0 else len(yes) / total
         self.ratio += (target - self.ratio) * (1 - math.exp(-dt * 6))
