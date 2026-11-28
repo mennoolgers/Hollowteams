@@ -5,6 +5,20 @@ out through **OBS Virtual Camera** into Zoom, Teams and Meet. I never open OBS i
 
 > Status: **Step 2**: six effects, a web address per effect, and Clear all. Stream Deck setup comes next.
 
+## Presenter Cam as a Mac app
+
+Double-click **`make_app_mac.command`** once. It creates **Presenter Cam** in your personal
+Applications folder (`~/Applications`), with its own icon. From then on:
+* Start it from **Launchpad** or **Spotlight** (Cmd+Space, type *Presenter Cam*), or drag it to your **Dock**.
+* No Terminal window. If something goes wrong, a message appears, and details are written to
+  **`presenter-cam.log`** in the presenter-cam folder.
+* **Start at login (optional):** System Settings → General → **Login Items & Extensions** →
+  under "Open at Login" click **+** → choose Presenter Cam (in your home folder → Applications).
+* The first time, macOS asks again for the **camera** and (for polls) **Accessibility**, now for
+  *Presenter Cam* instead of Terminal. Allow both once.
+* Moved the presenter-cam folder? Run `make_app_mac.command` again.
+* `run_mac.command` keeps working too.
+
 ## Updating to a new version
 
 1. Save the new **presenter-cam ZIP** in your **Downloads** folder (do not unzip it).

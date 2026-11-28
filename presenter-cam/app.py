@@ -4,8 +4,11 @@ Shows a live preview, lets you choose your camera, has one big Start / Stop
 button for sending the picture to OBS Virtual Camera, and a button per effect.
 """
 import os
+import sys
+import traceback
 import tkinter as tk
-from tkinter import ttk
+from pathlib import Path
+from tkinter import messagebox, ttk
 
 import cv2
 from PIL import Image, ImageTk
@@ -20,6 +23,34 @@ from web import start_server  # noqa: E402
 from chat_reader import ZoomChatReader  # noqa: E402
 
 PREVIEW_W, PREVIEW_H = 512, 288
+HERE = Path(__file__).resolve().parent
+WHO = "Presenter Cam (or Terminal, if you start it with run_mac.command)"
+
+
+def mac_name_before_window():
+    """Show 'Presenter Cam' instead of 'Python' in the Mac menu bar."""
+    if sys.platform != "darwin":
+        return
+    try:
+        from Foundation import NSBundle
+        info = NSBundle.mainBundle().infoDictionary()
+        info["CFBundleName"] = "Presenter Cam"
+        info["CFBundleDisplayName"] = "Presenter Cam"
+    except Exception:  # noqa: BLE001 - purely cosmetic
+        pass
+
+
+def mac_icon_after_window():
+    """Use the Presenter Cam icon in the Dock instead of the Python rocket."""
+    if sys.platform != "darwin":
+        return
+    try:
+        from AppKit import NSApplication, NSImage
+        image = NSImage.alloc().initWithContentsOfFile_(str(HERE / "assets" / "app-icon.png"))
+        if image is not None:
+            NSApplication.sharedApplication().setApplicationIconImage_(image)
+    except Exception:  # noqa: BLE001 - purely cosmetic
+        pass
 PREVIEW_EVERY_MS = 66   # the preview refreshes ~15 times a second; the output stays at 30
 
 
@@ -43,7 +74,10 @@ class App:
         c = self.config["colours"]
         self.c = c
 
+        mac_name_before_window()
         self.root = tk.Tk()
+        mac_icon_after_window()
+        self.root.createcommand("::tk::mac::Quit", self.quit)   # Cmd+Q closes properly
         self.root.title("Presenter Cam")
         self.root.configure(bg=c["deep"])
         self.root.resizable(False, False)
@@ -244,13 +278,13 @@ class App:
             line = "Not sending. Press Start, then pick OBS Virtual Camera in Zoom."
         line += f"   {e.actual_fps:4.1f} fps, {e.frame_ms:4.1f} ms per frame"
         problems = [p for p in (e.output_error, getattr(e.source, "error", None), self.server_error) if p]
-        problems += [err.splitlines()[0] + " (details in the Terminal window)"
+        problems += [err.splitlines()[0] + " (details in presenter-cam.log)"
                      for err in e.effects.load_errors]
         if self.waiting_for_permission and self.permission == "ask":
             problems.append("Waiting for camera permission: click Allow in the macOS question.")
         elif self.waiting_for_permission:
             problems.append("Camera access is off. System Settings > Privacy & Security > Camera: "
-                            "switch on Terminal, then close and restart this app.")
+                            f"switch on {WHO}, then close and restart this app.")
         if self.slides is not None and not self.slides.info().startswith("Slide"):
             problems.append(self.slides.info())
         if problems:
@@ -281,5 +315,24 @@ class App:
         self.root.mainloop()
 
 
+def main():
+    try:
+        App().run()
+    except (Exception, SystemExit) as exc:  # noqa: BLE001 - show it, since there may be no Terminal
+        if isinstance(exc, SystemExit) and not isinstance(exc.code, str):
+            raise
+        message = exc.code if isinstance(exc, SystemExit) else f"{type(exc).__name__}: {exc}"
+        traceback.print_exc()
+        try:
+            root = tk.Tk()
+            root.withdraw()
+            messagebox.showerror("Presenter Cam", f"Presenter Cam could not start.\n\n{message}\n\n"
+                                 "More details are in presenter-cam.log in the presenter-cam folder.")
+            root.destroy()
+        except Exception:  # noqa: BLE001
+            pass
+        sys.exit(1)
+
+
 if __name__ == "__main__":
-    App().run()
+    main()

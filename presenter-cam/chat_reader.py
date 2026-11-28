@@ -1,6 +1,6 @@
 """Reads new messages from Zoom's chat panel on a Mac, the way a screen reader does.
 
-Needs: Terminal allowed under System Settings > Privacy & Security > Accessibility,
+Needs: Presenter Cam (or Terminal) allowed under System Settings > Privacy & Security > Accessibility,
 and the chat panel open in Zoom (inside the meeting window or popped out).
 
 Only messages that arrive while the app runs are passed on; older ones are skipped.
@@ -138,10 +138,16 @@ class ZoomChatReader(threading.Thread):
         except ImportError:
             self.status = "helper missing: run setup_mac.command"
             return
+        try:   # ask macOS once, so the app appears in the Accessibility list by itself
+            from HIServices import AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt
+            AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: True})
+        except Exception:  # noqa: BLE001
+            pass
         while self._running:
             try:
                 if not self._trusted():
-                    self.status = "allow Terminal under Privacy & Security > Accessibility"
+                    self.status = ("allow Presenter Cam (or Terminal) under Privacy & Security > "
+                                   "Accessibility, then restart the app")
                     time.sleep(2)
                     continue
                 if self._table is None:
