@@ -170,3 +170,219 @@ class ZoomChatReader(threading.Thread):
                 self.status = f"problem: {exc}"
                 self._table = None
             time.sleep(self.interval)
+
+
+# ---------------------------------------------------------------------------
+# Microsoft Teams (new Teams for Mac)
+# ---------------------------------------------------------------------------
+TEAMS_BUNDLES = ("com.microsoft.teams2", "com.microsoft.teams")
+_LAST_FIRST = re.compile(r"^\s*([^,]+),\s*([^,]+?)\s*$")
+
+
+def teams_name(name: str) -> str:
+    """Teams may write 'Olgers, Menno'; show it as 'Menno Olgers'."""
+    name = " ".join(str(name).split())
+    match = _LAST_FIRST.match(name)
+    return f"{match.group(2)} {match.group(1)}" if match else (name or "Guest")
+
+
+class TeamsChatReader(threading.Thread):
+    """Reads new messages from the Teams meeting chat.
+
+    Teams shows its chat as a web page. Every message has a number, shared by its
+    'author-<n>' and 'content-<n>' parts, so new messages are easy to spot.
+    """
+
+    def __init__(self, on_message, interval: float = 0.8):
+        super().__init__(daemon=True)
+        self.on_message = on_message
+        self.interval = interval
+        self.status = "starting"
+        self._running = True
+        self._seen = set()
+        self._primed = False
+        self._list = None
+        self._pid = None
+        self._root = None
+        self._last_search = 0.0
+
+    def stop(self):
+        self._running = False
+
+    # ---- macOS accessibility helpers ---------------------------------------
+    def _setup(self):
+        from AppKit import NSWorkspace
+        from HIServices import (AXIsProcessTrusted, AXUIElementCopyAttributeValue,
+                                AXUIElementCreateApplication, AXUIElementSetAttributeValue)
+        self._ws, self._trusted = NSWorkspace, AXIsProcessTrusted
+        self._copy, self._app_el, self._set = (AXUIElementCopyAttributeValue, AXUIElementCreateApplication,
+                                               AXUIElementSetAttributeValue)
+
+    def _get(self, el, name):
+        err, value = self._copy(el, name, None)
+        return value if err == 0 else None
+
+    def _children(self, el):
+        return self._get(el, "AXChildren") or []
+
+    def _wake(self, root):
+        """Teams only builds its readable layer when a helper asks for it."""
+        for flag in ("AXManualAccessibility", "AXEnhancedUserInterface"):
+            try:
+                self._set(root, flag, True)
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _find_list(self, root):
+        stack = [(w, 0) for w in self._get(root, "AXWindows") or []]
+        seen = 0
+        while stack and seen < 20000:
+            el, depth = stack.pop()
+            seen += 1
+            if self._get(el, "AXDOMIdentifier") == "chat-pane-list":
+                return el
+            if depth < 80:
+                stack.extend((c, depth + 1) for c in self._children(el))
+        return None
+
+    def _texts(self, el, depth=0, out=None):
+        out = [] if out is None else out
+        if depth > 5:
+            return out
+        if self._get(el, "AXRole") == "AXStaticText":
+            value = self._get(el, "AXValue")
+            if value:
+                out.append(str(value))
+        for child in self._children(el):
+            self._texts(child, depth + 1, out)
+        return out
+
+    # ---- reading the list ------------------------------------------------------
+    def snapshot(self, chat_list):
+        """[(message number, name, text)] in screen order, or None if the list is gone."""
+        if self._get(chat_list, "AXRole") is None:
+            return None
+        authors, contents = {}, []
+        state = {"heading": None, "author": None}
+
+        def walk(el, depth):
+            ident = str(self._get(el, "AXDOMIdentifier") or "")
+            if ident.startswith("author-"):
+                texts = self._texts(el)
+                if texts:
+                    authors[ident[7:]] = state["author"] = texts[0]
+                return
+            if ident.startswith("content-") and not ident.startswith("content-control"):
+                text = self._get(el, "AXTitle") or self._get(el, "AXDescription") or " ".join(self._texts(el))
+                contents.append((ident[8:], str(text or ""), state["heading"], state["author"]))
+                return
+            if self._get(el, "AXRole") == "AXHeading":
+                title = str(self._get(el, "AXTitle") or "")
+                state["heading"] = title.rsplit(" by ", 1)[1] if " by " in title else None
+            if depth < 16:
+                for child in self._children(el):
+                    walk(child, depth + 1)
+
+        walk(chat_list, 0)
+        messages = []
+        for number, text, heading_name, last_author in contents:
+            name = authors.get(number) or heading_name or last_author
+            if name and text.strip():
+                messages.append((number, teams_name(name), text.strip()))
+        return messages
+
+    def new_messages(self, messages):
+        fresh = [(name, text) for number, name, text in messages if number not in self._seen]
+        self._seen.update(number for number, _n, _t in messages)
+        if not self._primed:                  # first look: what is already there is old
+            self._primed = True
+            return []
+        return fresh
+
+    # ---- main loop ----------------------------------------------------------------
+    def run(self):
+        if sys.platform != "darwin":
+            self.status = "only available on a Mac"
+            return
+        try:
+            self._setup()
+        except ImportError:
+            self.status = "helper missing: run setup_mac.command"
+            return
+        while self._running:
+            try:
+                if not self._trusted():
+                    self.status = ("allow SurplyLive (or Terminal) under Privacy & Security > "
+                                   "Accessibility, then restart the app")
+                    time.sleep(2)
+                    continue
+                apps = [a for a in self._ws.sharedWorkspace().runningApplications()
+                        if str(a.bundleIdentifier() or "") in TEAMS_BUNDLES]
+                if not apps:
+                    self.status, self._list, self._pid = "Teams is not running", None, None
+                    time.sleep(2)
+                    continue
+                pid = apps[0].processIdentifier()
+                if pid != self._pid:
+                    self._pid, self._root, self._list = pid, self._app_el(pid), None
+                    self._wake(self._root)
+                    time.sleep(1)
+                if self._list is None:
+                    if time.time() - self._last_search < 2:
+                        time.sleep(self.interval)
+                        continue
+                    self._last_search = time.time()
+                    self._wake(self._root)
+                    self._list = self._find_list(self._root)
+                    if self._list is None:
+                        self.status = "open the meeting chat in Teams"
+                        continue
+                messages = self.snapshot(self._list)
+                if messages is None:
+                    self._list = None
+                    continue
+                self.status = "reading the chat"
+                for name, text in self.new_messages(messages):
+                    self.on_message(name, text)
+            except Exception as exc:  # noqa: BLE001 - keep reading, report the problem
+                self.status = f"problem: {exc}"
+                self._list = None
+            time.sleep(self.interval)
+
+
+# ---------------------------------------------------------------------------
+# Both together
+# ---------------------------------------------------------------------------
+class ChatReaders:
+    """Runs the Zoom and Teams readers side by side; whichever app is in use is read."""
+
+    def __init__(self, on_message, zoom=True, teams=True):
+        self.readers = []
+        if zoom:
+            self.readers.append(("Zoom", ZoomChatReader(on_message)))
+        if teams:
+            self.readers.append(("Teams", TeamsChatReader(on_message)))
+
+    def start(self):
+        for _name, reader in self.readers:
+            reader.start()
+
+    def stop(self):
+        for _name, reader in self.readers:
+            reader.stop()
+
+    @property
+    def status(self) -> str:
+        states = [(name, reader.status) for name, reader in self.readers]
+        reading = [name for name, s in states if s == "reading the chat"]
+        if reading:
+            return "reading the " + " and ".join(reading) + " chat"
+        for _name, s in states:                       # a real problem first
+            if s.startswith(("allow", "helper", "problem")):
+                return s
+        running = [s for name, s in states if "not running" not in s and s != "starting"]
+        if running:
+            return running[0]                          # e.g. "open the meeting chat in Teams"
+        if not states:
+            return "off"
+        return " and ".join(name for name, _s in states) + " not running"

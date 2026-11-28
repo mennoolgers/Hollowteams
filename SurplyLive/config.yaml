@@ -100,4 +100,5 @@ effects:
 
 # Reading the chat for polls.
 chat:
-  zoom: true               # read Zoom's chat panel (Mac; needs Accessibility for Terminal)
+  zoom: true               # read Zoom's chat panel (Mac; needs Accessibility permission)
+  teams: true              # read the Microsoft Teams meeting chat (Mac; same permission)

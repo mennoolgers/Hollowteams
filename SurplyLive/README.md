@@ -63,16 +63,16 @@ A key icon with the name of any presentation:
 Switching presentation does not change the screen yet; the next press of **Next scene** starts
 its scene 1.
 
-## Microsoft Teams chat (in progress)
+## Microsoft Teams chat (version 2.2)
 
-The poll shows in Teams like in Zoom, but answers in the Teams chat are not read yet. To build
-that, run the Teams probe once:
-1. Start a **test** Teams meeting ("Meet now" on your own is fine) and open the meeting **chat**.
-2. Send `yes`, `nee` and `hello surplylive` (from a second device too, if you can).
-3. Double-click **`run_teams_probe.command`**. If macOS asks, allow **Terminal** under
-   Privacy & Security → Accessibility, then run it again.
-4. Send **`teams_chat_probe.txt`** (in the SurplyLive folder) to your developer. It holds the texts
-   visible in your Teams windows, so close other chats and use a test meeting.
+Polls now read answers from the **Microsoft Teams** meeting chat too, just like Zoom. SurplyLive
+reads whichever is in use; the status bar says e.g. **"Chat: reading the Teams chat"**.
+* Keep the **meeting chat** open in Teams (in the meeting window or popped out).
+* The same Accessibility permission as for Zoom is used.
+* Names written as "Last, First" in Teams are shown as "First Last".
+* Switch a reader off in `config.yaml` under `chat:` (`zoom: false` or `teams: false`).
+* If Teams changes its layout in an update, run **`run_teams_probe.command`** again and send
+  `teams_chat_probe.txt` to your developer.
 
 ## SurplyLive as a Mac app
 

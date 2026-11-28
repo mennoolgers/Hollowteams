@@ -7,13 +7,13 @@ import threading
 import time
 
 import cameras
-from chat_reader import ZoomChatReader
+from chat_reader import ChatReaders
 from engine import Engine
 from settings import CONFIG_FILE, HERE, load_config, load_state, save_state
 from timeline import Timelines
 from web import start_server
 
-VERSION = "2.1"
+VERSION = "2.2"
 
 
 class Controller:
@@ -40,9 +40,11 @@ class Controller:
         self.server, self.server_error = start_server(self, self.port)
 
         self.chat = None
-        if self.config["chat"].get("zoom", True) and "poll" in self.effects.effects:
-            self.chat = ZoomChatReader(
-                lambda name, text: self.effects.command("poll", "chat", {"name": name, "text": text}))
+        chat_cfg = self.config["chat"]
+        if "poll" in self.effects.effects and (chat_cfg.get("zoom", True) or chat_cfg.get("teams", True)):
+            self.chat = ChatReaders(
+                lambda name, text: self.effects.command("poll", "chat", {"name": name, "text": text}),
+                zoom=chat_cfg.get("zoom", True), teams=chat_cfg.get("teams", True))
             self.chat.start()
 
         self._running = True

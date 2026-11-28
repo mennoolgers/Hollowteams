@@ -145,9 +145,9 @@
 
     // Status bar
     const chat = S.chat;
-    const reading = chat === "reading the chat";
+    const reading = !!chat && chat.startsWith("reading");
     $("chatFoot").className = "foot-item " + (reading ? "ok" : chat ? "warn" : "");
-    $("chatFootText").textContent = "Zoom chat: " + (chat || "off");
+    $("chatFootText").textContent = "Chat: " + (chat || "off");
     const link = $("deckLink");
     link.href = "http://127.0.0.1:" + S.port + "/";
     link.textContent = "127.0.0.1:" + S.port;
@@ -252,9 +252,9 @@
     $("noTxt").textContent = p.no + " · " + pct(p.no) + "%";
     $("yesBar").style.width = pct(p.yes) + "%";
     $("noBar").style.width = pct(p.no) + "%";
-    const reading = S.chat === "reading the chat";
+    const reading = !!S.chat && S.chat.startsWith("reading");
     $("chatState").className = "chat-state " + (reading ? "ok" : "warn");
-    $("chatText").textContent = reading ? "Reading Zoom chat" : (S.chat ? "Zoom chat: " + S.chat : "Chat reader off");
+    $("chatText").textContent = reading ? S.chat.charAt(0).toUpperCase() + S.chat.slice(1) : (S.chat ? "Chat: " + S.chat : "Chat reader off");
   }
 
   // ---- wiring the controls ---------------------------------------------------
