@@ -1,21 +1,21 @@
-# Presenter Cam
+# SurplyLive
 
 My own lightweight presenter camera: Mac (Apple silicon). Elgato webcam in, calm animated overlays on top,
 out through **OBS Virtual Camera** into Zoom, Teams and Meet. I never open OBS itself.
 
 > Status: **Step 2**: six effects, a web address per effect, and Clear all. Stream Deck setup comes next.
 
-## Presenter Cam as a Mac app
+## SurplyLive as a Mac app
 
-Double-click **`make_app_mac.command`** once. It creates **Presenter Cam** in your personal
+Double-click **`make_app_mac.command`** once. It creates **SurplyLive** in your personal
 Applications folder (`~/Applications`), with its own icon. From then on:
-* Start it from **Launchpad** or **Spotlight** (Cmd+Space, type *Presenter Cam*), or drag it to your **Dock**.
+* Start it from **Launchpad** or **Spotlight** (Cmd+Space, type *SurplyLive*), or drag it to your **Dock**.
 * No Terminal window. If something goes wrong, a message appears, and details are written to
   **`presenter-cam.log`** in the presenter-cam folder.
 * **Start at login (optional):** System Settings → General → **Login Items & Extensions** →
-  under "Open at Login" click **+** → choose Presenter Cam (in your home folder → Applications).
+  under "Open at Login" click **+** → choose SurplyLive (in your home folder → Applications).
 * The first time, macOS asks again for the **camera** and (for polls) **Accessibility**, now for
-  *Presenter Cam* instead of Terminal. Allow both once.
+  *SurplyLive* instead of Terminal. Allow both once.
 * Moved the presenter-cam folder? Run `make_app_mac.command` again.
 * `run_mac.command` keeps working too.
 
@@ -63,7 +63,7 @@ If the ball glides smoothly, Step 0 passed.
 
 1. Double-click **`setup_mac.command`** again (it adds a few new pieces). Do this whenever
    I tell you the requirements changed.
-2. Double-click **`run_mac.command`**. The Presenter Cam window opens.
+2. Double-click **`run_mac.command`**. The SurplyLive window opens.
 3. The first time, macOS asks: *"Terminal" would like to access the camera*. Click **Allow**.
    (The app runs inside Terminal, so Terminal is the name macOS shows.) If you missed it:
    System Settings → Privacy & Security → Camera → switch on **Terminal**, then restart the app.
@@ -150,10 +150,10 @@ is needed. (BarRaider's API Ninja plugin is Windows-only, so it does not apply t
 Extra ideas: a "10 min" countdown key with `http://127.0.0.1:8765/effect/countdown?minutes=10`,
 or a key that always shows one phrase: `http://127.0.0.1:8765/effect/keyword?text=Well%20done`.
 
-Tip: put all keys in their own Stream Deck **profile** or **folder** called "Presenter Cam".
+Tip: put all keys in their own Stream Deck **profile** or **folder** called "SurplyLive".
 
 ### If a key does nothing
-1. Is the Presenter Cam app open? The addresses only work while it runs.
+1. Is the SurplyLive app open? The addresses only work while it runs.
 2. Paste the address into Safari. If the effect appears, the app is fine and the key's URL or
    checkbox needs another look.
 3. The icons can be re-made in your colours: `.venv/bin/python tools/make_icons.py`

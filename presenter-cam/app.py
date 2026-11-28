@@ -1,4 +1,4 @@
-"""Presenter Cam: the small control window.
+"""SurplyLive: the small control window.
 
 Shows a live preview, lets you choose your camera, has one big Start / Stop
 button for sending the picture to OBS Virtual Camera, and a button per effect.
@@ -24,24 +24,24 @@ from chat_reader import ZoomChatReader  # noqa: E402
 
 PREVIEW_W, PREVIEW_H = 512, 288
 HERE = Path(__file__).resolve().parent
-WHO = "Presenter Cam (or Terminal, if you start it with run_mac.command)"
+WHO = "SurplyLive (or Terminal, if you start it with run_mac.command)"
 
 
 def mac_name_before_window():
-    """Show 'Presenter Cam' instead of 'Python' in the Mac menu bar."""
+    """Show 'SurplyLive' instead of 'Python' in the Mac menu bar."""
     if sys.platform != "darwin":
         return
     try:
         from Foundation import NSBundle
         info = NSBundle.mainBundle().infoDictionary()
-        info["CFBundleName"] = "Presenter Cam"
-        info["CFBundleDisplayName"] = "Presenter Cam"
+        info["CFBundleName"] = "SurplyLive"
+        info["CFBundleDisplayName"] = "SurplyLive"
     except Exception:  # noqa: BLE001 - purely cosmetic
         pass
 
 
 def mac_icon_after_window():
-    """Use the Presenter Cam icon in the Dock instead of the Python rocket."""
+    """Use the SurplyLive icon in the Dock instead of the Python rocket."""
     if sys.platform != "darwin":
         return
     try:
@@ -78,11 +78,11 @@ class App:
         self.root = tk.Tk()
         mac_icon_after_window()
         self.root.createcommand("::tk::mac::Quit", self.quit)   # Cmd+Q closes properly
-        self.root.title("Presenter Cam")
+        self.root.title("SurplyLive")
         self.root.configure(bg=c["deep"])
         self.root.resizable(False, False)
 
-        header = tk.Label(self.root, text="Presenter Cam", bg=c["primary"], fg=c["text"],
+        header = tk.Label(self.root, text="SurplyLive", bg=c["primary"], fg=c["text"],
                           font=("Helvetica", 17, "bold"), anchor="w", padx=14, pady=8)
         header.pack(fill="x")
 
@@ -326,7 +326,7 @@ def main():
         try:
             root = tk.Tk()
             root.withdraw()
-            messagebox.showerror("Presenter Cam", f"Presenter Cam could not start.\n\n{message}\n\n"
+            messagebox.showerror("SurplyLive", f"SurplyLive could not start.\n\n{message}\n\n"
                                  "More details are in presenter-cam.log in the presenter-cam folder.")
             root.destroy()
         except Exception:  # noqa: BLE001

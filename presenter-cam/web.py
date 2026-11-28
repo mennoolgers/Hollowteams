@@ -13,14 +13,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl, urlparse
 
 PAGE = """<!doctype html><html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Presenter Cam</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>SurplyLive</title>
 <style>
  body{font:16px -apple-system,Helvetica,sans-serif;background:%(deep)s;color:#fff;margin:0;padding:24px}
  h1{font-size:20px;margin:0 0 16px} .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
  button{font:inherit;padding:16px;border:0;border-radius:12px;background:%(primary)s;color:#fff;cursor:pointer}
  button.on{background:%(accent)s;color:%(deep)s} button.clear{background:#E07A5F}
  code{display:block;margin-top:18px;opacity:.75;font-size:13px;line-height:1.6;white-space:pre}
-</style></head><body><h1>Presenter Cam</h1><div class="grid" id="g"></div><code id="u"></code>
+</style></head><body><h1>SurplyLive</h1><div class="grid" id="g"></div><code id="u"></code>
 <script>
 async function load(){const s=await (await fetch('/status')).json();const g=document.getElementById('g');g.innerHTML='';
  for(const e of s.effects){const b=document.createElement('button');b.textContent=e.title;if(e.on)b.className='on';

@@ -1,7 +1,7 @@
-"""Starts Presenter Cam when Python runs as the main program of "Presenter Cam.app".
+"""Starts SurplyLive when Python runs as the main program of "SurplyLive.app".
 
 The Mac app (made by make_app_mac.command) contains a copy of Python's own program, so
-that macOS sees one real app called Presenter Cam (its own name, icon and camera
+that macOS sees one real app called SurplyLive (its own name, icon and camera
 permission). That program finds this file through PYTHONPATH and starts the app here.
 """
 import os
@@ -15,7 +15,7 @@ if _DIR and not getattr(sys, "_presenter_cam_started", False):
         log = open(os.path.join(_DIR, "presenter-cam.log"), "a", buffering=1, encoding="utf-8")
         sys.stdout = sys.stderr = log
         import time
-        print(f"=== {time.ctime()} (Presenter Cam app) ===")
+        print(f"=== {time.ctime()} (SurplyLive app) ===")
         import site
         venv_lib = os.path.join(_DIR, ".venv", "lib")
         for name in sorted(os.listdir(venv_lib)):

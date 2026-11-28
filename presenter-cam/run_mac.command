@@ -1,5 +1,5 @@
 #!/bin/bash
-# Double-click to start Presenter Cam.
+# Double-click to start SurplyLive.
 cd "$(dirname "$0")"
 if [ ! -x .venv/bin/python ]; then
   echo "First run setup_mac.command (double-click it), then try again."

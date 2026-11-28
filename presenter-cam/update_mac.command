@@ -17,7 +17,7 @@ echo "Updating from: $ZIP"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 if ! unzip -q "$ZIP" -d "$TMP" || [ ! -f "$TMP/presenter-cam/app.py" ]; then
-  echo "This ZIP does not look like a Presenter Cam update."
+  echo "This ZIP does not look like a SurplyLive update."
   pause; exit 1
 fi
 SRC="$TMP/presenter-cam"

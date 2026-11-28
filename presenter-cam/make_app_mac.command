@@ -1,9 +1,9 @@
 #!/bin/bash
-# Double-click once to create "Presenter Cam.app" in your personal Applications folder.
+# Double-click once to create "SurplyLive.app" in your personal Applications folder.
 # Run it again if you move this presenter-cam folder somewhere else.
 cd "$(dirname "$0")"
 HERE="$(pwd)"
-APP="$HOME/Applications/Presenter Cam.app"
+APP="$HOME/Applications/SurplyLive.app"
 pause() { read -n 1 -s -r -p "Press any key to close."; echo; }
 
 if [ ! -x .venv/bin/python ]; then
@@ -11,9 +11,10 @@ if [ ! -x .venv/bin/python ]; then
   pause; exit 1
 fi
 
-echo "Making Presenter Cam.app ..."
+echo "Making SurplyLive.app ..."
 mkdir -p "$HOME/Applications"
 rm -rf "$APP"
+rm -rf "$HOME/Applications/Presenter Cam.app"   # the app's earlier name
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 # 1. The icon (made with macOS's own sips and iconutil tools).
@@ -30,7 +31,7 @@ iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns" \
   || echo "(The icon could not be made; the app still works.)"
 
 # 2. The app's own program: a copy of Python's real program file, so that macOS sees ONE
-#    native app called Presenter Cam (its own name, icon, camera and Accessibility permission).
+#    native app called SurplyLive (its own name, icon, camera and Accessibility permission).
 BASE="$(./.venv/bin/python -c 'import sys; print(sys.base_prefix)')"
 PYBIN="$BASE/Resources/Python.app/Contents/MacOS/Python"
 if [ ! -x "$PYBIN" ]; then
@@ -47,9 +48,9 @@ chmod +x "$APP/Contents/MacOS/PresenterCam"
 import plistlib, sys
 path, here = sys.argv[1], sys.argv[2]
 info = {
-    "CFBundleName": "Presenter Cam",
-    "CFBundleDisplayName": "Presenter Cam",
-    "CFBundleIdentifier": "local.presentercam.app",
+    "CFBundleName": "SurplyLive",
+    "CFBundleDisplayName": "SurplyLive",
+    "CFBundleIdentifier": "local.surplylive.app",
     "CFBundleExecutable": "PresenterCam",
     "CFBundleIconFile": "AppIcon",
     "CFBundlePackageType": "APPL",
@@ -60,7 +61,7 @@ info = {
     "NSHighResolutionCapable": True,
     "LSArchitecturePriority": ["arm64", "x86_64"],
     "NSCameraUsageDescription":
-        "Presenter Cam shows your webcam with effects and sends it to OBS Virtual Camera.",
+        "SurplyLive shows your webcam with effects and sends it to OBS Virtual Camera.",
     "LSEnvironment": {
         "PRESENTER_CAM_DIR": here,
         "PYTHONPATH": here + "/mac",
@@ -78,9 +79,9 @@ codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || echo "(Signing gave a
 touch "$APP"
 
 echo
-echo "Done! Presenter Cam is in your Applications folder:"
+echo "Done! SurplyLive is in your Applications folder:"
 echo "  $APP"
-echo "Start it from Launchpad or Spotlight (Cmd+Space, type Presenter Cam),"
+echo "Start it from Launchpad or Spotlight (Cmd+Space, type SurplyLive),"
 echo "and drag it to your Dock if you like."
 open -R "$APP"
 pause

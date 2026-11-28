@@ -1,5 +1,5 @@
 #!/bin/bash
-# Double-click this file to set up (or update) Presenter Cam on a Mac.
+# Double-click this file to set up (or update) SurplyLive on a Mac.
 # It creates a private Python environment INSIDE this folder (.venv).
 # Nothing is installed system-wide.
 cd "$(dirname "$0")"

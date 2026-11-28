@@ -114,7 +114,7 @@ class CameraSource(threading.Thread):
         cap = cv2.VideoCapture(self.index, backend)
         if not cap.isOpened():
             self.error = ("Could not open this camera. On a Mac: System Settings > Privacy & "
-                          "Security > Camera, switch on Presenter Cam (or Terminal), then restart the app.")
+                          "Security > Camera, switch on SurplyLive (or Terminal), then restart the app.")
             return
         width, height, fps = self._want
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)

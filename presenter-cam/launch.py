@@ -1,4 +1,4 @@
-"""Starts Presenter Cam, and shows a message if it cannot even get going
+"""Starts SurplyLive, and shows a message if it cannot even get going
 (for example when a helper is missing). Used by the Mac app."""
 import sys
 import traceback
@@ -16,7 +16,7 @@ def main():
             from tkinter import messagebox
             root = tk.Tk()
             root.withdraw()
-            messagebox.showerror("Presenter Cam", "Presenter Cam could not start.\n\n" + reason[:400] +
+            messagebox.showerror("SurplyLive", "SurplyLive could not start.\n\n" + reason[:400] +
                                  "\n\nMore details are in presenter-cam.log in the presenter-cam folder.")
             root.destroy()
         except Exception:  # noqa: BLE001

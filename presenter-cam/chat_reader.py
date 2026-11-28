@@ -1,6 +1,6 @@
 """Reads new messages from Zoom's chat panel on a Mac, the way a screen reader does.
 
-Needs: Presenter Cam (or Terminal) allowed under System Settings > Privacy & Security > Accessibility,
+Needs: SurplyLive (or Terminal) allowed under System Settings > Privacy & Security > Accessibility,
 and the chat panel open in Zoom (inside the meeting window or popped out).
 
 Only messages that arrive while the app runs are passed on; older ones are skipped.
@@ -146,7 +146,7 @@ class ZoomChatReader(threading.Thread):
         while self._running:
             try:
                 if not self._trusted():
-                    self.status = ("allow Presenter Cam (or Terminal) under Privacy & Security > "
+                    self.status = ("allow SurplyLive (or Terminal) under Privacy & Security > "
                                    "Accessibility, then restart the app")
                     time.sleep(2)
                     continue
