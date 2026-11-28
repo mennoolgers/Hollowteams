@@ -42,6 +42,7 @@
     countdown: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/>',
     logo: '<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="6" y="7" width="5" height="5" rx="1"/>',
     highlight: '<path d="M4 5h16v11H9l-5 4z"/><path d="M12 8.5v.01M12 11v2"/>',
+    preshow: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/><path d="M19 4l1.5-1.5"/>',
     glow: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     other: '<path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/>',
   };
@@ -49,11 +50,11 @@
     'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (ICON[name] || ICON.other) + "</svg>";
 
   const GROUPS = [
-    ["Scenes", ["slides", "brb"]],
+    ["Scenes", ["preshow", "slides", "brb"]],
     ["Moments", ["keyword", "confetti", "poll"]],
     ["Overlays", ["countdown", "logo", "glow"]],
   ];
-  const KIND = { slides: "Scene", brb: "Scene", keyword: "Plays once", confetti: "Plays once",
+  const KIND = { preshow: "Countdown + music", slides: "Scene", brb: "Scene", keyword: "Plays once", confetti: "Plays once",
                  poll: "Chat answers", logo: "Overlay", glow: "Overlay" };
   const PRESETS = [3, 5, 10, 15];
 
@@ -377,7 +378,8 @@
   const cur = () => ED && ED.timeline.scenes[ED.sel];
   function blankScene(name) {
     return { name: name, show: [], fire: [], slides: { deck: "", slide: 1 }, poll: { question: "" },
-             countdown: { minutes: (S && S.timerMinutes) || 5 }, keyword: "", question: "" };
+             countdown: { minutes: (S && S.timerMinutes) || 5 }, keyword: "", question: "",
+             preshow: { minutes: 5, at: "" } };
   }
   async function captureLook() {
     try { return await (await fetch("/api/timeline/capture", { cache: "no-store" })).json(); }
@@ -431,6 +433,10 @@
     $("scSlides").hidden = !sc.show.includes("slides");
     $("scPoll").hidden = !sc.show.includes("poll");
     $("scTimer").hidden = !sc.show.includes("countdown");
+    $("scPreshow").hidden = !sc.show.includes("preshow");
+    sc.preshow = sc.preshow || { minutes: 5, at: "" };
+    setVal("scPreMinutes", sc.preshow.minutes);
+    setVal("scPreAt", sc.preshow.at);
     $("scKeyword").hidden = !sc.fire.includes("keyword");
     const decks = (S.slides && S.slides.decks) || [];
     const deckSel = $("scDeck");
@@ -485,6 +491,8 @@
   $("scMinutes").addEventListener("input", (e) => { cur().countdown.minutes = parseFloat(e.target.value) || 5; });
   $("scKeywordText").addEventListener("input", (e) => { cur().keyword = e.target.value; });
   $("scQuestionMode").addEventListener("change", (e) => { cur().question = e.target.value; });
+  $("scPreMinutes").addEventListener("input", (e) => { cur().preshow.minutes = parseFloat(e.target.value) || 5; });
+  $("scPreAt").addEventListener("input", (e) => { cur().preshow.at = e.target.value.trim(); });
 
   $("edAdd").addEventListener("click", () => {
     const scenes = ED.timeline.scenes;

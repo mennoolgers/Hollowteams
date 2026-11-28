@@ -48,7 +48,7 @@ class EffectsManager:
                  "scene": bool(getattr(self.effects[n], "scene_option", True))} for n in self.button_order()]
 
     def button_order(self) -> list:
-        preferred = ["slides", "poll", "keyword", "confetti", "countdown", "logo", "glow", "brb"]
+        preferred = ["slides", "poll", "keyword", "confetti", "countdown", "logo", "glow", "brb", "preshow"]
         return [n for n in preferred if n in self.effects] + \
                sorted(n for n in self.effects if n not in preferred)
 
@@ -112,6 +112,9 @@ class EffectsManager:
                         fx.set(True, now, {"text": question} if question else {})
                     elif question and question != fx.question:
                         fx.handle("next", now, {"text": question})
+                elif name == "preshow":
+                    if not fx.is_on():                 # a running pre-show keeps its countdown
+                        fx.set(True, now, dict(scene.get("preshow") or {}))
                 elif name == "countdown":
                     minutes = (scene.get("countdown") or {}).get("minutes")
                     if not fx.is_on():                 # a running timer keeps running

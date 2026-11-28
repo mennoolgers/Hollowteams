@@ -101,6 +101,13 @@ class Timelines:
             minutes = 5.0
         out["countdown"] = {"minutes": max(0.5, min(180.0, minutes))}
         out["keyword"] = str(scene.get("keyword") or "").strip()[:80]
+        pre = scene.get("preshow") or {}
+        try:
+            pre_minutes = max(0.5, min(600.0, float(pre.get("minutes") or 5)))
+        except (TypeError, ValueError):
+            pre_minutes = 5.0
+        at = str(pre.get("at") or "").strip()[:5]
+        out["preshow"] = {"minutes": pre_minutes, "at": at if re.fullmatch(r"\d{1,2}[:.]\d{2}", at) else ""}
         question = str(scene.get("question") or "")
         out["question"] = question if question in ("latest", "next", "hide") else ""
         return out

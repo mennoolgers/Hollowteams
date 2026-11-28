@@ -98,7 +98,22 @@ effects:
     yes_colour: "#3E9E64"
     no_colour: "#D64C45"
 
+  preshow:                 # Pre-show: blurred camera, breathing logo, countdown and music
+    title: "We start in"
+    subtitle: ""           # e.g. "High-performing teams · TVVL"
+    minutes: 5             # default countdown; a scene or ?minutes=10 / ?at=10:00 overrides it
+    end_text: "We're starting!"
+    logo: assets/logo.png  # falls back to the placeholder logo
+    play_music: true
+    music: ""              # empty = the built-in placeholder loop; e.g. music/my-intro.mp3
+    outputs:               # where the music plays, each with its own volume (0 to 1)
+      - device: default    #   your speakers or headphones
+        volume: 0.4
+    #  - device: BlackHole #   into the meeting (after the one-time audio setup)
+    #    volume: 0.8
+
 # Reading the chat for polls.
 chat:
   zoom: true               # read Zoom's chat panel (Mac; needs Accessibility permission)
   teams: true              # read the Microsoft Teams meeting chat (Mac; same permission)
+

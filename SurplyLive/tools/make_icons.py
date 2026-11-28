@@ -237,6 +237,18 @@ def main():
     d.line((109 * k, 70 * k, 115 * k, 76 * k, 109 * k, 82 * k), fill=rgb(c["deep"]), width=4 * k, joint="curve")
     label(img, "Next question", white); finish(img, "chat-next")
 
+    # Pre-show: a countdown ring with a music note
+    img = glow_spot(base(c), (28, 14, 116, 96), accent, alpha=80)
+    d = ImageDraw.Draw(img)
+    box = (30 * k, 18 * k, 96 * k, 84 * k)
+    d.ellipse(box, outline=rgb(c["deep"]), width=7 * k)
+    d.arc(box, -90, 160, fill=white, width=7 * k)
+    d.text((63 * k, 51 * k), "5:00", font=font(16, "Bold"), fill=white, anchor="mm")
+    d.ellipse((96 * k, 62 * k, 110 * k, 74 * k), fill=gold)
+    d.line((108 * k, 68 * k, 108 * k, 38 * k), fill=gold, width=4 * k)
+    d.line((108 * k, 38 * k, 120 * k, 44 * k), fill=gold, width=4 * k)
+    label(img, "Pre-show", white); finish(img, "preshow")
+
     # ---- Timeline keys: all hot pink, so they stand apart from the blue effect keys ----
     tc = {"primary": "#FF2E88", "deep": "#5C0632", "accent": "#FFC1DC", "text": "#FFFFFF"}
     pink, blush, plum = rgb(tc["primary"]), rgb(tc["accent"]), rgb(tc["deep"])

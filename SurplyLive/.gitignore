@@ -12,3 +12,5 @@ timelines/*
 teams_chat_probe.txt
 people/*
 !people/README.txt
+music/*
+!music/README.txt

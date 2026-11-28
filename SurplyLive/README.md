@@ -105,6 +105,31 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Pre-show (version 2.6)
+
+A full-screen waiting card before you start: your camera **heavily blurred** (people see you are
+there, but not yet who), your **logo slowly growing and shrinking**, **"We start in"** with a big
+countdown, an optional subtitle (e.g. the workshop name), and **music**. At zero it shows
+"We're starting!". Settings: `config.yaml` → `effects:` → `preshow:`.
+
+* **Pre-show** button (under Scenes), or as a scene in your timeline: choose minutes, or a start
+  time (e.g. 10:00) so the countdown runs to that time.
+* Stream Deck: `http://127.0.0.1:8765/effect/preshow` (`?minutes=10` or `?at=10:00` to set the
+  countdown), icon `preshow.png`.
+
+**Music.** By default a short placeholder loop plays (original, made with
+`tools/make_preshow_music.py`, free to use). For your own track: put it in the **`music`** folder
+(MP3, WAV, M4A) and set `music: music/your-track.mp3`. Only use music you are allowed to use
+(e.g. YouTube Audio Library, Pixabay Music, or a track you licensed). It fades in when the
+pre-show starts and out when it ends.
+
+**Important: getting the music into the meeting.** SurplyLive plays music on your Mac. Zoom and
+Teams only send your *microphone* to participants and filter out your speakers. To let them hear
+the music you need a virtual audio cable (the free **BlackHole 2ch**) and a one-time setup in
+Audio MIDI Setup (an aggregate device of your microphone + BlackHole, chosen as the microphone in
+Zoom/Teams). Then add BlackHole as a second output under `outputs:` in config.yaml. Ask your
+developer for the step-by-step guide before installing anything.
+
 ## SurplyLive as a Mac app
 
 Double-click **`make_app_mac.command`** once. It creates **SurplyLive** in your personal

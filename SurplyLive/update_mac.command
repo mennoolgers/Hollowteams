@@ -35,10 +35,10 @@ fi
 
 # Keep your own things: take them out of the new copy before copying it over.
 cp "$SRC/config.yaml" "$SRC/config.example.yaml"
-rm -rf "$SRC/.venv" "$SRC/config.yaml" "$SRC/slides" "$SRC/timelines" "$SRC/people" "$SRC/assets/logo.png" \
+rm -rf "$SRC/.venv" "$SRC/config.yaml" "$SRC/slides" "$SRC/timelines" "$SRC/people" "$SRC/music" "$SRC/assets/logo.png" \
        "$SRC/.state.json" "$SRC/zoom_chat_probe.txt" "$SRC/teams_chat_probe.txt"
 cp -R "$SRC"/. "$HERE"/ || { echo "Copying failed."; pause; exit 1; }
-mkdir -p "$HERE/slides" "$HERE/timelines" "$HERE/people"
+mkdir -p "$HERE/slides" "$HERE/timelines" "$HERE/people" "$HERE/music"
 
 # Tell macOS these are your own files (removes the "downloaded from the internet" flag).
 xattr -dr com.apple.quarantine "$HERE" 2>/dev/null

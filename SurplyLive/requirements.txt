@@ -8,3 +8,5 @@ pyobjc-framework-AVFoundation>=10.0; sys_platform == "darwin"
 pypdfium2>=4.30
 pyobjc-framework-ApplicationServices>=10.0; sys_platform == "darwin"
 pywebview>=5.0; sys_platform == "darwin"
+sounddevice>=0.5
+soundfile>=0.12
