@@ -119,7 +119,7 @@ countdown, an optional subtitle (e.g. the workshop name), and **music**. At zero
 
 **Music.** By default a short placeholder loop plays (original, made with
 `tools/make_preshow_music.py`, free to use). For your own track: put it in the **`music`** folder
-(MP3, WAV, M4A) and set `music: music/your-track.mp3`. Only use music you are allowed to use
+(MP3, WAV, M4A): it is picked up by itself (the first file, alphabetically). To choose one of several files, set `music: your-track.mp3`. If a named file is not found, the window says so. Only use music you are allowed to use
 (e.g. YouTube Audio Library, Pixabay Music, or a track you licensed). It fades in when the
 pre-show starts and out when it ends.
 

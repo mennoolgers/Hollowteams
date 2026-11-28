@@ -105,7 +105,7 @@ effects:
     end_text: "We're starting!"
     logo: assets/logo.png  # falls back to the placeholder logo
     play_music: true
-    music: ""              # empty = the built-in placeholder loop; e.g. music/my-intro.mp3
+    music: ""              # empty = the first file in the music folder (else a placeholder loop)
     outputs:               # where the music plays, each with its own volume (0 to 1)
       - device: default    #   your speakers or headphones
         volume: 0.4

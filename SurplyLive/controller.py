@@ -237,6 +237,10 @@ class Controller:
         e = self.engine
         found = [p for p in (e.output_error, getattr(e.source, "error", None), self.server_error) if p]
         found += [err.splitlines()[0] + " (details in surplylive.log)" for err in self.effects.load_errors]
+        for fx in self.effects.effects.values():          # e.g. pre-show music that was not found
+            for problem in (getattr(fx, "problem", None), getattr(getattr(fx, "player", None), "status", None)):
+                if problem and problem not in found:
+                    found.append(problem)
         if self.waiting_for_permission and self.permission == "ask":
             found.append("Waiting for camera permission: click Allow in the macOS question.")
         elif self.waiting_for_permission:

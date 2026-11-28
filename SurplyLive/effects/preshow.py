@@ -8,6 +8,7 @@ Countdown: minutes (default from config.yaml) or a start time:
 """
 import math
 import time
+from pathlib import Path
 from datetime import datetime, timedelta
 
 import cv2
@@ -18,6 +19,26 @@ from audio import MusicPlayer
 from fx import HERE, Effect, blend, ease_in_out_sine, font, mix, scale_sprite, text_shadow_layer, to_array
 
 PLACEHOLDER_MUSIC = HERE / "assets" / "preshow-loop.wav"
+MUSIC_DIR = HERE / "music"
+AUDIO_TYPES = (".mp3", ".wav", ".m4a", ".aac", ".aif", ".aiff", ".flac", ".ogg")
+
+
+def find_music(setting: str):
+    """Which music to play, and a problem to report (or None).
+
+    Empty setting: the first music file in the music folder, else the placeholder loop.
+    A name: tried as given, inside the SurplyLive folder and inside the music folder."""
+    setting = setting.strip().strip('"').strip("'")
+    if not setting:
+        found = sorted((p for p in MUSIC_DIR.glob("*") if p.suffix.lower() in AUDIO_TYPES),
+                       key=lambda p: p.name.lower()) if MUSIC_DIR.is_dir() else []
+        return (found[0] if found else PLACEHOLDER_MUSIC), None
+    candidate = Path(setting).expanduser()
+    for path in (candidate, HERE / candidate, MUSIC_DIR / candidate, MUSIC_DIR / candidate.name):
+        if path.is_file():
+            return path, None
+    return PLACEHOLDER_MUSIC, (f"Pre-show music '{setting}' was not found (looked in the music folder). "
+                               "Playing the placeholder for now.")
 
 
 def parse_start(at: str):
@@ -46,8 +67,8 @@ class PreShow(Effect):
         self.title_text = str(self.cfg.get("title", "We start in")).upper()
         self.subtitle = str(self.cfg.get("subtitle", ""))
         self.end_text = str(self.cfg.get("end_text", "We're starting!"))
-        music = str(self.cfg.get("music", "") or "")
-        self.music_path = (HERE / music) if music else PLACEHOLDER_MUSIC
+        self.music_path, self.problem = find_music(str(self.cfg.get("music", "") or ""))
+        print(f"Pre-show music: {self.music_path}", flush=True)
         self.outputs = self.cfg.get("outputs") or [{"device": "default", "volume": 0.4}]
         self.music_on = bool(self.cfg.get("play_music", True))
         self.player = MusicPlayer()
