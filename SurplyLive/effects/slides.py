@@ -87,7 +87,7 @@ def as_bool(value) -> bool:
 class Slides(Effect):
     title = "Slides"
     kind = "toggle"
-    layer = 20   # above the warm glow, below logo / key word / timer
+    layer = 20   # below logo / timer / poll
 
     def __init__(self, ctx, cfg):
         super().__init__(ctx, cfg)

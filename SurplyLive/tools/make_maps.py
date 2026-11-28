@@ -2,7 +2,9 @@
 
 Source: Natural Earth (public domain), as packed in the world-atlas npm package (ISC licence):
     npm pack world-atlas@2.0.2   then unpack it and pass its folder to this script.
-Run:   .venv/bin/python tools/make_maps.py path/to/world-atlas/package
+Dutch provinces (Netherlands map): Natural Earth admin-1, 10m (public domain), the file
+ne_10m_admin_1_states_provinces.geojson from github.com/nvkelso/natural-earth-vector (geojson/).
+Run:   .venv/bin/python tools/make_maps.py path/to/world-atlas/package path/to/admin1.geojson
 Point coordinates are stored from 0 to 1000 across the map's width.
 """
 import json
@@ -91,6 +93,36 @@ def decode(topo):
     return arcs
 
 
+def provinces(path, proj, x0, y0, scale):
+    """The twelve Dutch provinces, projected like the Netherlands map."""
+    data = json.loads(Path(path).read_text())
+    out = []
+    for f in data["features"]:
+        props = f["properties"]
+        if props.get("iso_a2") != "NL" or props.get("type_en") != "Province":
+            continue
+        g = f["geometry"]
+        polys = g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
+        rings = []
+        for poly in polys:
+            pts, last = [], None
+            for lo, la in poly[0]:
+                px, py = raw(lo, la, proj)
+                q = [round((px - x0) * scale, 1), round((py - y0) * scale, 1)]
+                if last is None or abs(q[0] - last[0]) + abs(q[1] - last[1]) >= 0.8:
+                    pts.append(q)
+                    last = q
+            if len(pts) >= 3:
+                rings.append(pts)
+        lo, la = props.get("longitude"), props.get("latitude")
+        label = None
+        if lo is not None and la is not None:
+            px, py = raw(lo, la, proj)
+            label = [round((px - x0) * scale, 1), round((py - y0) * scale, 1)]
+        out.append({"name": props["name"], "rings": rings, "label": label})
+    return out
+
+
 def build(area, folder, iso):
     src, proj, view, trim, focus = AREAS[area]
     topo = json.loads((Path(folder) / src).read_text())
@@ -177,6 +209,8 @@ def build(area, folder, iso):
             if area != "world" else [],
             "view": view, "width": 1000, "height": round(height, 1), "countries": countries}
     out = ASSETS / f"map_{area}.json"
+    if area == "netherlands" and len(sys.argv) > 2:
+        data["provinces"] = provinces(sys.argv[2], proj, x0, y0, scale)
     out.write_text(json.dumps(data, separators=(",", ":")))
     print(f"Saved {out.name}: {len(countries)} countries, 1000 x {height:.0f}, {out.stat().st_size // 1024} KB")
 

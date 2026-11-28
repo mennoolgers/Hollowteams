@@ -37,8 +37,6 @@
   const ICON = {
     slides: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>',
     brb: '<path d="M9 6v12M15 6v12"/>',
-    keyword: '<path d="M5 6h14M12 6v13M9 19h6"/>',
-    confetti: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18"/>',
     poll: '<path d="M5 20V11M12 20V5M19 20v-6"/>',
     map: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
     countdown: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/>',
@@ -53,11 +51,11 @@
 
   const GROUPS = [
     ["Scenes", ["preshow", "slides", "brb"]],
-    ["Moments", ["keyword", "confetti", "poll", "map"]],
-    ["Overlays", ["countdown", "logo", "glow"]],
+    ["Moments", ["poll", "map"]],
+    ["Overlays", ["countdown", "logo"]],
   ];
-  const KIND = { preshow: "Countdown + music", slides: "Scene", brb: "Scene", keyword: "Plays once", confetti: "Plays once",
-                 poll: "Chat answers", map: "Chat places", logo: "Overlay", glow: "Overlay" };
+  const KIND = { preshow: "Countdown + music", slides: "Scene", brb: "Scene", 
+                 poll: "Chat answers", map: "Chat places", logo: "Overlay" };
   const PRESETS = [3, 5, 10, 15];
 
   // ---- building the parts that depend on the effect list ----------------------
@@ -412,7 +410,7 @@
   const cur = () => ED && ED.timeline.scenes[ED.sel];
   function blankScene(name) {
     return { name: name, show: [], fire: [], slides: { deck: "", slide: 1 }, map: { area: "" }, poll: { question: "" },
-             countdown: { minutes: (S && S.timerMinutes) || 5 }, keyword: "", question: "",
+             countdown: { minutes: (S && S.timerMinutes) || 5 }, question: "",
              preshow: { minutes: 5, at: "", style: "", event: "", tagline: "", details: "", presenter: "", time_slot: "", agenda: "" } };
   }
   async function captureLook() {
@@ -463,7 +461,9 @@
     if (!sc) return;
     setVal("scName", sc.name);
     buildOptions($("scShow"), S.effects.filter((e) => e.kind === "toggle" && e.scene !== false), sc.show);
-    buildOptions($("scFire"), S.effects.filter((e) => e.kind === "trigger"), sc.fire);
+    const triggers = S.effects.filter((e) => e.kind === "trigger");
+    buildOptions($("scFire"), triggers, sc.fire);
+    $("scFire").hidden = $("scFireTitle").hidden = !triggers.length;   // none at the moment
     $("scSlides").hidden = !sc.show.includes("slides");
     $("scPoll").hidden = !sc.show.includes("poll");
     $("scMap").hidden = !sc.show.includes("map");
@@ -482,7 +482,6 @@
     setVal("scPrePresenter", sc.preshow.presenter);
     setVal("scPreSlot", sc.preshow.time_slot);
     setVal("scPreAgenda", sc.preshow.agenda);
-    $("scKeyword").hidden = !sc.fire.includes("keyword");
     const decks = (S.slides && S.slides.decks) || [];
     const deckSel = $("scDeck");
     deckSel.textContent = "";
@@ -493,7 +492,6 @@
     setVal("scSlide", sc.slides.slide);
     setVal("scQuestion", sc.poll.question);
     setVal("scMinutes", sc.countdown.minutes);
-    setVal("scKeywordText", sc.keyword);
     setVal("scQuestionMode", sc.question || "");
     $("scUp").disabled = ED.sel === 0;
     $("scDown").disabled = ED.sel === tl.scenes.length - 1;
@@ -535,7 +533,6 @@
   $("scQuestion").addEventListener("input", (e) => { cur().poll.question = e.target.value; });
   $("scMapArea").addEventListener("change", (e) => { cur().map.area = e.target.value; });
   $("scMinutes").addEventListener("input", (e) => { cur().countdown.minutes = parseFloat(e.target.value) || 5; });
-  $("scKeywordText").addEventListener("input", (e) => { cur().keyword = e.target.value; });
   $("scQuestionMode").addEventListener("change", (e) => { cur().question = e.target.value; });
   $("scPreMinutes").addEventListener("input", (e) => { cur().preshow.minutes = parseFloat(e.target.value) || 5; });
   $("scPreAt").addEventListener("input", (e) => { cur().preshow.at = e.target.value.trim(); });

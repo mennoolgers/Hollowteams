@@ -33,6 +33,7 @@ AREAS = {"europe": "Europe", "world": "World", "netherlands": "Netherlands"}
 ALIASES = {"eu": "europe", "europa": "europe", "wereld": "world", "earth": "world", "nl": "netherlands",
            "nederland": "netherlands", "holland": "netherlands", "the netherlands": "netherlands"}
 EUROPE_BOX = (-24.0, 34.0, 42.0, 71.5)      # the world map prefers European places with the same name
+LABEL_AT = {"Noord-Holland": [405, 385], "Flevoland": [600, 410]}
 SS = 2                       # draw the map twice as big, then shrink: smooth coastlines
 POP = 0.55                   # seconds for a pin to drop in
 RIPPLE = 1.4                 # seconds for the ring around a new pin
@@ -53,6 +54,10 @@ class Area:
         self.name = name
         self.data = json.loads((HERE / "assets" / f"map_{name}.json").read_text())
         self.view = tuple(self.data["view"])
+        self.provinces = self.data.get("provinces", [])
+        for prov in self.provinces:            # the label sits on land, away from the IJsselmeer
+            if prov["name"] in LABEL_AT and prov.get("label"):
+                prov["label"] = LABEL_AT[prov["name"]]
         self.countries = {}                   # code -> lighter country sprite (or None)
         fx_w, fx_h = fx.W, fx.H
         u = fx_h * fx.size / 950
@@ -73,6 +78,17 @@ class Area:
         f = self.w / self.data["width"]
         return x * f, y * f + self.header
 
+    def region_of(self, place):
+        """Code for the lighter shape behind a pin: the province (Netherlands map) or the country."""
+        if not self.provinces:
+            return place["country"]
+        x, y = to_map(place["lon"], place["lat"], self.data["projection"])
+        for prov in self.provinces:
+            for ring in prov["rings"]:
+                if cv2.pointPolygonTest(np.array(ring, np.float32), (float(x), float(y)), False) >= 0:
+                    return "prov:" + prov["name"]
+        return None
+
     def on_map(self, place):
         px, py = self.xy(place["lat"], place["lon"])
         return 0 <= px <= self.w and self.header <= py <= self.h, px, py
@@ -81,7 +97,7 @@ class Area:
 class Map(Effect):
     title = "Map"
     kind = "toggle"
-    layer = 22               # like slides: beside you, below key word / timer / poll
+    layer = 22               # like slides: beside you, below timer / poll
 
     def __init__(self, ctx, cfg):
         super().__init__(ctx, cfg)
@@ -205,6 +221,14 @@ class Map(Effect):
         for country in data["countries"]:
             for ring in country["rings"]:
                 d.polygon([(x * k, y * k) for x, y in ring], fill=dim if country.get("dim") else self.land)
+        tones = (0.0, 0.07, 0.14, 0.04)               # provinces: soft alternating shades of land
+        for i, prov in enumerate(a.provinces):
+            for ring in prov["rings"]:
+                d.polygon([(x * k, y * k) for x, y in ring], fill=mix(self.land, self.colours["accent"], tones[i % 4]))
+        for prov in a.provinces:
+            for ring in prov["rings"]:
+                d.line([(x * k, y * k) for x, y in ring + ring[:1]],
+                       fill=mix(self.land, self.colours["accent"], 0.5), width=max(1, SS * 3 // 4), joint="curve")
         for lake in data.get("lakes", []):
             d.polygon([(x * k, y * k) for x, y in lake], fill=mix(self.sea, self.colours["accent"], 0.1))
         for country in data["countries"]:
@@ -213,14 +237,29 @@ class Map(Effect):
                 d.line([(x * k, y * k) for x, y in line], fill=colour, width=line_w)
         for lake in data.get("lakes", []):
             d.line([(x * k, y * k) for x, y in lake + lake[:1]], fill=border, width=line_w)
-        return sea.resize((w, h), Image.LANCZOS).convert("RGBA")
+        img = sea.resize((w, h), Image.LANCZOS).convert("RGBA")
+        a.names = []                                      # province names: drawn on top of the lit shapes
+        for prov in a.provinces:
+            if prov.get("label"):
+                f = font(max(9, int(12 * a.u)), "semibold")
+                text, spacing = prov["name"].upper(), 1.8 * a.u
+                tw = int(sum(f.getlength(ch) + spacing for ch in text)) + 4
+                th = int(f.size * 1.6)
+                tag = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
+                tracked(ImageDraw.Draw(tag), (2, th / 2), text, f,
+                        (*mix(self.land, self.colours["text"], 0.62), 255), spacing, "l")
+                a.names.append((to_array(tag), prov["label"][0] * k / SS - tw / 2, prov["label"][1] * k / SS - th / 2))
+        return img
 
     def _country_sprite(self, a, code):
         """A lighter version of one country, shown once someone from there joins."""
         if code in a.countries:
             return a.countries[code]
         k = a.w * SS / a.data["width"]
-        found = [c for c in a.data["countries"] if c.get("c") == code]
+        if code.startswith("prov:"):
+            found = [p for p in a.provinces if p["name"] == code[5:]]
+        else:
+            found = [c for c in a.data["countries"] if c.get("c") == code]
         rings = [r for c in found for r in c["rings"]]
         sprite = None
         if rings:
@@ -342,8 +381,8 @@ class Map(Effect):
             self.groups = sorted(groups.values(), key=lambda g: (-g["count"], g["t"]))
             self._version += 1
         a = self.areas.get(self.area)
-        if a is not None and a.name != "netherlands":
-            missing = {k[1] for k in groups} - set(a.countries)
+        if a is not None:
+            missing = {a.region_of(g["place"]) for g in groups.values()} - set(a.countries) - {None}
             if missing:                            # prepare the lighter countries before they show
                 threading.Thread(target=lambda: [self._country_sprite(a, c) for c in sorted(missing)],
                                  daemon=True).start()
@@ -518,13 +557,22 @@ class Map(Effect):
 
         with self._lock:
             groups = list(self.groups)
-        # Countries where people are, a little lighter (not on the Netherlands map: that is one country).
-        for code in sorted({g["place"]["country"] for g in groups}) if a.name != "netherlands" else []:
+        # Countries (or provinces on the Netherlands map) where people are, a little lighter.
+        regions = {}
+        for g in groups:
+            if "region" not in g or g["region"][0] != a.name:
+                g["region"] = (a.name, a.region_of(g["place"]))
+            code = g["region"][1]
+            if code is not None:
+                regions[code] = min(regions.get(code, g["t"]), g["t"])
+        for code, first in sorted(regions.items()):
             c = a.countries.get(code)               # made in the background (see _regroup)
             if c is not None:
-                first = min(g["t"] for g in groups if g["place"]["country"] == code)
                 blend(frame, c[0], x0 + c[1], y0 + header + c[2],
                       opacity * 0.9 * ease_out_cubic((now - first) / 0.8))
+
+        for tag, tx, ty in getattr(a, "names", []):
+            blend(frame, tag, x0 + tx, y0 + header + ty, opacity)
 
         counter = self._counter(a, groups)
         blend(frame, counter, x0 + w - int(30 * u) - counter.shape[1], y0 + int(24 * u), opacity)

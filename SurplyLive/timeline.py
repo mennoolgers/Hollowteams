@@ -6,11 +6,10 @@ change them in the SurplyLive window (Timeline > Edit), but the files are plain 
 A scene looks like:
   {"name": "First poll",
    "show": ["poll", "logo"],              # toggle effects that are visible; all others go off
-   "fire": ["confetti"],                  # effects that play once when the scene starts
+   "fire": [],                            # effects that play once when the scene starts
    "slides": {"deck": "Talk.pdf", "slide": 3},
    "poll": {"question": "Is this your first time here?"},
    "countdown": {"minutes": 5},
-   "keyword": "Curiosity",
    "question": "latest"}                  # chat question: "", "latest", "next" or "hide"
 """
 import json
@@ -102,7 +101,6 @@ class Timelines:
         except (TypeError, ValueError):
             minutes = 5.0
         out["countdown"] = {"minutes": max(0.5, min(180.0, minutes))}
-        out["keyword"] = str(scene.get("keyword") or "").strip()[:80]
         pre = scene.get("preshow") or {}
         try:
             pre_minutes = max(0.5, min(600.0, float(pre.get("minutes") or 5)))
@@ -217,7 +215,7 @@ class Timelines:
             {"name": "Just me", "show": ["logo"]},
             {"name": "First poll", "show": ["poll"], "poll": {"question": "Is this your first time here?"}},
             {"name": "Slides", "show": ["slides", "logo"], "slides": {"deck": "", "slide": 1}},
-            {"name": "Exercise", "show": ["countdown", "logo"], "countdown": {"minutes": 5},
-             "fire": ["keyword"], "keyword": "Your turn"},
-            {"name": "Thank you", "show": ["logo", "glow"], "fire": ["confetti"]},
+            {"name": "Exercise", "show": ["countdown", "logo"], "countdown": {"minutes": 5}},
+            {"name": "Where are you from?", "show": ["map"]},
+            {"name": "Thank you", "show": ["logo"]},
         ]}

@@ -44,6 +44,29 @@ def _block(lines, start, indent):
     return lines[start:end]
 
 
+# Files from older versions that are no longer used. Updates copy new files over the old
+# folder, so these would stay behind; they are removed when SurplyLive starts.
+RETIRED_FILES = ["effects/glow.py", "effects/keyword.py", "effects/confetti.py",
+                 "stream-deck-icons/glow.png", "stream-deck-icons/keyword.png", "stream-deck-icons/confetti.png",
+                 "assets/europe_map.json", "assets/places_europe.json",
+                 "tools/make_europe_map.py", "tools/extract_towns.js"]
+
+
+def remove_retired_files() -> list:
+    removed = []
+    for name in RETIRED_FILES:
+        path = HERE / name
+        try:
+            if path.is_file():
+                path.unlink()
+                removed.append(name)
+        except OSError:
+            pass
+    if removed:
+        print("Removed old files:", ", ".join(removed), flush=True)
+    return removed
+
+
 def add_missing_settings() -> list:
     """New versions bring new settings blocks (in config.example.yaml). Add the blocks that are
     missing from your config.yaml, without touching anything you changed. Returns what was added."""
@@ -115,6 +138,7 @@ def add_missing_settings() -> list:
 
 
 def load_config() -> dict:
+    remove_retired_files()
     add_missing_settings()
     try:
         with open(CONFIG_FILE, encoding="utf-8") as fh:

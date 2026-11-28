@@ -121,25 +121,6 @@ def main():
     OUT.mkdir(exist_ok=True)
     k = S  # shorthand for "points"
 
-    # Key word: a small card with a text line and accent stripe
-    img = base(c); d = ImageDraw.Draw(img)
-    d.rounded_rectangle((30 * k, 34 * k, 114 * k, 82 * k), 10 * k, fill=white)
-    d.rounded_rectangle((40 * k, 44 * k, 45 * k, 72 * k), 3 * k, fill=accent)
-    d.text((80 * k, 58 * k), "Aa", font=font(26, "Bold"), fill=rgb(c["primary"]), anchor="mm")
-    label(img, "Key word", white); finish(img, "keyword")
-
-    # Confetti: tumbling paper pieces
-    img = base(c); d = ImageDraw.Draw(img)
-    rnd = random.Random(7)
-    palette = [white, accent, gold, coral, (168, 218, 220)]
-    for i in range(16):
-        cx, cy = rnd.uniform(26, 118), rnd.uniform(22, 92)
-        w, h, a = rnd.uniform(9, 14), rnd.uniform(5, 7), rnd.uniform(0, math.pi)
-        pts = [(cx + dx * math.cos(a) - dy * math.sin(a), cy + dx * math.sin(a) + dy * math.cos(a))
-               for dx, dy in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2))]
-        d.polygon([(x * k, y * k) for x, y in pts], fill=palette[i % len(palette)])
-    label(img, "Confetti", white); finish(img, "confetti")
-
     # Countdown: progress ring with "5:00"
     img = base(c); d = ImageDraw.Draw(img)
     box = (34 * k, 18 * k, 110 * k, 94 * k)
@@ -153,14 +134,6 @@ def main():
     d.rounded_rectangle((26 * k, 26 * k, 118 * k, 90 * k), 8 * k, outline=white, width=4 * k)
     d.rounded_rectangle((34 * k, 34 * k, 56 * k, 56 * k), 5 * k, fill=accent)
     label(img, "Logo", white); finish(img, "logo")
-
-    # Warm glow: soft warm sun
-    img = base(c); glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    ImageDraw.Draw(glow).ellipse((36 * k, 18 * k, 108 * k, 90 * k), fill=(255, 184, 112, 200))
-    img = Image.alpha_composite(img, glow.filter(ImageFilter.GaussianBlur(12 * k)))
-    d = ImageDraw.Draw(img)
-    d.ellipse((54 * k, 36 * k, 90 * k, 72 * k), fill=(255, 214, 160))
-    label(img, "Warm glow", white); finish(img, "glow")
 
     # Back in a moment: three calm dots under a pause bar pair
     img = base(c, top=c["deep"]); d = ImageDraw.Draw(img)

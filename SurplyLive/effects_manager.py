@@ -14,14 +14,18 @@ import traceback
 import effects as effects_package
 from fx import Effect
 
+# Effects that were removed from SurplyLive. An update copies new files over the old folder,
+# so their old files may still be there: they are skipped (and deleted by app.py).
+RETIRED = {"glow", "keyword", "confetti"}
+
 
 class EffectsManager:
     def __init__(self, ctx: dict, effect_settings: dict):
-        self.effects = {}           # name -> effect object, e.g. "confetti" -> Confetti(...)
+        self.effects = {}           # name -> effect object, e.g. "logo" -> Logo(...)
         self.load_errors = []
         self._commands = queue.Queue()
         for info in pkgutil.iter_modules(effects_package.__path__):
-            if info.name.startswith("_"):
+            if info.name.startswith("_") or info.name in RETIRED:
                 continue            # files starting with _ are templates / helpers
             try:
                 module = importlib.import_module(f"effects.{info.name}")
@@ -48,7 +52,7 @@ class EffectsManager:
                  "scene": bool(getattr(self.effects[n], "scene_option", True))} for n in self.button_order()]
 
     def button_order(self) -> list:
-        preferred = ["slides", "poll", "map", "keyword", "confetti", "countdown", "logo", "glow", "brb", "preshow"]
+        preferred = ["slides", "poll", "map", "countdown", "logo", "brb", "preshow"]
         return [n for n in preferred if n in self.effects] + \
                sorted(n for n in self.effects if n not in preferred)
 
@@ -84,7 +88,7 @@ class EffectsManager:
 
         Toggle effects listed in scene["show"] are switched on (with the scene's deck and
         slide, poll question or timer length); every other toggle effect is switched off.
-        Effects in scene["fire"] (confetti, key word) play once as the scene starts.
+        Effects in scene["fire"] (kind "trigger") play once as the scene starts.
         Effects that are already showing correctly are left alone, so nothing flickers.
         """
         show = set(scene.get("show") or [])
@@ -135,18 +139,15 @@ class EffectsManager:
         for name, fx in self.effects.items():       # a new scene starts clean...
             if fx.kind == "trigger" and name not in fire and not getattr(fx, "linger", False):
                 try:
-                    fx.clear(now)                       # ...but confetti may finish falling
+                    fx.clear(now)                       # ...unless it may finish by itself (linger)
                 except Exception:  # noqa: BLE001
                     traceback.print_exc()
         for name in scene.get("fire") or []:
             fx = self.effects.get(name)
             if fx is None or fx.kind != "trigger":
                 continue
-            options = {}
-            if name == "keyword" and scene.get("keyword"):
-                options = {"text": str(scene["keyword"])}
             try:
-                fx.press(now, options)
+                fx.press(now, {})
             except Exception:  # noqa: BLE001
                 traceback.print_exc()
 

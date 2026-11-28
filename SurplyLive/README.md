@@ -29,10 +29,9 @@ Fonts: Inter and Space Grotesk (both free, SIL Open Font License; see the `fonts
 ## Timelines: your presentation, scene by scene (version 2.1)
 
 A **timeline** is one presentation: an ordered list of **scenes**. A scene says exactly what is on
-screen: which effects are visible (with the deck and slide, poll question, timer length) and what
-plays once when it starts (confetti, a key word). Everything not in the scene is switched off, so a
-scene always looks the same, whatever happened before. A running timer keeps running; confetti may
-finish falling.
+screen: which effects are visible (with the deck and slide, poll question, timer length, map).
+Everything not in the scene is switched off, so a scene always looks the same, whatever happened
+before. A running timer keeps running.
 
 **In the window (Timeline panel, under the preview):**
 * Choose the presentation. The scene strip shows every scene; **ON AIR** is the current one,
@@ -104,6 +103,15 @@ show the latest question from the chat, show my next selected question, or hide 
 | Next question | `http://127.0.0.1:8765/chat/next` | `chat-next.png` |
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
+
+## Version 3.0: provinces, and fewer effects
+
+* The **Netherlands map** now shows the twelve provinces, each in a slightly different shade with
+  its name in small letters. A province lights up as soon as someone from there answers.
+  (Province borders: Natural Earth, public domain.)
+* **Key word**, **Confetti** and **Warm glow** are gone. Their files are removed automatically the
+  first time the new version starts. If a timeline scene used them, the scene simply skips them.
+  Remove their Stream Deck keys yourself; the old blocks in `config.yaml` do nothing any more.
 
 ## Map choice: Europe, World or the Netherlands (version 2.9)
 
@@ -283,26 +291,21 @@ output size, the camera resolution and your colours (Marine Blue is the main one
 
 | Button | What it does | Web address |
 |---|---|---|
-| Key word | A word or phrase pops up beside you; each press shows the next one | `http://127.0.0.1:8765/effect/keyword` |
-| Confetti | Confetti tumbles down for a few seconds | `http://127.0.0.1:8765/effect/confetti` |
 | Countdown | Timer in the top-right corner; press again to stop | `http://127.0.0.1:8765/effect/countdown` |
 | Logo | Your logo rests in a corner (on/off) | `http://127.0.0.1:8765/effect/logo` |
-| Warm glow | A soft wash of warm light (on/off) | `http://127.0.0.1:8765/effect/glow` |
 | Back in a moment | Calm full-screen card over a blurred camera (on/off) | `http://127.0.0.1:8765/effect/brb` |
 | Clear all | Removes every effect | `http://127.0.0.1:8765/clear` |
 
 Extras you can add to any address:
 * `/on` or `/off` at the end switches an effect on or off for sure, e.g. `.../effect/brb/on`
 * Countdown with a different length: `http://127.0.0.1:8765/effect/countdown?minutes=10`
-* Key word with your own text: `http://127.0.0.1:8765/effect/keyword?text=Well%20done`
-  (`%20` is a space)
 
 **Try it:** with the app open, visit <http://127.0.0.1:8765/> in Safari. You get a page with a
 button for each effect. The web addresses only work on your own Mac, and only while the app is open.
 
 ### Changing texts, colours and timings
-Everything is in **`config.yaml`** under `effects:`: your key words, countdown minutes, the
-"Back in a moment" text, glow colour and strength, confetti colours. Save and restart the app.
+Everything is in **`config.yaml`** under `effects:`: countdown minutes, logo, the "Back in a
+moment" text, poll questions, map texts and more. Save and restart the app.
 
 ### Your own logo
 Save your logo as a PNG with a transparent background and name it **`logo.png`** in the
@@ -330,7 +333,7 @@ is needed. (BarRaider's API Ninja plugin is Windows-only, so it does not apply t
 2. In the action list on the right, type **Website** in the search box (it sits under **System**).
 3. Drag **Website** onto an empty key.
 4. In the settings below the keys:
-   * **URL:** paste the address from the table below, e.g. `http://127.0.0.1:8765/effect/confetti`
+   * **URL:** paste the address from the table below, e.g. `http://127.0.0.1:8765/effect/logo`
    * Tick **GET request in background**.
    * **Title:** leave it empty (the icon already has a label).
 5. Click the **icon square** next to Title → **Set from File** → choose the matching PNG from the
@@ -339,16 +342,12 @@ is needed. (BarRaider's API Ninja plugin is Windows-only, so it does not apply t
 
 | Key | URL | Icon |
 |---|---|---|
-| Key word | `http://127.0.0.1:8765/effect/keyword` | `keyword.png` |
-| Confetti | `http://127.0.0.1:8765/effect/confetti` | `confetti.png` |
 | Countdown 5 min | `http://127.0.0.1:8765/effect/countdown` | `countdown.png` |
 | Logo | `http://127.0.0.1:8765/effect/logo` | `logo.png` |
-| Warm glow | `http://127.0.0.1:8765/effect/glow` | `glow.png` |
 | Back in a moment | `http://127.0.0.1:8765/effect/brb` | `brb.png` |
 | Clear all | `http://127.0.0.1:8765/clear` | `clear.png`, or the green `me.png` ("Me": back to just your camera) |
 
-Extra ideas: a "10 min" countdown key with `http://127.0.0.1:8765/effect/countdown?minutes=10`,
-or a key that always shows one phrase: `http://127.0.0.1:8765/effect/keyword?text=Well%20done`.
+Extra idea: a "10 min" countdown key with `http://127.0.0.1:8765/effect/countdown?minutes=10`.
 
 Tip: put all keys in their own Stream Deck **profile** or **folder** called "SurplyLive".
 

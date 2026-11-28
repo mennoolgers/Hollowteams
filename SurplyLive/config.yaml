@@ -27,7 +27,7 @@ colours:
   accent:  "#6FA8DC"   # Light sea blue, for highlights
   text:    "#FFFFFF"   # Text on top of the colours
 
-# The local web address your Stream Deck calls, e.g. http://127.0.0.1:8765/effect/confetti
+# The local web address your Stream Deck calls, e.g. http://127.0.0.1:8765/effect/logo
 # Only this Mac can reach it.
 server:
   port: 8765
@@ -37,20 +37,6 @@ server:
 # Times are in seconds. Positions: top-left, top-right, bottom-left, bottom-right.
 # ---------------------------------------------------------------------------
 effects:
-
-  keyword:                 # Key word pop: each press shows the next word in this list
-    words:
-      - "Curiosity"
-      - "Listen first"
-      - "Small steps"
-      - "What did you notice?"
-      - "Try it out"
-    seconds: 5             # how long each word stays
-    position: right        # right or left of you
-
-  confetti:
-    amount: 160            # pieces per press
-    colours: ["#0A3A66", "#6FA8DC", "#FFFFFF", "#E9C46A", "#E07A5F", "#A8DADC"]
 
   countdown:
     minutes: 5             # default length; the URL ?minutes=10 overrides it
@@ -63,10 +49,6 @@ effects:
     height: 72             # in pixels on a 1280x720 picture
     corner: top-left
     opacity: 0.92
-
-  glow:
-    colour: "#FFB870"      # warm light; try "#6FA8DC" for a cool sea-blue wash
-    strength: 0.32         # 0.1 = very subtle, 0.5 = strong
 
   brb:                     # "Back in a moment" screen
     title: "Back in a moment"
