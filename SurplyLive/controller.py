@@ -14,7 +14,7 @@ from settings import CONFIG_FILE, HERE, load_config, load_state, save_state
 from timeline import Timelines
 from web import start_server
 
-VERSION = "2.8"
+VERSION = "2.9"
 
 
 class Controller:
@@ -42,6 +42,8 @@ class Controller:
             self.config.get("effects", {}).get("countdown", {}).get("minutes", 5)
 
         self._apply_saved_slide_choices()
+        if "map" in self.effects.effects and self.state.get("map_area"):
+            self.effects.command("map", "area", {"name": self.state["map_area"]})
         self.timelines = Timelines(self.effects, self.state)
         self.timelines.on_question = self.scene_question
         self.refresh_cameras(select=self.state.get("camera_name"))
@@ -206,6 +208,15 @@ class Controller:
         if countdown is not None and countdown.is_on():       # running: restart with the new time
             self.effects.command("countdown", "on", {"minutes": self.timer_minutes})
 
+    def map_area(self, area: str) -> bool:
+        """Europe, world or the Netherlands: remembered for next time."""
+        if "map" not in self.effects.effects or area not in ("europe", "world", "netherlands"):
+            return False
+        self.state["map_area"] = area
+        save_state(self.state)
+        self.effects.command("map", "area", {"name": area})
+        return True
+
     def slide_option(self, key, value):
         if "slides" not in self.effects.effects:
             return False
@@ -299,6 +310,8 @@ class Controller:
             scene["slides"] = {"deck": slides.deck.name, "slide": slides.index + 1}
         if "poll" in fx:
             scene["poll"] = {"question": fx["poll"].question}
+        if "map" in fx:
+            scene["map"] = {"area": fx["map"].area}
         return self.timelines.clean_scene(scene)
 
     def open_path(self, what):

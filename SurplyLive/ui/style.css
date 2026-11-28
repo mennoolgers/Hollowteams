@@ -175,6 +175,7 @@ h2 { margin: 0; font-family: "Space Grotesk", Inter, sans-serif; font-size: 16px
 #mapAddPlace { height: 36px; min-width: 0; border-radius: 9px; border: 1px solid rgba(148,178,209,0.2);
   background: var(--raised); color: var(--text); padding: 0 12px; font: inherit; font-size: 13px; }
 #mapAddPlace:focus { outline: 2px solid var(--accent, #6FA8DC); outline-offset: 1px; }
+#mapSeg { align-self: flex-start; }
 .map-empty { margin: 0; font-size: 13px; opacity: .7; }
 .poll-q { margin: 0; font-size: 15px; font-weight: 600; }
 .bars { display: flex; flex-direction: column; gap: 6px; }

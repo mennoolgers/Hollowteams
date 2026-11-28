@@ -213,7 +213,8 @@ def main():
         label(img, text, white); finish(img, name)
 
     # Live map: a pin on a little map with dots; Reset shows a circular arrow
-    for name, text in (("map", "Map"), ("map-reset", "Reset map")):
+    for name, text in (("map", "Map"), ("map-reset", "Reset map"), ("map-europe", "Europe"),
+                       ("map-world", "World"), ("map-netherlands", "Netherlands")):
         img = glow_spot(base(c), (34, 14, 110, 90), (255, 200, 97), alpha=60)
         d = ImageDraw.Draw(img)
         for x, y in ((38, 66), (54, 58), (96, 70), (106, 50), (44, 40)):

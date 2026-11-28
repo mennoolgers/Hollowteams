@@ -9,7 +9,7 @@ import unicodedata
 
 from fx import HERE
 
-PLACES_FILE = HERE / "assets" / "places_europe.json"
+PLACES_FILE = HERE / "assets" / "places.json"
 MAX_WORDS = 4          # longest place name we look for, in words ("Frankfurt am Main")
 
 # Ordinary words that are also the name of a town somewhere. They only count as a place
@@ -36,6 +36,11 @@ def plain(text: str) -> str:
     return " ".join(re.sub(r"[^a-z0-9]+", " ", text).split())
 
 
+def inside(entry, box):
+    w, s, e, n = box
+    return w <= entry["lo"] <= e and s <= entry["la"] <= n
+
+
 class Places:
     def __init__(self, path=PLACES_FILE):
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -57,8 +62,24 @@ class Places:
                 if len(key) >= 3:
                     self.by_name.setdefault(key, []).append(("city", city))
 
-    def find(self, text: str):
-        """The place in this message as a dict (name, country, lat, lon, kind), or None."""
+    def _pick(self, key, box, home):
+        """Among places with the same name, the one on the map (box) or near home, else the biggest."""
+        options = self.by_name[key]
+        if options[0][0] == "country" or len(options) == 1:
+            return options[0]
+        if box is not None:
+            on_map = next((o for o in options if inside(o[1], box)), None)
+            if on_map is not None:
+                return on_map
+        if home is not None:            # world map: Valencia in Spain, not Venezuela, unless far smaller
+            top = options[0][1].get("p", 0)
+            return next((o for o in options[:12] if inside(o[1], home) and o[1].get("p", 0) >= top * 0.2),
+                        options[0])
+        return options[0]
+
+    def find(self, text: str, box=None, home=None):
+        """The place in this message as a dict (name, country, lat, lon, kind), or None.
+        box = (west, south, east, north): prefer places on that map; home: prefer places there."""
         words = re.findall(r"[^\W\d_]+(?:['’\-][^\W\d_]+)*", text)
         if not words or len(words) > 25:
             return None                            # no words, or a long story: not an answer
@@ -70,7 +91,7 @@ class Places:
                 key = " ".join(keys[i:i + size]).strip()
                 if not key or key not in self.by_name:
                     continue
-                kind, entry = self.by_name[key][0]
+                kind, entry = self._pick(key, box, home)
                 if key in COMMON and entry.get("m", key) != key:
                     continue                       # "Hallo" is an old name of Harlow: never a place
                 if size == 1 and key in COMMON and key != whole and keys[i - 1:i] not in CUES:

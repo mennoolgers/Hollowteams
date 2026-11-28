@@ -100,7 +100,9 @@ effects:
 
   map:                     # Live map: people type their city or country in the chat
     title: "Where are you calling from?"
+    area: europe           # europe, world or netherlands (the window and scenes can change it)
     prompt: "Type your city or country in the chat"   # e.g. "Typ je woonplaats in de chat"
+    prompt_netherlands: "Type your town or village in the chat"   # on the Netherlands map
     label: "Live map"
     lookback_seconds: 180  # answers typed this long before you show the map also count
     labels: 8              # place names written on the map (the biggest groups)

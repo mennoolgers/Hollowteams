@@ -150,8 +150,12 @@
           <h2 id="map-h">Live map</h2>
           <span class="map-count"><strong id="mapPeople">0</strong> people · <span id="mapPlaces">0</span> places</span>
         </div>
+        <div class="seg" role="group" aria-label="Map" id="mapSeg">
+          <button data-value="europe">Europe</button><button data-value="world">World</button><button data-value="netherlands">Netherlands</button>
+        </div>
         <ol id="mapTop" class="map-top"></ol>
         <p id="mapEmpty" class="map-empty">Waiting for answers: people type their city or country in the chat.</p>
+        <p id="mapOutside" class="map-empty" hidden></p>
         <div class="row">
           <input id="mapAddPlace" class="grow" type="text" maxlength="60" placeholder="Add by hand, e.g. Lyon" aria-label="Add a place by hand">
           <button id="mapAdd" class="soft">Add</button>
@@ -213,6 +217,11 @@
       </div>
       <div id="scPoll" class="sub" hidden>
         <label class="col grow"><span>Poll question</span><input id="scQuestion" type="text" maxlength="200" placeholder="Empty: the next question from your settings"></label>
+      </div>
+      <div id="scMap" class="sub" hidden>
+        <label class="col"><span>Map</span>
+          <select id="scMapArea"><option value="">Keep the current map</option><option value="europe">Europe</option><option value="world">World</option><option value="netherlands">Netherlands</option></select>
+        </label>
       </div>
       <div id="scPreshow" class="sub" hidden>
         <label class="col"><span>Pre-show style</span>

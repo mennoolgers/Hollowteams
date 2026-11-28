@@ -105,6 +105,32 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Map choice: Europe, World or the Netherlands (version 2.9)
+
+The live map comes in three versions. Choose one with **Europe | World | Netherlands** in the
+**Live map** card (remembered for next time), per timeline scene (Edit → scene with Map →
+"Map"), or from the Stream Deck. You can switch while the map is showing: it cross-fades.
+
+* **Europe**: cities and towns from about 5,000 people, and every European country.
+* **World**: cities from 15,000 people all over the world, and every country ("USA", "Brazilië").
+  A name that exists twice prefers Europe (Valencia, Spain), unless the other one is far bigger.
+* **Netherlands**: towns and villages from about 1,000 people, provinces and regions
+  ("Friesland", "Brabant", "Twente") and the Wadden islands. Names prefer the Dutch place:
+  "Bergen" is Bergen in Noord-Holland here, but Bergen in Norway on the Europe map.
+
+Everyone keeps their answer when you switch maps. People who are not on the current map are
+counted at the top right ("+3 outside this map") and appear when you switch to a bigger map.
+
+| Stream Deck key | URL | Icon |
+|---|---|---|
+| Europe map | `http://127.0.0.1:8765/effect/map/area?name=europe` | `map-europe.png` |
+| World map | `http://127.0.0.1:8765/effect/map/area?name=world` | `map-world.png` |
+| Netherlands map | `http://127.0.0.1:8765/effect/map/area?name=netherlands` | `map-netherlands.png` |
+| Show the map with a choice | `http://127.0.0.1:8765/effect/map?area=world` | `map.png` |
+
+The Netherlands map has its own line under the question (`prompt_netherlands` in
+`config.yaml`, e.g. "Typ je woonplaats in de chat").
+
 ## Live map: "Where are you calling from?" (version 2.8)
 
 Ask people to type their city or country in the Teams or Zoom chat. Switch on **Map**

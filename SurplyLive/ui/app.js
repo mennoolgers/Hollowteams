@@ -265,11 +265,17 @@
 
   function renderMap() {
     const m = S.map;
-    $("mapCard").hidden = !(m && m.on);
-    if (!m || !m.on) return;
+    $("mapCard").hidden = !m;
+    if (!m) return;
+    for (const b of $("mapSeg").querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.value === m.area ? "true" : "false");
+    $("mapOutside").hidden = !m.outside;
+    $("mapOutside").textContent = m.outside ? m.outside + " outside this map (they show on another map)." : "";
     $("mapPeople").textContent = m.people;
     $("mapPlaces").textContent = m.places;
     $("mapEmpty").hidden = m.people > 0;
+    $("mapEmpty").textContent = m.on ? "Waiting for answers: people type their " +
+      (m.area === "netherlands" ? "town or village" : "city or country") + " in the chat." :
+      "Map is off. Choose a map here, then switch on Map (Effects, a scene or the Stream Deck).";
     const html = m.top.map((t) => "<li><span>" + esc(t.name) + ' <small>' + esc(t.country) + "</small></span><b>" +
       t.count + "</b></li>").join("");
     if ($("mapTop").innerHTML !== html) $("mapTop").innerHTML = html;
@@ -294,6 +300,10 @@
     $("mapAddPlace").value = "";
   };
   $("mapAdd").addEventListener("click", addPlace);
+  $("mapSeg").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (b) post("/api/map/area", { area: b.dataset.value });
+  });
   $("mapAddPlace").addEventListener("keydown", (e) => { if (e.key === "Enter") addPlace(); });
   for (const [segId, key] of [["shapeSeg", "orientation"], ["animSeg", "animation"]]) {
     $(segId).addEventListener("click", (e) => {
@@ -401,7 +411,7 @@
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const cur = () => ED && ED.timeline.scenes[ED.sel];
   function blankScene(name) {
-    return { name: name, show: [], fire: [], slides: { deck: "", slide: 1 }, poll: { question: "" },
+    return { name: name, show: [], fire: [], slides: { deck: "", slide: 1 }, map: { area: "" }, poll: { question: "" },
              countdown: { minutes: (S && S.timerMinutes) || 5 }, keyword: "", question: "",
              preshow: { minutes: 5, at: "", style: "", event: "", tagline: "", details: "", presenter: "", time_slot: "", agenda: "" } };
   }
@@ -456,6 +466,9 @@
     buildOptions($("scFire"), S.effects.filter((e) => e.kind === "trigger"), sc.fire);
     $("scSlides").hidden = !sc.show.includes("slides");
     $("scPoll").hidden = !sc.show.includes("poll");
+    $("scMap").hidden = !sc.show.includes("map");
+    sc.map = Object.assign({ area: "" }, sc.map || {});
+    setVal("scMapArea", sc.map.area);
     $("scTimer").hidden = !sc.show.includes("countdown");
     $("scPreshow").hidden = !sc.show.includes("preshow");
     sc.preshow = Object.assign({ minutes: 5, at: "", style: "", event: "", tagline: "", details: "", presenter: "",
@@ -520,6 +533,7 @@
   $("scDeck").addEventListener("change", (e) => { cur().slides.deck = e.target.value; });
   $("scSlide").addEventListener("input", (e) => { cur().slides.slide = Math.max(1, parseInt(e.target.value, 10) || 1); });
   $("scQuestion").addEventListener("input", (e) => { cur().poll.question = e.target.value; });
+  $("scMapArea").addEventListener("change", (e) => { cur().map.area = e.target.value; });
   $("scMinutes").addEventListener("input", (e) => { cur().countdown.minutes = parseFloat(e.target.value) || 5; });
   $("scKeywordText").addEventListener("input", (e) => { cur().keyword = e.target.value; });
   $("scQuestionMode").addEventListener("change", (e) => { cur().question = e.target.value; });

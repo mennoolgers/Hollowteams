@@ -197,6 +197,9 @@ def start_server(controller, port: int):
                 manager.command("slides", "rescan") if "slides" in manager.effects else None
             elif parts == ["timer"]:
                 controller.set_timer(body.get("minutes", 5))
+            elif parts == ["map", "area"]:
+                if not controller.map_area(str(body.get("area"))):
+                    return self._json(400, {"ok": False, "error": "unknown map"})
             elif parts == ["slides", "option"]:
                 if not controller.slide_option(str(body.get("key")), body.get("value")):
                     return self._json(400, {"ok": False, "error": "unknown option"})

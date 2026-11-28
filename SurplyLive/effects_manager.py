@@ -112,6 +112,12 @@ class EffectsManager:
                         fx.set(True, now, {"text": question} if question else {})
                     elif question and question != fx.question:
                         fx.handle("next", now, {"text": question})
+                elif name == "map":
+                    area = (scene.get("map") or {}).get("area")
+                    if area:
+                        fx.handle("area", now, {"name": area})
+                    if not fx.is_on():
+                        fx.set(True, now, {})
                 elif name == "preshow":
                     if not fx.is_on():
                         fx.set(True, now, dict(scene.get("preshow") or {}))
