@@ -146,6 +146,35 @@
           <button id="pollReset" class="ghost grow">Reset votes</button>
         </div>
       </section>
+      <section id="wordsCard" class="panel" aria-labelledby="words-h" hidden>
+        <div class="row between">
+          <h2 id="words-h">Word cloud</h2>
+          <span class="map-count"><strong id="wordsPeople">0</strong> answers · <span id="wordsCount">0</span> words</span>
+        </div>
+        <p id="wordsQ" class="poll-q"></p>
+        <ol id="wordsTop" class="map-top"></ol>
+        <p id="wordsEmpty" class="map-empty"></p>
+        <div class="row">
+          <input id="wordsAdd" class="grow side-input" type="text" maxlength="40" placeholder="Add a word by hand" aria-label="Add a word by hand">
+          <button id="wordsAddBtn" class="soft">Add</button>
+        </div>
+        <div class="row">
+          <button id="wordsNext" class="soft grow">Next question</button>
+          <button id="wordsReset" class="ghost grow">Empty the cloud</button>
+        </div>
+      </section>
+      <section id="peopleCard" class="panel" aria-labelledby="people-h" hidden>
+        <div class="row between">
+          <h2 id="people-h">People in the call</h2>
+          <span class="map-count"><strong id="peopleCount">?</strong></span>
+        </div>
+        <p id="peopleSource" class="map-empty"></p>
+        <div class="row">
+          <input id="peopleSet" class="grow side-input" type="number" min="0" max="99999" placeholder="Your own number" aria-label="Your own number">
+          <button id="peopleSetBtn" class="soft">Use</button>
+          <button id="peopleAuto" class="ghost">Automatic</button>
+        </div>
+      </section>
       <section id="mapCard" class="panel" aria-labelledby="map-h" hidden>
         <div class="row between">
           <h2 id="map-h">Live map</h2>
@@ -218,6 +247,9 @@
       </div>
       <div id="scPoll" class="sub" hidden>
         <label class="col grow"><span>Poll question</span><input id="scQuestion" type="text" maxlength="200" placeholder="Empty: the next question from your settings"></label>
+      </div>
+      <div id="scWords" class="sub" hidden>
+        <label class="col grow"><span>Word cloud question</span><input id="scWordsQ" type="text" maxlength="120" placeholder="Empty: keep the current question"></label>
       </div>
       <div id="scMap" class="sub" hidden>
         <label class="col"><span>Map</span>

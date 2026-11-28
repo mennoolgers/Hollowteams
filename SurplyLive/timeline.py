@@ -94,6 +94,7 @@ class Timelines:
             slide = 1
         out["slides"] = {"deck": str(slides.get("deck") or "")[:200], "slide": slide}
         area = str((scene.get("map") or {}).get("area") or "").lower()
+        out["words"] = {"question": str((scene.get("words") or {}).get("question") or "").strip()[:120]}
         out["map"] = {"area": area if area in ("europe", "world", "netherlands") else ""}
         out["poll"] = {"question": str((scene.get("poll") or {}).get("question") or "").strip()[:200]}
         try:

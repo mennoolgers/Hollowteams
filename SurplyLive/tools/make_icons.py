@@ -202,6 +202,31 @@ def main():
             d.polygon([(112 * k, 66 * k), (118 * k, 78 * k), (106 * k, 78 * k)], fill=white)
         label(img, text, white); finish(img, name)
 
+    # Word cloud: a few words in different sizes; Next adds an arrow, Reset a circular arrow
+    for name, text in (("words", "Word cloud"), ("words-next", "Next words"), ("words-reset", "Empty cloud")):
+        img = glow_spot(base(c), (30, 18, 114, 90), (255, 200, 97), alpha=55)
+        d = ImageDraw.Draw(img)
+        d.text((72 * k, 50 * k), "team", font=font(28, "Bold"), fill=(255, 200, 97), anchor="mm")
+        d.text((44 * k, 26 * k), "joy", font=font(15, "SemiBold"), fill=white, anchor="mm")
+        d.text((100 * k, 28 * k), "focus", font=font(13, "SemiBold"), fill=(*rgb(c["accent"]), 255), anchor="mm")
+        d.text((48 * k, 76 * k), "trust", font=font(14, "SemiBold"), fill=(143, 211, 200), anchor="mm")
+        d.text((98 * k, 75 * k), "AI", font=font(17, "Bold"), fill=(244, 166, 160), anchor="mm")
+        if name == "words-next":
+            d.line((104 * k, 84 * k, 114 * k, 92 * k, 104 * k, 100 * k), fill=white, width=4 * k, joint="curve")
+        if name == "words-reset":
+            d.arc((90 * k, 66 * k, 118 * k, 94 * k), 40, 330, fill=white, width=5 * k)
+            d.polygon([(114 * k, 66 * k), (120 * k, 78 * k), (108 * k, 78 * k)], fill=white)
+        label(img, text, white); finish(img, name)
+
+    # People in the call: live dot, two heads and a number
+    img = glow_spot(base(c), (30, 18, 114, 90), (62, 220, 129), alpha=45)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((22 * k, 28 * k, 122 * k, 78 * k), 25 * k, fill=(*rgb(c["deep"]), 255),
+                        outline=(*rgb(c["accent"]), 255), width=2 * k)
+    d.ellipse((32 * k, 47 * k, 44 * k, 59 * k), fill=(62, 220, 129))
+    d.text((84 * k, 53 * k), "128", font=font(26, "Bold"), fill=white, anchor="mm")
+    label(img, "People", white); finish(img, "people")
+
     # Chat question: show the latest question / hide it (blue, like the other effects)
     for name, text, hide in (("chat-question", "Question", False), ("chat-hide", "Hide question", True)):
         img = glow_spot(base(c), (30, 16, 114, 92), accent, alpha=70)

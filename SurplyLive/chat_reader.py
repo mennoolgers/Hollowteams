@@ -16,6 +16,19 @@ MESSAGE_CELL = "ZMTextMessageCellView"
 _NAME_SUFFIX = re.compile(r"\s+(to everyone|to you|\(privately\)|\(direct message\))$", re.I)
 
 
+# "Open participants panel, closed, 23 participants", "People (12)", "In this meeting (12)", "Deelnemers 8"
+_COUNT_WORDS = r"(?:participants?|people|attendees|in this meeting|in the meeting|deelnemers?|personen|mensen)"
+_COUNT_AFTER = re.compile(r"(\d{1,5})\s*" + _COUNT_WORDS, re.I)
+_COUNT_BEFORE = re.compile(_COUNT_WORDS + r"\D{0,4}?\(?\s*(\d{1,5})\s*\)?", re.I)
+
+
+def count_in(text: str):
+    """The number of people in a label like '23 participants' or 'People (12)', else None."""
+    text = str(text or "")
+    found = _COUNT_AFTER.search(text) or _COUNT_BEFORE.search(text)
+    return int(found.group(1)) if found else None
+
+
 def clean_name(name: str) -> str:
     return _NAME_SUFFIX.sub("", " ".join(str(name).split())).strip() or "Guest"
 
@@ -50,9 +63,41 @@ class ZoomChatReader(threading.Thread):
         self._primed = False
         self._table = None
         self._last_search = 0.0
+        self.people = None               # people in the meeting (from the Participants button)
+        self._people_el = None
+        self._people_at = 0.0
 
     def stop(self):
         self._running = False
+
+    def _count_people(self):
+        """Zoom writes the number on its Participants button: '..., 23 participants'."""
+        if time.time() - self._people_at < 3:
+            return
+        self._people_at = time.time()
+        el = self._people_el
+        n = count_in(self._get(el, "AXDescription")) if el is not None else None
+        if n is None:
+            self._people_el = None
+            apps = [a for a in self._ws.sharedWorkspace().runningApplications()
+                    if str(a.bundleIdentifier() or "") == "us.zoom.xos"]
+            if apps:
+                root = self._app_el(apps[0].processIdentifier())
+                stack = [(w, 0) for w in self._get(root, "AXWindows") or []]
+                seen = 0
+                while stack and seen < 6000:
+                    e, depth = stack.pop()
+                    seen += 1
+                    if self._get(e, "AXRole") == "AXButton" and \
+                            (self._get(e, "AXIdentifier") == "participant"
+                             or "participant" in str(self._get(e, "AXDescription") or "").lower()):
+                        n = count_in(self._get(e, "AXDescription"))
+                        if n is not None:
+                            self._people_el = e
+                            break
+                    if depth < 40:
+                        stack.extend((c, depth + 1) for c in self._get(e, "AXChildren") or [])
+        self.people = n
 
     # ---- macOS accessibility helpers ---------------------------------------
     def _setup(self):
@@ -149,6 +194,10 @@ class ZoomChatReader(threading.Thread):
                                    "Accessibility, then restart the app")
                     time.sleep(2)
                     continue
+                try:
+                    self._count_people()
+                except Exception:  # noqa: BLE001 - the count is a bonus; the chat matters more
+                    self.people = None
                 if self._table is None:
                     if time.time() - self._last_search < 2:
                         time.sleep(self.interval)
@@ -211,6 +260,9 @@ class TeamsChatReader(threading.Thread):
         self._last_check = 0.0          # when we last checked it is still the right list
         self.where = "Teams"
         self._last_search = 0.0
+        self.people = None               # people in the meeting (People button badge or panel)
+        self._people_at = 0.0
+        self._roster = None
 
     def stop(self):
         self._running = False
@@ -284,6 +336,63 @@ class TeamsChatReader(threading.Thread):
         for child in self._children(el):
             self._texts(child, depth + 1, out)
         return out
+
+    def _count_people(self, sources):
+        """Teams shows the number as a small badge on its People button, and in the People
+        panel's heading ('In this meeting (12)'). Checked every few seconds."""
+        if time.time() - self._people_at < 3:
+            return
+        self._people_at = time.time()
+        n = None
+        if self._roster is not None and self._get(self._roster, "AXRole") is not None:
+            n = self._roster_count(self._roster)
+        else:
+            self._roster = None
+        if n is None:
+            for kind, pid in sources:
+                root = self._roots.get(pid)
+                if root is None:
+                    continue
+                windows = self._teams_windows(root) if kind == "edge" else (self._get(root, "AXWindows") or [])
+                stack, seen, heading = [(w, 0) for w in windows], 0, None
+                while stack and seen < 20000:
+                    el, depth = stack.pop()
+                    seen += 1
+                    ident = str(self._get(el, "AXDOMIdentifier") or "")
+                    if ident == "roster-button":
+                        self._roster = el
+                        n = self._roster_count(el)
+                        if n is not None:
+                            break
+                        continue
+                    if heading is None and self._get(el, "AXRole") in ("AXHeading", "AXStaticText", "AXButton",
+                                                                       "AXDisclosureTriangle", "AXGroup"):
+                        label = " ".join(str(self._get(el, a) or "") for a in ("AXTitle", "AXDescription", "AXValue"))
+                        if len(label) < 80 and re.search(r"in this meeting|in the meeting|in deze vergadering|"
+                                                         r"participants|deelnemers", label, re.I):
+                            heading = count_in(label) if count_in(label) is not None else \
+                                next((int(t) for t in re.findall(r"\((\d{1,5})\)", label)), None)
+                    if depth < 80:
+                        stack.extend((c, depth + 1) for c in self._children(el))
+                if n is None:
+                    n = heading
+                if n is not None:
+                    break
+            if n is None:
+                self._people_at = time.time() + 12      # not shown right now: look again in 15 s
+        self.people = n
+
+    def _roster_count(self, button):
+        """A number in the People button's label or in its little badge."""
+        label = " ".join(str(self._get(button, a) or "") for a in ("AXTitle", "AXDescription", "AXHelp"))
+        n = count_in(label)
+        if n is None:
+            digits = [t for t in self._texts(button) if t.strip().isdigit()]
+            n = int(digits[0]) if digits else None
+        if n is None:
+            found = re.search(r"\((\d{1,5})\)|\b(\d{1,5})\b", label)
+            n = int(found.group(1) or found.group(2)) if found else None
+        return n
 
     # ---- reading the list ------------------------------------------------------
     def snapshot(self, chat_list):
@@ -366,9 +475,13 @@ class TeamsChatReader(threading.Thread):
                     continue
                 sources = self._sources()
                 if not sources:
-                    self.status, self._list = "Teams is not running", None
+                    self.status, self._list, self.people = "Teams is not running", None, None
                     time.sleep(2)
                     continue
+                try:
+                    self._count_people(sources)
+                except Exception:  # noqa: BLE001 - the count is a bonus; the chat matters more
+                    self.people = None
                 if self._list is None:
                     if time.time() - self._last_search < 2:
                         time.sleep(self.interval)
@@ -439,6 +552,15 @@ class ChatReaders:
     def stop(self):
         for _name, reader in self.readers:
             reader.stop()
+
+    @property
+    def people(self):
+        """(number of people in the meeting, where it was read) or (None, None)."""
+        for name, reader in self.readers:
+            n = getattr(reader, "people", None)
+            if n is not None:
+                return n, getattr(reader, "where", name)
+        return None, None
 
     @property
     def status(self) -> str:

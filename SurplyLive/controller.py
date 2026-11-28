@@ -14,7 +14,7 @@ from settings import CONFIG_FILE, HERE, load_config, load_state, save_state
 from timeline import Timelines
 from web import start_server
 
-VERSION = "3.2"
+VERSION = "3.3"
 
 
 class Controller:
@@ -54,7 +54,7 @@ class Controller:
 
         self.chat = None
         chat_cfg = self.config["chat"]
-        if ("poll" in self.effects.effects or "map" in self.effects.effects) and (chat_cfg.get("zoom", True) or chat_cfg.get("teams", True)):
+        if any(n in self.effects.effects for n in ("poll", "map", "words", "people")) and (chat_cfg.get("zoom", True) or chat_cfg.get("teams", True)):
             self.chat = ChatReaders(self._chat_message,
                                     zoom=chat_cfg.get("zoom", True), teams=chat_cfg.get("teams", True))
             self.chat.start()
@@ -75,7 +75,7 @@ class Controller:
         if history:
             return                          # was already in the chat: never a poll answer
         print(f"chat: {voter or name!r} wrote {text[:60]!r}", flush=True)   # visible in surplylive.log
-        for listener in ("poll", "map"):    # yes/no answers, and places for the live map
+        for listener in ("poll", "map", "words"):    # yes/no answers, places, words for the cloud
             self.effects.command(listener, "chat", {"name": name, "text": text, "voter": voter or name})
 
     # ---- chat questions on screen -------------------------------------------------
@@ -188,7 +188,13 @@ class Controller:
         return True
 
     def _watch(self):
+        last_people = (None, None)
         while self._running:
+            if self.chat is not None and "people" in self.effects.effects:
+                people = self.chat.people              # (number, "Zoom" / "Teams") read by the chat reader
+                if people != last_people:
+                    last_people = people
+                    self.effects.command("people", "count", {"n": people[0], "source": people[1]})
             if self.waiting_for_permission:
                 self.permission = cameras.camera_permission()
                 if self.permission == "granted" and self.camera_name:
@@ -284,6 +290,10 @@ class Controller:
             data["slides"] = fx["slides"].summary()
         if "poll" in fx:
             data["poll"] = fx["poll"].summary()
+        if "words" in fx:
+            data["words"] = fx["words"].summary()
+        if "people" in fx:
+            data["people"] = fx["people"].summary()
         if "map" in fx:
             data["map"] = fx["map"].summary()
             area = data["map"]["area"]                 # changed by a Stream Deck key or a scene: remember it
@@ -319,6 +329,8 @@ class Controller:
             scene["poll"] = {"question": fx["poll"].question}
         if "map" in fx:
             scene["map"] = {"area": fx["map"].area}
+        if "words" in fx:
+            scene["words"] = {"question": fx["words"].question}
         return self.timelines.clean_scene(scene)
 
     def open_path(self, what):

@@ -38,6 +38,8 @@
     slides: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>',
     brb: '<path d="M9 6v12M15 6v12"/>',
     poll: '<path d="M5 20V11M12 20V5M19 20v-6"/>',
+    words: '<path d="M4 9h7M4 14h11M4 19h6"/><path d="M15 5h5M17 10h3"/>',
+    people: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.8 14.2c2.3.1 4 1.6 4.6 4.3"/>',
     map: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
     countdown: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/>',
     logo: '<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="6" y="7" width="5" height="5" rx="1"/>',
@@ -51,11 +53,11 @@
 
   const GROUPS = [
     ["Scenes", ["preshow", "slides", "brb"]],
-    ["Moments", ["poll", "map"]],
-    ["Overlays", ["countdown", "logo"]],
+    ["Moments", ["poll", "map", "words"]],
+    ["Overlays", ["countdown", "logo", "people"]],
   ];
   const KIND = { preshow: "Countdown + music", slides: "Scene", brb: "Scene", 
-                 poll: "Chat answers", map: "Chat places", logo: "Overlay" };
+                 poll: "Chat answers", map: "Chat places", words: "Chat words", logo: "Overlay", people: "Live count" };
   const PRESETS = [3, 5, 10, 15];
 
   // ---- building the parts that depend on the effect list ----------------------
@@ -144,6 +146,8 @@
     renderSlides();
     renderPoll();
     renderMap();
+    renderWords();
+    renderPeople();
     renderTimeline();
     renderChat();
 
@@ -261,6 +265,30 @@
     $("chatText").textContent = reading ? S.chat.charAt(0).toUpperCase() + S.chat.slice(1) : (S.chat ? "Chat: " + S.chat : "Chat reader off");
   }
 
+  function renderWords() {
+    const w = S.words;
+    $("wordsCard").hidden = !w;
+    if (!w) return;
+    $("wordsPeople").textContent = w.people;
+    $("wordsCount").textContent = w.words;
+    $("wordsQ").textContent = w.question;
+    $("wordsEmpty").hidden = w.words > 0;
+    $("wordsEmpty").textContent = w.on ? "Waiting for words: people type one word in the chat." :
+      "Word cloud is off. Switch it on in Effects, a scene or the Stream Deck.";
+    const html = w.top.map((t) => "<li><span>" + esc(t.word) + "</span><b>" + t.count + "</b></li>").join("");
+    if ($("wordsTop").innerHTML !== html) $("wordsTop").innerHTML = html;
+  }
+
+  function renderPeople() {
+    const p = S.people;
+    $("peopleCard").hidden = !p;
+    if (!p) return;
+    $("peopleCount").textContent = p.count === null || p.count === undefined ? "?" : p.count;
+    $("peopleSource").textContent = p.manual ? "Your own number (press Automatic to read it from the meeting again)." :
+      (p.auto !== null && p.auto !== undefined ? "Read from " + (p.source || "the meeting") + " every few seconds." :
+       "Not found yet: open Zoom or Teams. Teams shows it once the People button has a number, or with the People panel open.");
+  }
+
   function renderMap() {
     const m = S.map;
     $("mapCard").hidden = !m;
@@ -291,6 +319,25 @@
   $("pollNext").addEventListener("click", () => press("/effect/poll/next"));
   $("pollReset").addEventListener("click", () => press("/effect/poll/reset"));
   $("mapReset").addEventListener("click", () => press("/effect/map/reset"));
+  $("wordsNext").addEventListener("click", () => press("/effect/words/next"));
+  $("wordsReset").addEventListener("click", () => press("/effect/words/reset"));
+  const addWord = () => {
+    const v = $("wordsAdd").value.trim();
+    if (!v) return;
+    press("/effect/words/add?text=" + encodeURIComponent(v));
+    $("wordsAdd").value = "";
+  };
+  $("wordsAddBtn").addEventListener("click", addWord);
+  $("wordsAdd").addEventListener("keydown", (e) => { if (e.key === "Enter") addWord(); });
+  const setPeople = () => {
+    const v = $("peopleSet").value.trim();
+    if (v === "") return;
+    press("/effect/people/set?n=" + encodeURIComponent(v));
+    $("peopleSet").value = "";
+  };
+  $("peopleSetBtn").addEventListener("click", setPeople);
+  $("peopleSet").addEventListener("keydown", (e) => { if (e.key === "Enter") setPeople(); });
+  $("peopleAuto").addEventListener("click", () => press("/effect/people/auto"));
   const addPlace = () => {
     const v = $("mapAddPlace").value.trim();
     if (!v) return;
@@ -409,7 +456,7 @@
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const cur = () => ED && ED.timeline.scenes[ED.sel];
   function blankScene(name) {
-    return { name: name, show: [], fire: [], slides: { deck: "", slide: 1 }, map: { area: "" }, poll: { question: "" },
+    return { name: name, show: [], fire: [], slides: { deck: "", slide: 1 }, map: { area: "" }, words: { question: "" }, poll: { question: "" },
              countdown: { minutes: (S && S.timerMinutes) || 5 }, question: "",
              preshow: { minutes: 5, at: "", style: "", event: "", tagline: "", details: "", presenter: "", time_slot: "", agenda: "" } };
   }
@@ -467,6 +514,9 @@
     $("scSlides").hidden = !sc.show.includes("slides");
     $("scPoll").hidden = !sc.show.includes("poll");
     $("scMap").hidden = !sc.show.includes("map");
+    $("scWords").hidden = !sc.show.includes("words");
+    sc.words = Object.assign({ question: "" }, sc.words || {});
+    setVal("scWordsQ", sc.words.question);
     sc.map = Object.assign({ area: "" }, sc.map || {});
     setVal("scMapArea", sc.map.area);
     $("scTimer").hidden = !sc.show.includes("countdown");
@@ -532,6 +582,7 @@
   $("scSlide").addEventListener("input", (e) => { cur().slides.slide = Math.max(1, parseInt(e.target.value, 10) || 1); });
   $("scQuestion").addEventListener("input", (e) => { cur().poll.question = e.target.value; });
   $("scMapArea").addEventListener("change", (e) => { cur().map.area = e.target.value; });
+  $("scWordsQ").addEventListener("input", (e) => { cur().words.question = e.target.value; });
   $("scMinutes").addEventListener("input", (e) => { cur().countdown.minutes = parseFloat(e.target.value) || 5; });
   $("scQuestionMode").addEventListener("change", (e) => { cur().question = e.target.value; });
   $("scPreMinutes").addEventListener("input", (e) => { cur().preshow.minutes = parseFloat(e.target.value) || 5; });

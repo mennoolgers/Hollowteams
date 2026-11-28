@@ -1,0 +1,96 @@
+"""People count probe (Mac only).
+
+Writes down where Zoom and Teams (app, or Teams in Microsoft Edge) show how many people are
+in the meeting, so SurplyLive's people count can be checked or adjusted. Nothing is sent
+anywhere: the result is a text file in the SurplyLive folder, people_probe.txt.
+
+Use it during a meeting (Zoom or Teams), with at least one other person joined.
+"""
+import re
+import sys
+import time
+from pathlib import Path
+
+OUT = Path(__file__).resolve().parent.parent / "people_probe.txt"
+ATTRS = ("AXRole", "AXRoleDescription", "AXTitle", "AXValue", "AXDescription", "AXHelp",
+         "AXIdentifier", "AXDOMIdentifier")
+WORDS = re.compile(r"particip|people|attendee|meeting|roster|deelnem|personen|mensen", re.I)
+BUNDLES = ("us.zoom.xos", "com.microsoft.teams", "com.microsoft.edgemac")
+
+
+def main() -> int:
+    if sys.platform != "darwin":
+        print("This probe only works on a Mac.")
+        return 1
+    try:
+        from AppKit import NSWorkspace
+        from HIServices import (AXIsProcessTrustedWithOptions, AXUIElementCopyAttributeValue,
+                                AXUIElementCreateApplication, AXUIElementSetAttributeValue,
+                                kAXTrustedCheckOptionPrompt)
+    except ImportError as exc:
+        print("A helper is missing. Close this window, double-click setup_mac.command, then try again.")
+        print(f"(Details for your developer: {exc})")
+        return 1
+    if not AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: True}):
+        print("\nmacOS needs your OK first:")
+        print("  System Settings > Privacy & Security > Accessibility > switch on Terminal.")
+        print("Then close this window and run the probe again.")
+        return 1
+
+    def get(el, name):
+        err, value = AXUIElementCopyAttributeValue(el, name, None)
+        return value if err == 0 else None
+
+    def describe(el):
+        parts = []
+        for a in ATTRS:
+            v = get(el, a)
+            if v not in (None, ""):
+                v = str(v)
+                parts.append(f"{a[2:]}={v[:160]!r}")
+        return " ".join(parts)
+
+    apps = [a for a in NSWorkspace.sharedWorkspace().runningApplications()
+            if str(a.bundleIdentifier() or "").startswith(BUNDLES)]
+    if not apps:
+        print("Zoom, Teams and Edge are not running. Join a meeting first, then run this again.")
+        return 1
+    lines = [f"People probe, {time.strftime('%Y-%m-%d %H:%M')}"]
+    for app in apps:
+        root = AXUIElementCreateApplication(app.processIdentifier())
+        for flag in ("AXManualAccessibility", "AXEnhancedUserInterface"):
+            try:
+                AXUIElementSetAttributeValue(root, flag, True)
+            except Exception:  # noqa: BLE001
+                pass
+    time.sleep(2)
+    for app in apps:
+        bundle = str(app.bundleIdentifier())
+        lines.append(f"\n=== {bundle} ===")
+        root = AXUIElementCreateApplication(app.processIdentifier())
+        stack, seen, hits = [(w, 0) for w in get(root, "AXWindows") or []], 0, 0
+        while stack and seen < 40000 and hits < 150:
+            el, depth = stack.pop()
+            seen += 1
+            text = " ".join(str(get(el, a) or "") for a in ("AXTitle", "AXDescription", "AXValue", "AXHelp",
+                                                             "AXIdentifier", "AXDOMIdentifier"))
+            if WORDS.search(text):
+                hits += 1
+                lines.append(f"[depth {depth}] {describe(el)}")
+                sub = [(c, 1) for c in get(el, "AXChildren") or []]
+                while sub:                         # what is inside (badges with the number)
+                    c, d = sub.pop(0)
+                    lines.append("    " * d + "- " + describe(c))
+                    if d < 4:
+                        sub.extend((g, d + 1) for g in get(c, "AXChildren") or [])
+            if depth < 90:
+                stack.extend((c, depth + 1) for c in get(el, "AXChildren") or [])
+        lines.append(f"(looked at {seen} items)")
+    OUT.write_text("\n".join(lines), encoding="utf-8")
+    print(f"Done. Saved {OUT.name} in the SurplyLive folder. You can open it to see what is in it,")
+    print("then send it to your developer.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

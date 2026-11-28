@@ -81,6 +81,22 @@ effects:
     yes_colour: "#3E9E64"
     no_colour: "#D64C45"
 
+  words:                   # Word cloud: people type a word in the chat
+    questions:             # "Next question" goes to the next one (the cloud starts empty)
+      - "One word: how do you feel today?"
+      - "One word: what makes a team great?"
+      - "One word: what do you take home today?"
+    prompt: "Type one word in the chat"   # e.g. "Typ één woord in de chat"
+    label: "Word cloud"
+    lookback_seconds: 120  # words typed this long before you show the cloud also count
+    top_colour: "#FFC861"  # the most popular word
+
+  people:                  # People in the call: live count from Zoom or Teams
+    corner: bottom-left    # top-left, top-right, bottom-left or bottom-right
+    label: "in the call"   # e.g. "in de call"
+    tag: "Live"
+    adjust: 0              # e.g. -1 to leave yourself out of the count
+
   map:                     # Live map: people type their city or country in the chat
     title: "Where are you calling from?"
     area: europe           # europe, world or netherlands (the window and scenes can change it)

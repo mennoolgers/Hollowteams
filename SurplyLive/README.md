@@ -104,6 +104,48 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Word cloud and people count (version 3.3)
+
+### Word cloud
+Ask a question ("One word: how do you feel today?") and switch on **Word cloud** (Effects →
+Moments, a scene, or the Stream Deck). A card slides in beside you; every word typed in the
+Teams or Zoom chat appears in it. The more people type a word, the bigger it grows, and the
+words glide to new places as the cloud fills up. The most popular word is shown in yellow.
+
+* Short answers stay together ("team spirit"); longer messages give their important words.
+  Filler words ("I feel", "a bit", "very", "ik ben") are left out.
+* Every person counts once per word. Words typed up to 2 minutes before you show the cloud count.
+* The **Word cloud** card in the window lists the top words. **Next question** goes to the next
+  question in `config.yaml` (`words:` → `questions:`) and empties the cloud. You can also type a
+  word yourself, and a timeline scene can have its own question.
+
+| Stream Deck key | URL | Icon |
+|---|---|---|
+| Show / hide the word cloud | `http://127.0.0.1:8765/effect/words` | `words.png` |
+| Next question (empty cloud) | `http://127.0.0.1:8765/effect/words/next` | `words-next.png` |
+| Empty the cloud | `http://127.0.0.1:8765/effect/words/reset` | `words-reset.png` |
+| With your own question | `http://127.0.0.1:8765/effect/words?text=One%20word%3A%20what%20makes%20a%20team%20great%3F` | `words.png` |
+
+### People in the call
+**People count** (Effects → Overlays) shows a glass badge in a corner with a pulsing green live
+dot and the number of people in the meeting. When people join, the number rolls up and a small
+"+3" rises from the badge.
+
+* **Zoom:** the number comes from Zoom's Participants button (always there in a meeting).
+* **Teams:** from the number on the People button, or from the People panel when it is open.
+* If the number is not found, the **People in the call** card in the window says so. Type your own
+  number there (or use the Stream Deck), and press **Automatic** to go back.
+* If Teams never shows a number, run `run_people_probe.command` during a meeting and send me the
+  `people_probe.txt` it makes (it only notes where the meeting app shows people counts).
+* `config.yaml` → `people:`: the corner, the text ("in the call"), and `adjust: -1` to leave
+  yourself out of the count.
+
+| Stream Deck key | URL | Icon |
+|---|---|---|
+| Show / hide the people count | `http://127.0.0.1:8765/effect/people` | `people.png` |
+| Use your own number | `http://127.0.0.1:8765/effect/people/set?n=40` | |
+| Back to the meeting's number | `http://127.0.0.1:8765/effect/people/auto` | |
+
 ## Version 3.0: provinces, and fewer effects
 
 * The **Netherlands map** now shows the twelve provinces, each in a slightly different shade with
