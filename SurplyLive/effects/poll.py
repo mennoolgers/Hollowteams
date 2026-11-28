@@ -126,6 +126,11 @@ class Poll(Effect):
         self.votes[name] = (answer, now)
         self.pop[answer] = now
 
+    def summary(self) -> dict:
+        answers = [a for a, _t in list(self.votes.values())]
+        return {"on": self.fade.on, "question": self.question,
+                "yes": answers.count("yes"), "no": answers.count("no")}
+
     # ---- drawing helpers (cached) -----------------------------------------
     def _blank(self, kind, colour, w, h, radius, blur, offset, sheen):
         """A shadowed card without text, made once (the soft shadow is the slow part)."""

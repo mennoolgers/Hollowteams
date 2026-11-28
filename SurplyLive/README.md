@@ -5,6 +5,27 @@ out through **OBS Virtual Camera** into Zoom, Teams and Meet. I never open OBS i
 
 > Status: **Step 2**: six effects, a web address per effect, and Clear all. Stream Deck setup comes next.
 
+## The control window (version 2.0)
+
+The window is a calm "studio console":
+* **Title bar:** a red **LIVE** status while you send to OBS Virtual Camera, grey **OFF AIR** when not.
+  The settings button (top right) opens `config.yaml`, the slides folder, the SurplyLive folder or the log.
+* **Preview:** exactly what your audience sees, with every effect.
+* **Go live / Stop output**, your camera choice, and the output.
+* **Slides:** choose a deck, click a thumbnail to jump to that slide, previous / next, shape,
+  animation, and the blur / tint / frame switches. New PDFs in the slides folder appear when you
+  open the deck list.
+* **Effects**, grouped as Scenes, Moments and Overlays, plus timer lengths (3, 5, 10, 15 minutes)
+  and **Clear all**.
+* **Live poll** card while a poll runs, with Next question and Reset votes.
+* **Status bar:** Zoom chat reader, the Stream Deck address and the camera in use.
+
+The same window also opens in Safari at <http://127.0.0.1:8765/> while the app runs.
+Your Stream Deck addresses are unchanged. Controls that switch your camera or start the output
+only work from the SurplyLive window itself, so other web pages cannot use them.
+
+Fonts: Inter and Space Grotesk (both free, SIL Open Font License; see the `fonts` folder).
+
 ## SurplyLive as a Mac app
 
 Double-click **`make_app_mac.command`** once. It creates **SurplyLive** in your personal

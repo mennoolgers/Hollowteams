@@ -9,6 +9,7 @@ Web addresses (Stream Deck):
   /effect/slides/landscape       /effect/slides/portrait     /effect/slides/auto
   /effect/slides/deck            switch to the next deck in the folder
 """
+import io
 import re
 import threading
 import traceback
@@ -118,6 +119,7 @@ class Slides(Effect):
         self._wake = threading.Event()
         self._source, self._source_deck, self._pages = None, None, {}
         self._notes = {}
+        self._thumbs = {}
         self._shade_cache = {}
         self._full_shade = {}
         self._tint = np.empty((self.H, self.W, 3), np.uint8)
@@ -156,6 +158,7 @@ class Slides(Effect):
             if self._source is not None:
                 self._source.close()
             self._source, self._source_deck, self._pages = None, None, {}
+            self._thumbs = {}
             source = DeckSource(deck, long_edge=int(self.W * 1.1))
             self._source, self._source_deck, self.count = source, deck, source.count
             if self.count == 0:
@@ -268,6 +271,11 @@ class Slides(Effect):
             self.shown = self.previous = None
             self.index = 0
             self._remake()
+        elif action == "rescan":              # new files in the slides folder?
+            self.decks = list_decks(self.folder)
+            if self.deck is None and self.decks:
+                self.deck, self.index = self.decks[0], 0
+                self._remake()
         elif action == "configure":           # from the control window
             rebuild = False
             for key in ("frame", "blur", "tint"):
@@ -283,6 +291,33 @@ class Slides(Effect):
                 self._remake()
         elif action in ("frame", "blur", "tint"):      # flip one option
             self.handle("configure", now, {action: str(not self.opts[action])})
+
+    def summary(self) -> dict:
+        """What the control window shows about the slides."""
+        message = self.message
+        if not message and not self.count:
+            message = "Opening slides..." if self.loading else "No slides yet"
+        return {
+            "on": self.is_on(), "decks": [d.name for d in self.decks],
+            "deck": self.deck.name if self.deck is not None else None,
+            "index": self.index, "count": self.count, "ready": len(self._pages),
+            "orientation": self.opts["orientation"], "animation": self.opts["animation"],
+            "frame": self.opts["frame"], "blur": self.opts["blur"], "tint": self.opts["tint"],
+            "message": message, "folder": self.folder.name,
+        }
+
+    def thumbnail(self, i: int):
+        """A small JPEG of slide i (counting from 0), or None while it is not read yet."""
+        page = self._pages.get(i)
+        if page is None:
+            return None
+        if i not in self._thumbs:
+            small = page.copy()
+            small.thumbnail((320, 320))
+            buf = io.BytesIO()
+            small.save(buf, "JPEG", quality=82)
+            self._thumbs[i] = buf.getvalue()
+        return self._thumbs[i]
 
     def info(self) -> str:
         if self.message:

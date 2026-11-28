@@ -1,80 +1,173 @@
-"""A tiny web server, only reachable from this Mac (127.0.0.1), for the Stream Deck.
+"""The tiny local web server (only reachable from this Mac, 127.0.0.1).
+
+It serves the SurplyLive control window (the ui/ folder) and the addresses your
+Stream Deck uses:
 
   /effect/<name>          press the effect (toggle or trigger)
   /effect/<name>/on       switch on      /effect/<name>/off   switch off
   /effect/<name>/<extra>  extra actions, e.g. /effect/slides/next
   /clear                  remove every effect
   /status                 which effects are on (JSON)
-  /                       a simple page with buttons, handy for testing
+
+The control window also uses /api/... addresses. The ones that change your camera
+or output only answer the window itself (they need a special header that other
+web pages cannot send).
 """
 import json
+import mimetypes
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qsl, urlparse
 
-PAGE = """<!doctype html><html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>SurplyLive</title>
-<style>
- body{font:16px -apple-system,Helvetica,sans-serif;background:%(deep)s;color:#fff;margin:0;padding:24px}
- h1{font-size:20px;margin:0 0 16px} .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
- button{font:inherit;padding:16px;border:0;border-radius:12px;background:%(primary)s;color:#fff;cursor:pointer}
- button.on{background:%(accent)s;color:%(deep)s} button.clear{background:#E07A5F}
- code{display:block;margin-top:18px;opacity:.75;font-size:13px;line-height:1.6;white-space:pre}
-</style></head><body><h1>SurplyLive</h1><div class="grid" id="g"></div><code id="u"></code>
-<script>
-async function load(){const s=await (await fetch('/status')).json();const g=document.getElementById('g');g.innerHTML='';
- for(const e of s.effects){const b=document.createElement('button');b.textContent=e.title;if(e.on)b.className='on';
-  b.onclick=async()=>{await fetch('/effect/'+e.name);setTimeout(load,150)};g.appendChild(b)}
- const c=document.createElement('button');c.textContent='Clear all';c.className='clear';
- c.onclick=async()=>{await fetch('/clear');setTimeout(load,150)};g.appendChild(c);
- document.getElementById('u').textContent=s.effects.map(e=>location.origin+'/effect/'+e.name).join('\\n')+'\\n'+location.origin+'/clear'}
-load();setInterval(load,1500);
-</script></body></html>"""
+import cv2
+
+HERE = Path(__file__).resolve().parent
+STATIC = {"ui": HERE / "ui", "fonts": HERE / "fonts", "assets": HERE / "assets"}
+PREVIEW_SIZE = (960, 540)
+PREVIEW_FPS = 15
 
 
-def start_server(manager, port: int, colours: dict):
+def start_server(controller, port: int):
     """Start in the background. Returns (server, None) or (None, error message)."""
+    manager = controller.effects
+    allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
     class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        # ---- replies -------------------------------------------------------
         def _reply(self, code, body, kind="application/json"):
-            data = body.encode("utf-8")
+            data = body if isinstance(body, bytes) else body.encode("utf-8")
             self.send_response(code)
-            self.send_header("Content-Type", f"{kind}; charset=utf-8")
+            self.send_header("Content-Type", kind if kind.startswith("image") else f"{kind}; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            self.wfile.write(data)
+            if self.command != "HEAD":
+                self.wfile.write(data)
 
+        def _json(self, code, obj):
+            self._reply(code, json.dumps(obj))
+
+        def _file(self, folder, name):
+            base = STATIC[folder]
+            path = (base / name).resolve()
+            if base.resolve() not in path.parents or not path.is_file():
+                return self._json(404, {"ok": False, "error": "not found"})
+            kind = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+            if path.suffix == ".woff2":
+                kind = "font/woff2"
+            self._reply(200, path.read_bytes(), kind)
+
+        def _preview_stream(self):
+            """Motion-JPEG: a steady stream of small pictures for the preview."""
+            self.send_response(200)
+            self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+            try:
+                while controller.engine is not None:
+                    frame = controller.engine.preview
+                    if frame is not None:
+                        small = cv2.resize(frame, PREVIEW_SIZE, interpolation=cv2.INTER_AREA)
+                        ok, jpg = cv2.imencode(".jpg", cv2.cvtColor(small, cv2.COLOR_RGB2BGR),
+                                               [cv2.IMWRITE_JPEG_QUALITY, 82])
+                        if ok:
+                            data = jpg.tobytes()
+                            self.wfile.write(b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "
+                                             + str(len(data)).encode() + b"\r\n\r\n" + data + b"\r\n")
+                            self.wfile.flush()
+                    time.sleep(1 / PREVIEW_FPS)
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+
+        def _body(self):
+            length = int(self.headers.get("Content-Length") or 0)
+            if not length:
+                return {}
+            try:
+                return json.loads(self.rfile.read(min(length, 65536)) or b"{}")
+            except ValueError:
+                return {}
+
+        # ---- routes --------------------------------------------------------
         def _handle(self):
+            if self.headers.get("Host", "") not in allowed_hosts:
+                return self._json(403, {"ok": False, "error": "use http://127.0.0.1"})
             url = urlparse(self.path)
             parts = [p for p in url.path.split("/") if p]
             options = dict(parse_qsl(url.query))
+
             if not parts:
-                return self._reply(200, PAGE % colours, "text/html")
+                return self._file("ui", "index.html")
+            if parts[0] in STATIC and len(parts) == 2:
+                return self._file(parts[0], parts[1])
             if parts == ["status"]:
-                return self._reply(200, json.dumps({"effects": manager.status()}))
+                return self._json(200, {"effects": manager.status()})
             if parts == ["clear"]:
                 manager.command("clear")
-                return self._reply(200, json.dumps({"ok": True, "done": "clear"}))
+                return self._json(200, {"ok": True, "done": "clear"})
             if parts[0] == "effect" and len(parts) in (2, 3):
                 action = parts[2].lower() if len(parts) == 3 else "press"
                 if not action.isalpha():
-                    return self._reply(400, json.dumps({"ok": False, "error": "unknown action"}))
+                    return self._json(400, {"ok": False, "error": "unknown action"})
                 if manager.command(parts[1], "press" if action == "toggle" else action, options):
-                    return self._reply(200, json.dumps({"ok": True, "effect": parts[1], "action": action}))
-                return self._reply(404, json.dumps({"ok": False, "error": f"no effect '{parts[1]}'",
-                                                    "effects": list(manager.effects)}))
-            return self._reply(404, json.dumps({"ok": False, "error": "unknown address"}))
+                    return self._json(200, {"ok": True, "effect": parts[1], "action": action})
+                return self._json(404, {"ok": False, "error": f"no effect '{parts[1]}'",
+                                        "effects": list(manager.effects)})
+            if parts[0] == "api":
+                return self._api(parts[1:], options)
+            return self._json(404, {"ok": False, "error": "unknown address"})
 
-        do_GET = do_POST = _handle
+        def _api(self, parts, options):
+            if parts == ["state"]:
+                return self._json(200, controller.snapshot())
+            if parts == ["preview.mjpg"]:
+                return self._preview_stream()
+            if parts == ["slides", "thumb"]:
+                slides = manager.effects.get("slides")
+                try:
+                    jpg = slides.thumbnail(int(options.get("i", -1))) if slides else None
+                except ValueError:
+                    jpg = None
+                return self._reply(200, jpg, "image/jpeg") if jpg else self._json(404, {"ok": False})
+            # Everything below changes things: only for the SurplyLive window itself.
+            if self.command != "POST" or self.headers.get("X-SurplyLive") != "1":
+                return self._json(403, {"ok": False, "error": "only the SurplyLive window can do this"})
+            body = self._body()
+            if parts == ["live"]:
+                controller.set_live(bool(body.get("on")))
+            elif parts == ["camera"]:
+                if not controller.choose_camera(str(body.get("name", ""))):
+                    return self._json(404, {"ok": False, "error": "no such camera"})
+            elif parts == ["cameras", "refresh"]:
+                controller.refresh_cameras(select=controller.camera_name)
+                manager.command("slides", "rescan") if "slides" in manager.effects else None
+            elif parts == ["timer"]:
+                controller.set_timer(body.get("minutes", 5))
+            elif parts == ["slides", "option"]:
+                if not controller.slide_option(str(body.get("key")), body.get("value")):
+                    return self._json(400, {"ok": False, "error": "unknown option"})
+            elif parts == ["open"]:
+                if not controller.open_path(str(body.get("what"))):
+                    return self._json(404, {"ok": False, "error": "could not open that"})
+            else:
+                return self._json(404, {"ok": False, "error": "unknown address"})
+            return self._json(200, {"ok": True})
+
+        do_GET = do_POST = do_HEAD = _handle
 
         def log_message(self, *_args):
-            pass  # keep the Terminal window quiet
+            pass  # keep quiet
 
     try:
         server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     except OSError as exc:
-        return None, f"Web address port {port} is busy ({exc.strerror}). Is the app already open?"
+        return None, f"Web address port {port} is busy ({exc.strerror}). Is SurplyLive already open?"
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, None
