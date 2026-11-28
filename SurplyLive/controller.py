@@ -14,7 +14,7 @@ from settings import CONFIG_FILE, HERE, load_config, load_state, save_state
 from timeline import Timelines
 from web import start_server
 
-VERSION = "3.0.1"
+VERSION = "3.1"
 
 
 class Controller:
@@ -225,7 +225,7 @@ class Controller:
         if key == "deck":
             saved["deck"] = value
             self.effects.command("slides", "deck", {"name": value})
-        elif key in ("orientation", "animation", "frame", "blur", "tint"):
+        elif key in ("orientation", "animation", "frame", "tilt", "blur", "tint"):
             saved[key] = value
             self.effects.command("slides", "configure", {key: value})
         else:
@@ -241,7 +241,7 @@ class Controller:
         if saved.get("deck") and saved["deck"] in [d.name for d in slides.decks] \
                 and (slides.deck is None or slides.deck.name != saved["deck"]):
             self.effects.command("slides", "deck", {"name": saved["deck"]})
-        options = {k: v for k, v in saved.items() if k in ("orientation", "animation", "frame", "blur", "tint")}
+        options = {k: v for k, v in saved.items() if k in ("orientation", "animation", "frame", "tilt", "blur", "tint")}
         if options:
             self.effects.command("slides", "configure", {k: str(v) for k, v in options.items()})
 

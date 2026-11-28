@@ -98,6 +98,7 @@ class Slides(Effect):
             "orientation": self.cfg.get("orientation", "auto"),
             "animation": self.cfg.get("animation", "slide"),
             "frame": bool(self.cfg.get("frame", True)),
+            "tilt": bool(self.cfg.get("tilt", True)),
             "blur": bool(self.cfg.get("blur_camera", False)),
             "tint": bool(self.cfg.get("tint_camera", False)),
         }
@@ -233,8 +234,37 @@ class Slides(Effect):
         mask = Image.new("L", (iw, ih), 0)
         ImageDraw.Draw(mask).rounded_rectangle((0, 0, iw - 1, ih - 1), max(1, radius - frame_px), fill=255)
         img.paste(page, (m + frame_px, m + frame_px), mask)
+        sprite = to_array(img)
         solid = (m + radius, m + radius, m + w - radius, m + h - radius)
-        return to_array(img), m, w, h, solid
+        if self.opts["tilt"]:
+            sprite, solid = self._tilt(sprite, m, w, h, radius)
+        return sprite, m, w, h, solid
+
+    def _tilt(self, sprite, m, w, h, radius):
+        """A slight 3D turn: the left edge leans away from the camera (shorter and a bit darker),
+        the right edge stays where it was. Made once per slide, so it costs nothing per frame."""
+        lean = float(self.cfg.get("tilt_amount", 1.0))
+        dy, dx = h * 0.05 * lean, w * 0.035 * lean
+        rgb_f = sprite[..., :3].astype(np.float32)
+        alpha = sprite[..., 3:].astype(np.float32) / 255
+        x = np.arange(sprite.shape[1], dtype=np.float32)
+        light = np.clip(0.9 + 0.1 * (x - m) / max(w, 1), 0.9, 1.0)[None, :, None]   # darker far edge
+        premult = np.dstack([rgb_f * alpha * light, alpha * 255])
+        src = np.float32([[m, m], [m + w, m], [m + w, m + h], [m, m + h]])
+        dst = np.float32([[m + dx, m + dy], [m + w, m], [m + w, m + h], [m + dx, m + h - dy]])
+        warped = cv2.warpPerspective(premult, cv2.getPerspectiveTransform(src, dst),
+                                     (sprite.shape[1], sprite.shape[0]), flags=cv2.INTER_LINEAR,
+                                     borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
+        a = warped[..., 3:]
+        rgb_out = np.where(a > 0.5, warped[..., :3] * 255 / np.maximum(a, 1e-3), 0)
+        out = np.dstack([np.clip(rgb_out, 0, 255), np.clip(a, 0, 255)]).astype(np.uint8)
+        # the part that is fully solid, so it can be copied straight across (fast drawing)
+        x0, x1 = int(m + dx + radius), int(m + w - radius)
+        opaque = out[:, x0:x1, 3] == 255
+        rows = np.where(opaque.all(axis=1))[0]
+        if len(rows) == 0:
+            return out, (x0, m + radius, x0 + 1, m + radius + 1)
+        return np.ascontiguousarray(out), (x0, int(rows[0]), x1, int(rows[-1]) + 1)
 
     # ---- controls -----------------------------------------------------------
     def _go(self, index, now):
@@ -280,9 +310,9 @@ class Slides(Effect):
                 self._remake()
         elif action == "configure":           # from the control window
             rebuild = False
-            for key in ("frame", "blur", "tint"):
+            for key in ("frame", "tilt", "blur", "tint"):
                 if key in options:
-                    rebuild |= key == "frame" and as_bool(options[key]) != self.opts["frame"]
+                    rebuild |= key in ("frame", "tilt") and as_bool(options[key]) != self.opts[key]
                     self.opts[key] = as_bool(options[key])
             if options.get("animation") in ("slide", "fade"):
                 self.opts["animation"] = options["animation"]
@@ -291,7 +321,7 @@ class Slides(Effect):
                 self.opts["orientation"], rebuild = options["orientation"], True
             if rebuild:
                 self._remake()
-        elif action in ("frame", "blur", "tint"):      # flip one option
+        elif action in ("frame", "tilt", "blur", "tint"):      # flip one option
             self.handle("configure", now, {action: str(not self.opts[action])})
 
     def summary(self) -> dict:
@@ -304,7 +334,7 @@ class Slides(Effect):
             "deck": self.deck.name if self.deck is not None else None,
             "index": self.index, "count": self.count, "ready": len(self._pages),
             "orientation": self.opts["orientation"], "animation": self.opts["animation"],
-            "frame": self.opts["frame"], "blur": self.opts["blur"], "tint": self.opts["tint"],
+            "frame": self.opts["frame"], "tilt": self.opts["tilt"], "blur": self.opts["blur"], "tint": self.opts["tint"],
             "message": message, "folder": self.folder.name,
         }
 

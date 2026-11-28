@@ -374,6 +374,9 @@ area behind the slide darkens so the slide stands out).
 * **Auto shape / Landscape / Portrait:** Auto follows each slide's own shape. Landscape or
   Portrait force that shape; a slide of the other shape is cropped to fit.
 * **Slide in / Fade:** how the slide appears.
+* **3D tilt:** the slide turns slightly, as if it stands at an angle next to you (its left edge
+  leans away). Switch it off for a flat slide. Stronger or softer: `tilt_amount` in `config.yaml`
+  (`slides:`), e.g. 0.5 or 1.5.
 * **Blur camera**, **Tint camera** (Marine Blue), **Frame** (thin white border).
 The app remembers these choices. Fine-tuning (darkness, how far you move, slide size) is in
 `config.yaml` under `slides:`.
