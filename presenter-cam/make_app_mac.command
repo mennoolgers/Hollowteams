@@ -29,53 +29,51 @@ done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns" \
   || echo "(The icon could not be made; the app still works.)"
 
-# 2. The app's description for macOS (name, icon, why it uses the camera).
-cat > "$APP/Contents/Info.plist" <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleName</key><string>Presenter Cam</string>
-  <key>CFBundleDisplayName</key><string>Presenter Cam</string>
-  <key>CFBundleIdentifier</key><string>local.presentercam.app</string>
-  <key>CFBundleExecutable</key><string>PresenterCam</string>
-  <key>CFBundleIconFile</key><string>AppIcon</string>
-  <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
-  <key>LSMinimumSystemVersion</key><string>13.0</string>
-  <key>LSApplicationCategoryType</key><string>public.app-category.video</string>
-  <key>NSHighResolutionCapable</key><true/>
-  <key>LSArchitecturePriority</key><array><string>arm64</string><string>x86_64</string></array>
-  <key>NSCameraUsageDescription</key>
-  <string>Presenter Cam shows your webcam with effects and sends it to OBS Virtual Camera.</string>
-</dict>
-</plist>
-PLIST
-
-# 3. The starter: opens the app from this folder, with the private Python environment.
-printf '#!/bin/bash\n# Starts Presenter Cam from its folder. Made by make_app_mac.command.\nAPP_DIR=%q\n' "$HERE" \
-  > "$APP/Contents/MacOS/PresenterCam"
-cat >> "$APP/Contents/MacOS/PresenterCam" <<'STARTER'
-if ! cd "$APP_DIR" 2>/dev/null || [ ! -x .venv/bin/python ]; then
-  osascript -e 'display alert "Presenter Cam" message "The presenter-cam folder was moved or is not set up. Open the folder and double-click make_app_mac.command again."'
-  exit 1
+# 2. The app's own program: a copy of Python's real program file, so that macOS sees ONE
+#    native app called Presenter Cam (its own name, icon, camera and Accessibility permission).
+BASE="$(./.venv/bin/python -c 'import sys; print(sys.base_prefix)')"
+PYBIN="$BASE/Resources/Python.app/Contents/MacOS/Python"
+if [ ! -x "$PYBIN" ]; then
+  echo "Could not find Python's program at: $PYBIN"
+  echo "Please send this message to your developer."
+  pause; exit 1
 fi
-LOG="$APP_DIR/presenter-cam.log"
-[ -f "$LOG" ] && [ "$(wc -c < "$LOG")" -gt 1000000 ] && mv "$LOG" "$LOG.old"
-echo "=== $(date) ===" >> "$LOG"
-# Finder may start this script in Intel mode (Rosetta). The helpers are made for this Mac's own
-# chip, so on Apple Silicon ask for the native (arm64) mode explicitly.
-if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = "1" ]; then
-  exec /usr/bin/arch -arm64 ./.venv/bin/python launch.py >> "$LOG" 2>&1
-fi
-exec ./.venv/bin/python launch.py >> "$LOG" 2>&1
-STARTER
+cp "$PYBIN" "$APP/Contents/MacOS/PresenterCam"
 chmod +x "$APP/Contents/MacOS/PresenterCam"
+
+# 3. The app's description for macOS: name, icon, why it uses the camera, and where this
+#    presenter-cam folder is (mac/sitecustomize.py starts the app from here).
+./.venv/bin/python - "$APP/Contents/Info.plist" "$HERE" <<'PY'
+import plistlib, sys
+path, here = sys.argv[1], sys.argv[2]
+info = {
+    "CFBundleName": "Presenter Cam",
+    "CFBundleDisplayName": "Presenter Cam",
+    "CFBundleIdentifier": "local.presentercam.app",
+    "CFBundleExecutable": "PresenterCam",
+    "CFBundleIconFile": "AppIcon",
+    "CFBundlePackageType": "APPL",
+    "CFBundleShortVersionString": "1.1",
+    "CFBundleVersion": "2",
+    "LSMinimumSystemVersion": "13.0",
+    "LSApplicationCategoryType": "public.app-category.video",
+    "NSHighResolutionCapable": True,
+    "LSArchitecturePriority": ["arm64", "x86_64"],
+    "NSCameraUsageDescription":
+        "Presenter Cam shows your webcam with effects and sends it to OBS Virtual Camera.",
+    "LSEnvironment": {
+        "PRESENTER_CAM_DIR": here,
+        "PYTHONPATH": here + "/mac",
+        "PYTHONNOUSERSITE": "1",
+    },
+}
+with open(path, "wb") as fh:
+    plistlib.dump(info, fh)
+PY
 
 # 4. Made on this Mac, so it is trusted; a local signature keeps macOS permissions stable.
 xattr -dr com.apple.quarantine "$APP" 2>/dev/null
-codesign --force --sign - "$APP" >/dev/null 2>&1 || true
+codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || echo "(Signing gave a warning; the app may still work.)"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP" >/dev/null 2>&1 || true
 touch "$APP"
 
