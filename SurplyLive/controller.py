@@ -10,9 +10,10 @@ import cameras
 from chat_reader import ZoomChatReader
 from engine import Engine
 from settings import CONFIG_FILE, HERE, load_config, load_state, save_state
+from timeline import Timelines
 from web import start_server
 
-VERSION = "2.0"
+VERSION = "2.1"
 
 
 class Controller:
@@ -32,6 +33,7 @@ class Controller:
             self.config.get("effects", {}).get("countdown", {}).get("minutes", 5)
 
         self._apply_saved_slide_choices()
+        self.timelines = Timelines(self.effects, self.state)
         self.refresh_cameras(select=self.state.get("camera_name"))
 
         self.port = self.config["server"]["port"]
@@ -169,14 +171,28 @@ class Controller:
             data["slides"] = fx["slides"].summary()
         if "poll" in fx:
             data["poll"] = fx["poll"].summary()
+        data["timeline"] = self.timelines.summary()
         return data
+
+    def capture_scene(self) -> dict:
+        """The current look as a timeline scene ('Use current look' in the editor)."""
+        fx = self.effects.effects
+        scene = {"name": "Scene",
+                 "show": [s["name"] for s in self.effects.status() if s["on"] and s["kind"] == "toggle"],
+                 "countdown": {"minutes": self.timer_minutes}}
+        slides = fx.get("slides")
+        if slides is not None and slides.deck is not None:
+            scene["slides"] = {"deck": slides.deck.name, "slide": slides.index + 1}
+        if "poll" in fx:
+            scene["poll"] = {"question": fx["poll"].question}
+        return self.timelines.clean_scene(scene)
 
     def open_path(self, what):
         """Open the settings file, slides folder, app folder or log in Finder/TextEdit."""
         import subprocess
         import sys
         targets = {"config": CONFIG_FILE, "slides": HERE / "slides", "folder": HERE,
-                   "log": HERE / "surplylive.log"}
+                   "timelines": HERE / "timelines", "log": HERE / "surplylive.log"}
         path = targets.get(what)
         if path is None or sys.platform != "darwin":
             return False

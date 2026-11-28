@@ -7,3 +7,5 @@ slides/*
 zoom_chat_probe.txt
 surplylive.log
 surplylive.log.old
+timelines/*
+!timelines/README.txt

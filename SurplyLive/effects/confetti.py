@@ -10,6 +10,7 @@ DEFAULT_COLOURS = ["#0A3A66", "#6FA8DC", "#FFFFFF", "#E9C46A", "#E07A5F", "#A8DA
 class Confetti(Effect):
     title = "Confetti"
     kind = "trigger"
+    linger = True        # keeps falling when a timeline moves to the next scene
     layer = 60
 
     def __init__(self, ctx, cfg):

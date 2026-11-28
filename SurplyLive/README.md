@@ -26,6 +26,39 @@ only work from the SurplyLive window itself, so other web pages cannot use them.
 
 Fonts: Inter and Space Grotesk (both free, SIL Open Font License; see the `fonts` folder).
 
+## Timelines: your presentation, scene by scene (version 2.1)
+
+A **timeline** is one presentation: an ordered list of **scenes**. A scene says exactly what is on
+screen: which effects are visible (with the deck and slide, poll question, timer length) and what
+plays once when it starts (confetti, a key word). Everything not in the scene is switched off, so a
+scene always looks the same, whatever happened before. A running timer keeps running; confetti may
+finish falling.
+
+**In the window (Timeline panel, under the preview):**
+* Choose the presentation. The scene strip shows every scene; **ON AIR** is the current one,
+  **NEXT** the one after. Click a scene to jump to it.
+* The big button goes to the next scene and shows its name. Pressing it on the last scene does nothing.
+* **New** starts a presentation from what is on screen now. **Edit** opens the editor:
+  add, rename, reorder, duplicate and delete scenes; choose what is visible and what plays once;
+  **Use current look** fills a scene from the screen; **Try it now** shows a scene without moving
+  in the timeline. Also duplicate, rename or delete the whole presentation.
+* Each presentation is a file in the **`timelines`** folder (settings menu → Open timelines folder).
+  Updates keep this folder.
+
+**Stream Deck keys** (Website action, "GET request in background" ticked):
+
+| Key | URL | Icon |
+|---|---|---|
+| Next scene | `http://127.0.0.1:8765/timeline/next` | `scene-next.png` |
+| Previous scene | `http://127.0.0.1:8765/timeline/prev` | `scene-prev.png` |
+| Back to scene 1 | `http://127.0.0.1:8765/timeline/first` | |
+| Jump to scene 4 | `http://127.0.0.1:8765/timeline/go?n=4` | |
+| Next presentation | `http://127.0.0.1:8765/timeline/switch` | `presentation-switch.png` |
+| A named presentation | `http://127.0.0.1:8765/timeline/switch?name=TVVL%20Keynote` | |
+
+Switching presentation does not change the screen yet; the next press of **Next scene** starts
+its scene 1.
+
 ## SurplyLive as a Mac app
 
 Double-click **`make_app_mac.command`** once. It creates **SurplyLive** in your personal

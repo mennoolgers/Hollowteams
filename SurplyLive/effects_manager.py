@@ -35,8 +35,9 @@ class EffectsManager:
 
     # ---- called from any thread -----------------------------------------
     def command(self, name: str, action: str = "press", options: dict = None) -> bool:
-        """action: 'press', 'on' or 'off'. name 'clear' clears everything."""
-        if name != "clear" and name not in self.effects:
+        """action: 'press', 'on' or 'off'. name 'clear' clears everything;
+        name 'scene' (action 'apply', options {"scene": {...}}) sets a whole scene at once."""
+        if name not in ("clear", "scene") and name not in self.effects:
             return False
         self._commands.put((name, action, options or {}))
         return True
@@ -57,6 +58,12 @@ class EffectsManager:
                 name, action, options = self._commands.get_nowait()
             except queue.Empty:
                 return
+            if name == "scene":
+                try:
+                    self.apply_scene(options.get("scene") or {}, now)
+                except Exception:  # noqa: BLE001
+                    traceback.print_exc()
+                continue
             targets = self.effects.values() if name == "clear" else [self.effects[name]]
             for effect in targets:
                 try:
@@ -70,6 +77,66 @@ class EffectsManager:
                         effect.handle(action, now, options)
                 except Exception:  # noqa: BLE001
                     traceback.print_exc()
+
+    def apply_scene(self, scene: dict, now: float):
+        """Make the picture look exactly like a timeline scene.
+
+        Toggle effects listed in scene["show"] are switched on (with the scene's deck and
+        slide, poll question or timer length); every other toggle effect is switched off.
+        Effects in scene["fire"] (confetti, key word) play once as the scene starts.
+        Effects that are already showing correctly are left alone, so nothing flickers.
+        """
+        show = set(scene.get("show") or [])
+        for name, fx in self.effects.items():
+            if fx.kind != "toggle":
+                continue
+            want = name in show
+            try:
+                if not want:
+                    if fx.is_on():
+                        fx.clear(now)
+                elif name == "slides":
+                    cfg = scene.get("slides") or {}
+                    deck = cfg.get("deck")
+                    n = max(1, int(cfg.get("slide") or 1))
+                    if deck and (fx.deck is None or fx.deck.name != deck):
+                        fx.handle("deck", now, {"name": deck, "n": n})
+                    else:
+                        fx.handle("go", now, {"n": n})
+                    if not fx.is_on():
+                        fx.set(True, now, {})
+                elif name == "poll":
+                    question = str((scene.get("poll") or {}).get("question") or "").strip()
+                    if not fx.is_on():
+                        fx.set(True, now, {"text": question} if question else {})
+                    elif question and question != fx.question:
+                        fx.handle("next", now, {"text": question})
+                elif name == "countdown":
+                    minutes = (scene.get("countdown") or {}).get("minutes")
+                    if not fx.is_on():                 # a running timer keeps running
+                        fx.set(True, now, {"minutes": minutes} if minutes else {})
+                elif not fx.is_on():
+                    fx.set(True, now, {})
+            except Exception:  # noqa: BLE001 - one effect must not spoil the scene
+                traceback.print_exc()
+        fire = set(scene.get("fire") or [])
+        for name, fx in self.effects.items():       # a new scene starts clean...
+            if fx.kind == "trigger" and name not in fire and not getattr(fx, "linger", False):
+                try:
+                    fx.clear(now)                       # ...but confetti may finish falling
+                except Exception:  # noqa: BLE001
+                    traceback.print_exc()
+        for name in scene.get("fire") or []:
+            fx = self.effects.get(name)
+            if fx is None or fx.kind != "trigger":
+                continue
+            options = {}
+            if name == "keyword" and scene.get("keyword"):
+                options = {"text": str(scene["keyword"])}
+            try:
+                fx.press(now, options)
+            except Exception:  # noqa: BLE001
+                traceback.print_exc()
 
     def any_active(self, now: float) -> bool:
         return any(e.active(now) for e in self.effects.values())

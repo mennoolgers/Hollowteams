@@ -1,0 +1,197 @@
+"""Timelines: one per presentation, each an ordered list of scenes.
+
+Every timeline is a small JSON file in the  timelines  folder. You normally make and
+change them in the SurplyLive window (Timeline > Edit), but the files are plain text.
+
+A scene looks like:
+  {"name": "First poll",
+   "show": ["poll", "logo"],              # toggle effects that are visible; all others go off
+   "fire": ["confetti"],                  # effects that play once when the scene starts
+   "slides": {"deck": "Talk.pdf", "slide": 3},
+   "poll": {"question": "Is this your first time here?"},
+   "countdown": {"minutes": 5},
+   "keyword": "Curiosity"}
+"""
+import json
+import re
+import threading
+from pathlib import Path
+
+from settings import HERE, save_state
+
+FOLDER = HERE / "timelines"
+
+
+def slug(name: str) -> str:
+    text = re.sub(r"[^A-Za-z0-9 _-]+", "", name).strip()
+    return re.sub(r"\s+", " ", text)[:60] or "Presentation"
+
+
+class Timelines:
+    def __init__(self, manager, state: dict):
+        self.manager = manager
+        self.state = state
+        self.lock = threading.Lock()
+        FOLDER.mkdir(exist_ok=True)
+        if not self._files():
+            self._write(self._example())
+        self.current = None
+        self.index = -1                  # -1: not started yet; Next shows scene 1
+        names = self.names()
+        self.select(self.state.get("timeline") if self.state.get("timeline") in names else names[0])
+
+    # ---- files ---------------------------------------------------------------
+    def _files(self):
+        return sorted(FOLDER.glob("*.json"), key=lambda p: p.name.lower())
+
+    def _read(self, path: Path):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                data.setdefault("name", path.stem)
+                data["scenes"] = [self.clean_scene(s) for s in data.get("scenes") or []]
+                return data
+        except (OSError, ValueError):
+            pass
+        return None
+
+    def _write(self, timeline: dict):
+        path = FOLDER / f"{slug(timeline['name'])}.json"
+        path.write_text(json.dumps(timeline, indent=2, ensure_ascii=False), encoding="utf-8")
+        return path
+
+    def _path_of(self, name: str):
+        for path in self._files():
+            data = self._read(path)
+            if data and data["name"] == name:
+                return path
+        return None
+
+    def names(self) -> list:
+        found = []
+        for path in self._files():
+            data = self._read(path)
+            if data:
+                found.append(data["name"])
+        return found
+
+    # ---- checking what the window sends ----------------------------------------
+    def clean_scene(self, scene) -> dict:
+        scene = scene if isinstance(scene, dict) else {}
+        fx = self.manager.effects
+        toggles = {n for n, e in fx.items() if e.kind == "toggle"}
+        triggers = {n for n, e in fx.items() if e.kind == "trigger"}
+        out = {
+            "name": str(scene.get("name") or "Scene").strip()[:60] or "Scene",
+            "show": [n for n in dict.fromkeys(scene.get("show") or []) if n in toggles],
+            "fire": [n for n in dict.fromkeys(scene.get("fire") or []) if n in triggers],
+        }
+        slides = scene.get("slides") or {}
+        try:
+            slide = max(1, min(9999, int(slides.get("slide") or 1)))
+        except (TypeError, ValueError):
+            slide = 1
+        out["slides"] = {"deck": str(slides.get("deck") or "")[:200], "slide": slide}
+        out["poll"] = {"question": str((scene.get("poll") or {}).get("question") or "").strip()[:200]}
+        try:
+            minutes = float((scene.get("countdown") or {}).get("minutes") or 5)
+        except (TypeError, ValueError):
+            minutes = 5.0
+        out["countdown"] = {"minutes": max(0.5, min(180.0, minutes))}
+        out["keyword"] = str(scene.get("keyword") or "").strip()[:80]
+        return out
+
+    # ---- choosing and moving ---------------------------------------------------
+    def select(self, name: str) -> bool:
+        path = self._path_of(name)
+        data = self._read(path) if path else None
+        if data is None:
+            return False
+        with self.lock:
+            self.current, self.index = data, -1
+        self.state["timeline"] = data["name"]
+        save_state(self.state)
+        return True
+
+    def switch_next(self):
+        names = self.names()
+        if not names:
+            return False
+        pos = names.index(self.current["name"]) if self.current and self.current["name"] in names else -1
+        return self.select(names[(pos + 1) % len(names)])
+
+    def go(self, index: int) -> bool:
+        with self.lock:
+            scenes = (self.current or {}).get("scenes") or []
+            if not scenes:
+                return False
+            self.index = max(0, min(len(scenes) - 1, index))
+            scene = scenes[self.index]
+        self.apply(scene)
+        return True
+
+    def next(self):
+        return self.go(self.index + 1)
+
+    def prev(self):
+        return self.go(max(0, self.index - 1))
+
+    def apply(self, scene: dict):
+        """Show a scene now (also used for 'Try it now' in the editor)."""
+        self.manager.command("scene", "apply", {"scene": self.clean_scene(scene)})
+
+    # ---- editing -----------------------------------------------------------------
+    def save(self, timeline: dict, old_name: str = None):
+        """Create or update a timeline. Returns (ok, message)."""
+        name = str(timeline.get("name") or "").strip()[:60]
+        if not name:
+            return False, "Give the presentation a name."
+        clean = {"name": name, "scenes": [self.clean_scene(s) for s in timeline.get("scenes") or []][:200]}
+        existing = self._path_of(name)
+        old_path = self._path_of(old_name) if old_name else None
+        if existing is not None and existing != old_path:
+            return False, f"There is already a presentation called '{name}'."
+        new_path = FOLDER / f"{slug(name)}.json"
+        if new_path.exists() and new_path != old_path and new_path != existing:
+            return False, "That name is too close to another presentation's name. Try a different one."
+        self._write(clean)
+        if old_path is not None and old_path != new_path:
+            old_path.unlink(missing_ok=True)
+        with self.lock:
+            is_current = self.current is None or self.current["name"] in (old_name, name)
+            if is_current:
+                keep = self.index
+                self.current = clean
+                self.index = min(keep, len(clean["scenes"]) - 1)
+        if is_current:
+            self.state["timeline"] = name
+            save_state(self.state)
+        return True, "Saved"
+
+    def delete(self, name: str):
+        if len(self.names()) <= 1:
+            return False, "Keep at least one presentation."
+        path = self._path_of(name)
+        if path is None:
+            return False, "No such presentation."
+        path.unlink(missing_ok=True)
+        if self.current and self.current["name"] == name:
+            self.select(self.names()[0])
+        return True, "Deleted"
+
+    def summary(self) -> dict:
+        with self.lock:
+            current = self.current or {"name": "", "scenes": []}
+            return {"names": self.names(), "name": current["name"], "index": self.index,
+                    "scenes": current["scenes"]}
+
+    def _example(self) -> dict:
+        return {"name": "My first presentation", "scenes": [
+            {"name": "Welcome", "show": ["brb", "logo"]},
+            {"name": "Just me", "show": ["logo"]},
+            {"name": "First poll", "show": ["poll"], "poll": {"question": "Is this your first time here?"}},
+            {"name": "Slides", "show": ["slides", "logo"], "slides": {"deck": "", "slide": 1}},
+            {"name": "Exercise", "show": ["countdown", "logo"], "countdown": {"minutes": 5},
+             "fire": ["keyword"], "keyword": "Your turn"},
+            {"name": "Thank you", "show": ["logo", "glow"], "fire": ["confetti"]},
+        ]}

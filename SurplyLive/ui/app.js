@@ -141,6 +141,7 @@
     renderPresets();
     renderSlides();
     renderPoll();
+    renderTimeline();
 
     // Status bar
     const chat = S.chat;
@@ -301,6 +302,263 @@
   preview.addEventListener("error", () => {
     setTimeout(() => { preview.src = "/api/preview.mjpg?t=" + Date.now(); }, 1000);
   });
+
+
+  // ---- timeline: the scene strip ---------------------------------------------
+  const svgSmall = (name) => svg(name).replace('width="18" height="18"', 'width="14" height="14"');
+  const titleOf = (name) => { const f = S.effects.find((e) => e.name === name); return f ? f.title : name; };
+  function describe(sc) {
+    const parts = sc.show.map(titleOf);
+    if (sc.fire.length) parts.push("plays " + sc.fire.map(titleOf).join(", "));
+    return parts.length ? parts.join(", ") : "Just you, no effects";
+  }
+
+  let stripKey = "";
+  function renderTimeline() {
+    const tl = S.timeline;
+    if (!tl) return;
+    fillSelect($("tlSel"), tl.names, tl.name, "No presentations");
+    const scenes = tl.scenes;
+    const strip = $("sceneStrip");
+    const key = tl.name + "|" + JSON.stringify(scenes);
+    if (key !== stripKey) {
+      stripKey = key;
+      strip.textContent = "";
+      strip.dataset.index = "";
+      scenes.forEach((sc, i) => {
+        const b = document.createElement("button");
+        b.className = "scene";
+        b.innerHTML = '<span class="badge"></span><span class="num"></span><span class="nm"></span><span class="chips"></span>';
+        b.querySelector(".num").textContent = "SCENE " + (i + 1);
+        b.querySelector(".nm").textContent = sc.name;
+        b.querySelector(".chips").innerHTML = sc.show.concat(sc.fire).map(svgSmall).join("");
+        b.title = describe(sc);
+        b.addEventListener("click", () => press("/timeline/go?n=" + (i + 1)));
+        strip.appendChild(b);
+      });
+      if (!scenes.length) {
+        const p = document.createElement("p");
+        p.className = "hint";
+        p.textContent = "No scenes yet. Click Edit to add your first scene.";
+        strip.appendChild(p);
+      }
+    }
+    const idx = tl.index;
+    strip.querySelectorAll(".scene").forEach((b, i) => {
+      b.classList.toggle("current", i === idx);
+      b.classList.toggle("upnext", i === idx + 1);
+      b.querySelector(".badge").textContent = i === idx ? "ON AIR" : i === idx + 1 ? "NEXT" : "";
+      if (i === idx) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+    });
+    if (strip.dataset.index !== String(idx)) {
+      strip.dataset.index = String(idx);
+      const c = strip.children[Math.max(0, idx + 1 < scenes.length ? idx + 1 : idx)];
+      if (c && c.scrollIntoView) c.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+    const next = scenes[idx + 1];
+    $("tlNextLbl").textContent = idx < 0 ? "Start with" : next ? "Next scene" : "End of timeline";
+    $("tlNextName").textContent = next ? next.name : idx < 0 ? "No scenes yet" : (scenes[idx] ? scenes[idx].name : "");
+    $("tlNext").disabled = !next;
+    $("tlPrev").disabled = idx <= 0;
+    $("tlPos").textContent = scenes.length ? Math.max(0, idx + 1) + " / " + scenes.length : "";
+  }
+
+  $("tlNext").addEventListener("click", () => press("/timeline/next"));
+  $("tlPrev").addEventListener("click", () => press("/timeline/prev"));
+  $("tlSel").addEventListener("change", (e) => post("/api/timeline/select", { name: e.target.value }));
+
+  // ---- timeline: the editor ------------------------------------------------------
+  const editor = $("editor");
+  let ED = null;                   // { timeline, oldName, sel } while the editor is open
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+  const cur = () => ED && ED.timeline.scenes[ED.sel];
+  function blankScene(name) {
+    return { name: name, show: [], fire: [], slides: { deck: "", slide: 1 }, poll: { question: "" },
+             countdown: { minutes: (S && S.timerMinutes) || 5 }, keyword: "" };
+  }
+  async function captureLook() {
+    try { return await (await fetch("/api/timeline/capture", { cache: "no-store" })).json(); }
+    catch (e) { return blankScene("Scene"); }
+  }
+  function uniqueName(base) {
+    let name = base, n = 2;
+    while (S.timeline.names.includes(name)) name = base + " " + n++;
+    return name;
+  }
+  async function send(path, body) {
+    try {
+      const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-SurplyLive": "1" },
+                                    body: JSON.stringify(body) });
+      return await r.json();
+    } catch (e) { return { ok: false, error: "No answer from SurplyLive." }; }
+  }
+
+  function openEditor(timeline, oldName, sel) {
+    ED = { timeline: clone(timeline), oldName: oldName, sel: sel || 0 };
+    $("edMsg").textContent = "";
+    $("edDel").hidden = !oldName;
+    $("ed-h").textContent = oldName ? "Edit presentation" : "New presentation";
+    resetConfirm();
+    renderEditor();
+    if (!editor.open) editor.showModal();
+  }
+
+  function renderEditor() {
+    const tl = ED.timeline;
+    setVal("edName", tl.name);
+    const list = $("edScenes");
+    list.textContent = "";
+    tl.scenes.forEach((sc, i) => {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.innerHTML = '<span class="n"></span><span class="t"></span>';
+      b.querySelector(".n").textContent = i + 1;
+      b.querySelector(".t").textContent = sc.name || "Scene";
+      b.setAttribute("aria-current", i === ED.sel ? "true" : "false");
+      b.addEventListener("click", () => { ED.sel = i; renderEditor(); });
+      li.appendChild(b);
+      list.appendChild(li);
+    });
+    const sc = cur();
+    $("edScene").hidden = !sc;
+    if (!sc) return;
+    setVal("scName", sc.name);
+    buildOptions($("scShow"), S.effects.filter((e) => e.kind === "toggle"), sc.show);
+    buildOptions($("scFire"), S.effects.filter((e) => e.kind === "trigger"), sc.fire);
+    $("scSlides").hidden = !sc.show.includes("slides");
+    $("scPoll").hidden = !sc.show.includes("poll");
+    $("scTimer").hidden = !sc.show.includes("countdown");
+    $("scKeyword").hidden = !sc.fire.includes("keyword");
+    const decks = (S.slides && S.slides.decks) || [];
+    const deckSel = $("scDeck");
+    deckSel.textContent = "";
+    deckSel.add(new Option("The deck that is selected at the time", ""));
+    for (const d of decks) deckSel.add(new Option(d, d));
+    if (sc.slides.deck && !decks.includes(sc.slides.deck)) deckSel.add(new Option(sc.slides.deck + " (not in the slides folder)", sc.slides.deck));
+    deckSel.value = sc.slides.deck || "";
+    setVal("scSlide", sc.slides.slide);
+    setVal("scQuestion", sc.poll.question);
+    setVal("scMinutes", sc.countdown.minutes);
+    setVal("scKeywordText", sc.keyword);
+    $("scUp").disabled = ED.sel === 0;
+    $("scDown").disabled = ED.sel === tl.scenes.length - 1;
+  }
+  function setVal(id, value) { const el = $(id); if (document.activeElement !== el) el.value = value; }
+  function buildOptions(box, effects, chosen) {
+    box.textContent = "";
+    for (const fx of effects) {
+      const b = document.createElement("button");
+      b.className = "opt";
+      b.setAttribute("aria-pressed", chosen.includes(fx.name) ? "true" : "false");
+      b.innerHTML = '<span class="ic">' + svg(fx.name) + '</span><span class="t"></span>';
+      b.querySelector(".t").textContent = fx.title;
+      b.addEventListener("click", () => {
+        const i = chosen.indexOf(fx.name);
+        if (i >= 0) chosen.splice(i, 1); else chosen.push(fx.name);
+        renderEditor();
+      });
+      box.appendChild(b);
+    }
+  }
+
+  $("tlEdit").addEventListener("click", () => {
+    if (!S || !S.timeline) return;
+    openEditor({ name: S.timeline.name, scenes: S.timeline.scenes }, S.timeline.name, Math.max(0, S.timeline.index));
+  });
+  $("tlNew").addEventListener("click", async () => {
+    if (!S || !S.timeline) return;
+    const sc = await captureLook();
+    sc.name = "Scene 1";
+    openEditor({ name: uniqueName("New presentation"), scenes: [sc] }, null, 0);
+    $("edName").focus();
+    $("edName").select();
+  });
+  $("edName").addEventListener("input", (e) => { ED.timeline.name = e.target.value; });
+  $("scName").addEventListener("input", (e) => { cur().name = e.target.value; renderEditor(); });
+  $("scDeck").addEventListener("change", (e) => { cur().slides.deck = e.target.value; });
+  $("scSlide").addEventListener("input", (e) => { cur().slides.slide = Math.max(1, parseInt(e.target.value, 10) || 1); });
+  $("scQuestion").addEventListener("input", (e) => { cur().poll.question = e.target.value; });
+  $("scMinutes").addEventListener("input", (e) => { cur().countdown.minutes = parseFloat(e.target.value) || 5; });
+  $("scKeywordText").addEventListener("input", (e) => { cur().keyword = e.target.value; });
+
+  $("edAdd").addEventListener("click", () => {
+    const scenes = ED.timeline.scenes;
+    const at = scenes.length ? ED.sel + 1 : 0;
+    scenes.splice(at, 0, blankScene("Scene " + (scenes.length + 1)));
+    ED.sel = at;
+    renderEditor();
+    $("scName").focus();
+    $("scName").select();
+  });
+  $("scCapture").addEventListener("click", async () => {
+    const look = await captureLook();
+    look.name = cur().name;
+    ED.timeline.scenes[ED.sel] = look;
+    renderEditor();
+    $("edMsg").textContent = "Filled with what is on screen now.";
+  });
+  $("scTry").addEventListener("click", () => post("/api/timeline/try", { scene: cur() }));
+  $("scUp").addEventListener("click", () => moveScene(-1));
+  $("scDown").addEventListener("click", () => moveScene(1));
+  function moveScene(step) {
+    const scenes = ED.timeline.scenes, j = ED.sel + step;
+    if (j < 0 || j >= scenes.length) return;
+    [scenes[ED.sel], scenes[j]] = [scenes[j], scenes[ED.sel]];
+    ED.sel = j;
+    renderEditor();
+  }
+  $("scCopy").addEventListener("click", () => {
+    const copy = clone(cur());
+    copy.name = (copy.name || "Scene") + " copy";
+    ED.timeline.scenes.splice(ED.sel + 1, 0, copy);
+    ED.sel += 1;
+    renderEditor();
+  });
+  $("scDelete").addEventListener("click", () => {
+    ED.timeline.scenes.splice(ED.sel, 1);
+    ED.sel = Math.max(0, Math.min(ED.sel, ED.timeline.scenes.length - 1));
+    renderEditor();
+  });
+  $("edDup").addEventListener("click", () => {
+    ED.timeline.name = uniqueName(ED.timeline.name + " copy");
+    ED.oldName = null;
+    $("edDel").hidden = true;
+    $("ed-h").textContent = "New presentation";
+    renderEditor();
+    $("edMsg").textContent = "This is a copy. Click Save to keep it.";
+  });
+  $("edCancel").addEventListener("click", () => editor.close());
+  $("edSave").addEventListener("click", async () => {
+    ED.timeline.name = $("edName").value.trim();
+    const isNew = !ED.oldName;
+    const answer = await send("/api/timeline/save", { timeline: ED.timeline, oldName: ED.oldName });
+    if (!answer.ok) { $("edMsg").textContent = answer.error || "Could not save."; return; }
+    if (isNew) await send("/api/timeline/select", { name: ED.timeline.name });
+    editor.close();
+    soon();
+  });
+  let confirmTimer = null;
+  function resetConfirm() {
+    const b = $("edDel");
+    b.classList.remove("confirm");
+    b.textContent = "Delete presentation";
+    clearTimeout(confirmTimer);
+  }
+  $("edDel").addEventListener("click", async () => {
+    const b = $("edDel");
+    if (!b.classList.contains("confirm")) {
+      b.classList.add("confirm");
+      b.textContent = "Click again to delete";
+      confirmTimer = setTimeout(resetConfirm, 3000);
+      return;
+    }
+    resetConfirm();
+    const answer = await send("/api/timeline/delete", { name: ED.oldName });
+    if (!answer.ok) { $("edMsg").textContent = answer.error || "Could not delete."; return; }
+    editor.close();
+    soon();
+  });
+  editor.addEventListener("close", () => { ED = null; });
 
   refresh();
   setInterval(refresh, 400);

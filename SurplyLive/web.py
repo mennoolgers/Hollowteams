@@ -8,6 +8,10 @@ Stream Deck uses:
   /effect/<name>/<extra>  extra actions, e.g. /effect/slides/next
   /clear                  remove every effect
   /status                 which effects are on (JSON)
+  /timeline/next          next scene of the current presentation
+  /timeline/prev          previous scene      /timeline/first   back to scene 1
+  /timeline/go?n=3        jump to scene 3
+  /timeline/switch        next presentation   /timeline/switch?name=Workshop   a named one
 
 The control window also uses /api/... addresses. The ones that change your camera
 or output only answer the window itself (they need a special header that other
@@ -119,9 +123,33 @@ def start_server(controller, port: int):
                     return self._json(200, {"ok": True, "effect": parts[1], "action": action})
                 return self._json(404, {"ok": False, "error": f"no effect '{parts[1]}'",
                                         "effects": list(manager.effects)})
+            if parts[0] == "timeline" and len(parts) == 2:
+                return self._timeline(parts[1], options)
             if parts[0] == "api":
                 return self._api(parts[1:], options)
             return self._json(404, {"ok": False, "error": "unknown address"})
+
+        def _timeline(self, action, options):
+            tl = controller.timelines
+            if action == "next":
+                ok = tl.next()
+            elif action in ("prev", "previous", "back"):
+                ok = tl.prev()
+            elif action in ("first", "restart"):
+                ok = tl.go(0)
+            elif action == "go":
+                try:
+                    ok = tl.go(int(options.get("n", 1)) - 1)
+                except ValueError:
+                    ok = False
+            elif action == "switch":
+                ok = tl.select(options["name"]) if options.get("name") else tl.switch_next()
+            else:
+                return self._json(404, {"ok": False, "error": "unknown timeline action"})
+            info = tl.summary()
+            scene = info["scenes"][info["index"]]["name"] if 0 <= info["index"] < len(info["scenes"]) else None
+            return self._json(200 if ok else 409, {"ok": ok, "presentation": info["name"],
+                                                   "scene": scene, "number": info["index"] + 1})
 
         def _api(self, parts, options):
             if parts == ["state"]:
@@ -135,6 +163,8 @@ def start_server(controller, port: int):
                 except ValueError:
                     jpg = None
                 return self._reply(200, jpg, "image/jpeg") if jpg else self._json(404, {"ok": False})
+            if parts == ["timeline", "capture"]:
+                return self._json(200, controller.capture_scene())
             # Everything below changes things: only for the SurplyLive window itself.
             if self.command != "POST" or self.headers.get("X-SurplyLive") != "1":
                 return self._json(403, {"ok": False, "error": "only the SurplyLive window can do this"})
@@ -152,6 +182,19 @@ def start_server(controller, port: int):
             elif parts == ["slides", "option"]:
                 if not controller.slide_option(str(body.get("key")), body.get("value")):
                     return self._json(400, {"ok": False, "error": "unknown option"})
+            elif parts == ["timeline", "save"]:
+                ok, message = controller.timelines.save(body.get("timeline") or {}, body.get("oldName"))
+                if not ok:
+                    return self._json(400, {"ok": False, "error": message})
+            elif parts == ["timeline", "delete"]:
+                ok, message = controller.timelines.delete(str(body.get("name", "")))
+                if not ok:
+                    return self._json(400, {"ok": False, "error": message})
+            elif parts == ["timeline", "select"]:
+                if not controller.timelines.select(str(body.get("name", ""))):
+                    return self._json(404, {"ok": False, "error": "no such presentation"})
+            elif parts == ["timeline", "try"]:
+                controller.timelines.apply(body.get("scene") or {})
             elif parts == ["open"]:
                 if not controller.open_path(str(body.get("what"))):
                     return self._json(404, {"ok": False, "error": "could not open that"})

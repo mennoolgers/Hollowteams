@@ -161,6 +161,7 @@ class Slides(Effect):
             self._thumbs = {}
             source = DeckSource(deck, long_edge=int(self.W * 1.1))
             self._source, self._source_deck, self.count = source, deck, source.count
+            self.index = max(0, min(self.index, self.count - 1))   # e.g. a slide asked for by a scene
             if self.count == 0:
                 self.message = f"{deck.name} has no slides in it."
                 return
@@ -237,7 +238,8 @@ class Slides(Effect):
 
     # ---- controls -----------------------------------------------------------
     def _go(self, index, now):
-        if not self.count:
+        if not self.count:                     # deck still opening: remember where to start
+            self.index = max(0, index)
             return
         index = max(0, min(self.count - 1, index))
         if index != self.index:
@@ -269,7 +271,7 @@ class Slides(Effect):
                 pos = self.decks.index(self.deck) if self.deck in self.decks else -1
                 self.deck = self.decks[(pos + 1) % len(self.decks)]
             self.shown = self.previous = None
-            self.index = 0
+            self.index = max(0, int(options.get("n", 1)) - 1)   # a scene can ask for a slide
             self._remake()
         elif action == "rescan":              # new files in the slides folder?
             self.decks = list_decks(self.folder)

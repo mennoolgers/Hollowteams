@@ -25,6 +25,7 @@
       <div id="menu" class="menu" role="menu" hidden>
         <button role="menuitem" data-open="config">Edit settings (config.yaml)</button>
         <button role="menuitem" data-open="slides">Open slides folder</button>
+        <button role="menuitem" data-open="timelines">Open timelines folder</button>
         <button role="menuitem" data-open="folder">Open SurplyLive folder</button>
         <button role="menuitem" data-open="log">Show log</button>
       </div>
@@ -55,6 +56,27 @@
           <span>Output: OBS Virtual Camera</span>
         </div>
       </div>
+
+      <section id="timelinePanel" class="panel" aria-labelledby="tl-h">
+        <div class="row">
+          <h2 id="tl-h">Timeline</h2>
+          <label class="deck">
+            <span class="sr">Presentation</span>
+            <select id="tlSel"></select>
+          </label>
+          <button id="tlNew" class="ghost small">New</button>
+          <button id="tlEdit" class="soft small">Edit</button>
+        </div>
+        <div id="sceneStrip" class="scenes"></div>
+        <div class="row">
+          <button id="tlPrev" class="square tall" aria-label="Previous scene"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button>
+          <button id="tlNext" class="next-btn">
+            <span class="next-txt"><span class="next-lbl" id="tlNextLbl">Start</span><span class="next-name" id="tlNextName"></span></span>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l7 7-7 7M13 5l7 7-7 7"></path></svg>
+          </button>
+          <span id="tlPos" class="count"></span>
+        </div>
+      </section>
 
       <section id="slidesPanel" class="panel" aria-labelledby="slides-h">
         <div class="row">
@@ -133,6 +155,56 @@
     <span id="versionFoot" class="foot-item end">SurplyLive</span>
   </footer>
 </div>
+<dialog id="editor" class="editor" aria-labelledby="ed-h">
+  <div class="ed-head">
+    <h2 id="ed-h">Edit presentation</h2>
+    <label class="ed-name"><span>Name</span><input id="edName" type="text" maxlength="60" autocomplete="off"></label>
+    <button id="edDup" class="ghost small">Duplicate presentation</button>
+    <button id="edDel" class="danger small">Delete presentation</button>
+  </div>
+  <div class="ed-body">
+    <div class="ed-list">
+      <ol id="edScenes" class="ed-scenes"></ol>
+      <button id="edAdd" class="soft small">+ Add scene</button>
+    </div>
+    <div class="ed-scene" id="edScene">
+      <label class="col"><span>Scene name</span><input id="scName" type="text" maxlength="60" autocomplete="off"></label>
+      <div class="row">
+        <button id="scCapture" class="soft small" title="Fill this scene with what is on screen right now">Use current look</button>
+        <button id="scTry" class="soft small" title="Show this scene now, without moving in the timeline">Try it now</button>
+        <span class="grow"></span>
+        <button id="scUp" class="square" aria-label="Move scene up"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"></path></svg></button>
+        <button id="scDown" class="square" aria-label="Move scene down"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"></path></svg></button>
+        <button id="scCopy" class="ghost small">Duplicate</button>
+        <button id="scDelete" class="danger small">Delete</button>
+      </div>
+      <h3>Visible in this scene</h3>
+      <p class="hint">Everything you leave off is switched off when this scene starts.</p>
+      <div id="scShow" class="show-grid"></div>
+      <div id="scSlides" class="sub" hidden>
+        <label class="col grow"><span>Slide deck</span><select id="scDeck"></select></label>
+        <label class="col"><span>Slide</span><input id="scSlide" type="number" min="1" step="1"></label>
+      </div>
+      <div id="scPoll" class="sub" hidden>
+        <label class="col grow"><span>Poll question</span><input id="scQuestion" type="text" maxlength="200" placeholder="Empty: the next question from your settings"></label>
+      </div>
+      <div id="scTimer" class="sub" hidden>
+        <label class="col"><span>Timer (minutes)</span><input id="scMinutes" type="number" min="0.5" max="180" step="0.5"></label>
+        <p class="hint">A timer that is already running keeps running.</p>
+      </div>
+      <h3>Plays once when the scene starts</h3>
+      <div id="scFire" class="show-grid"></div>
+      <div id="scKeyword" class="sub" hidden>
+        <label class="col grow"><span>Key word text</span><input id="scKeywordText" type="text" maxlength="80" placeholder="Empty: the next word from your settings"></label>
+      </div>
+    </div>
+  </div>
+  <div class="ed-foot">
+    <span id="edMsg" class="ed-msg" role="status"></span>
+    <button id="edCancel" class="ghost">Cancel</button>
+    <button id="edSave" class="primary">Save</button>
+  </div>
+</dialog>
 <script src="/ui/app.js"></script>
 </body>
 </html>

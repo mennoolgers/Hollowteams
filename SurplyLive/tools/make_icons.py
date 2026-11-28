@@ -149,6 +149,25 @@ def main():
             d.line((100 * k, 84 * k, 110 * k, 92 * k, 100 * k, 100 * k), fill=white, width=4 * k, joint="curve")
         label(img, text, white); finish(img, name)
 
+    # Timeline: next / previous scene, switch presentation
+    for name, text, back in (("scene-next", "Next scene", False), ("scene-prev", "Prev scene", True)):
+        img = base(c); d = ImageDraw.Draw(img)
+        for j, x in enumerate((40, 64)):
+            pts = ((x + 22, 30), (x, 52), (x + 22, 74)) if back else ((x, 30), (x + 22, 52), (x, 74))
+            d.line([(px * k, py * k) for px, py in pts], fill=white if j == (0 if back else 1) else accent,
+                   width=9 * k, joint="curve")
+            for px, py in (pts[0], pts[2]):
+                d.ellipse(((px - 4.5) * k, (py - 4.5) * k, (px + 4.5) * k, (py + 4.5) * k),
+                          fill=white if j == (0 if back else 1) else accent)
+        label(img, text, white); finish(img, name)
+    img = base(c); d = ImageDraw.Draw(img)
+    for j, (x, y) in enumerate(((30, 30), (46, 44))):
+        d.rounded_rectangle((x * k, y * k, (x + 60) * k, (y + 38) * k), 7 * k,
+                            fill=accent if j == 0 else white, outline=rgb(c["primary"]), width=3 * k)
+    d.line((96 * k, 92 * k, 112 * k, 92 * k), fill=white, width=4 * k)
+    d.line((106 * k, 86 * k, 112 * k, 92 * k, 106 * k, 98 * k), fill=white, width=4 * k, joint="curve")
+    label(img, "Switch talk", white); finish(img, "presentation-switch")
+
     print(f"Icons saved in {OUT}")
 
 
