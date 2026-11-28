@@ -11,18 +11,18 @@ Double-click **`make_app_mac.command`** once. It creates **SurplyLive** in your 
 Applications folder (`~/Applications`), with its own icon. From then on:
 * Start it from **Launchpad** or **Spotlight** (Cmd+Space, type *SurplyLive*), or drag it to your **Dock**.
 * No Terminal window. If something goes wrong, a message appears, and details are written to
-  **`presenter-cam.log`** in the presenter-cam folder.
+  **`surplylive.log`** in the SurplyLive folder.
 * **Start at login (optional):** System Settings → General → **Login Items & Extensions** →
   under "Open at Login" click **+** → choose SurplyLive (in your home folder → Applications).
 * The first time, macOS asks again for the **camera** and (for polls) **Accessibility**, now for
   *SurplyLive* instead of Terminal. Allow both once.
-* Moved the presenter-cam folder? Run `make_app_mac.command` again.
+* Moved the SurplyLive folder? Run `make_app_mac.command` again.
 * `run_mac.command` keeps working too.
 
 ## Updating to a new version
 
-1. Save the new **presenter-cam ZIP** in your **Downloads** folder (do not unzip it).
-2. Double-click **`update_mac.command`** in your presenter-cam folder.
+1. Save the new **SurplyLive ZIP** in your **Downloads** folder (do not unzip it).
+2. Double-click **`update_mac.command`** in your SurplyLive folder.
 
 It copies in the new version, **keeps your own files** (`config.yaml`, the `slides` folder, your
 `assets/logo.png`, remembered choices), removes macOS's "downloaded from the internet" flag so
@@ -166,7 +166,7 @@ area behind the slide darkens so the slide stands out).
 ### Getting your deck in
 1. **PowerPoint:** File → Export → File Format **PDF** → Export.
    (Keynote: File → Export To → PDF. Google Slides: File → Download → PDF.)
-2. Put the PDF in the **`slides`** folder inside presenter-cam. Several decks are fine.
+2. Put the PDF in the **`slides`** folder inside SurplyLive. Several decks are fine.
    A folder of images (Slide1.png, Slide2.png ...) also works.
 3. Restart the app. Choose your deck in the **Slides** list in the window.
 

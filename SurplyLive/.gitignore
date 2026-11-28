@@ -5,5 +5,5 @@ __pycache__/
 slides/*
 !slides/README.txt
 zoom_chat_probe.txt
-presenter-cam.log
-presenter-cam.log.old
+surplylive.log
+surplylive.log.old

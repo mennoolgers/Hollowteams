@@ -278,7 +278,7 @@ class App:
             line = "Not sending. Press Start, then pick OBS Virtual Camera in Zoom."
         line += f"   {e.actual_fps:4.1f} fps, {e.frame_ms:4.1f} ms per frame"
         problems = [p for p in (e.output_error, getattr(e.source, "error", None), self.server_error) if p]
-        problems += [err.splitlines()[0] + " (details in presenter-cam.log)"
+        problems += [err.splitlines()[0] + " (details in surplylive.log)"
                      for err in e.effects.load_errors]
         if self.waiting_for_permission and self.permission == "ask":
             problems.append("Waiting for camera permission: click Allow in the macOS question.")
@@ -327,7 +327,7 @@ def main():
             root = tk.Tk()
             root.withdraw()
             messagebox.showerror("SurplyLive", f"SurplyLive could not start.\n\n{message}\n\n"
-                                 "More details are in presenter-cam.log in the presenter-cam folder.")
+                                 "More details are in surplylive.log in the SurplyLive folder.")
             root.destroy()
         except Exception:  # noqa: BLE001
             pass

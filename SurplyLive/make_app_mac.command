@@ -1,6 +1,6 @@
 #!/bin/bash
 # Double-click once to create "SurplyLive.app" in your personal Applications folder.
-# Run it again if you move this presenter-cam folder somewhere else.
+# Run it again if you move this SurplyLive folder somewhere else.
 cd "$(dirname "$0")"
 HERE="$(pwd)"
 APP="$HOME/Applications/SurplyLive.app"
@@ -43,7 +43,7 @@ cp "$PYBIN" "$APP/Contents/MacOS/PresenterCam"
 chmod +x "$APP/Contents/MacOS/PresenterCam"
 
 # 3. The app's description for macOS: name, icon, why it uses the camera, and where this
-#    presenter-cam folder is (mac/sitecustomize.py starts the app from here).
+#    SurplyLive folder is (mac/sitecustomize.py starts the app from here).
 ./.venv/bin/python - "$APP/Contents/Info.plist" "$HERE" <<'PY'
 import plistlib, sys
 path, here = sys.argv[1], sys.argv[2]
@@ -63,7 +63,7 @@ info = {
     "NSCameraUsageDescription":
         "SurplyLive shows your webcam with effects and sends it to OBS Virtual Camera.",
     "LSEnvironment": {
-        "PRESENTER_CAM_DIR": here,
+        "SURPLYLIVE_DIR": here,
         "PYTHONPATH": here + "/mac",
         "PYTHONNOUSERSITE": "1",
     },

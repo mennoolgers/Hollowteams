@@ -7,12 +7,12 @@ permission). That program finds this file through PYTHONPATH and starts the app 
 import os
 import sys
 
-_DIR = os.environ.get("PRESENTER_CAM_DIR")
-if _DIR and not getattr(sys, "_presenter_cam_started", False):
-    sys._presenter_cam_started = True
+_DIR = os.environ.get("SURPLYLIVE_DIR") or os.environ.get("PRESENTER_CAM_DIR")  # old name too
+if _DIR and not getattr(sys, "_surplylive_started", False):
+    sys._surplylive_started = True
     try:
         os.chdir(_DIR)
-        log = open(os.path.join(_DIR, "presenter-cam.log"), "a", buffering=1, encoding="utf-8")
+        log = open(os.path.join(_DIR, "surplylive.log"), "a", buffering=1, encoding="utf-8")
         sys.stdout = sys.stderr = log
         import time
         print(f"=== {time.ctime()} (SurplyLive app) ===")

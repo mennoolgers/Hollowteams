@@ -17,7 +17,7 @@ def main():
             root = tk.Tk()
             root.withdraw()
             messagebox.showerror("SurplyLive", "SurplyLive could not start.\n\n" + reason[:400] +
-                                 "\n\nMore details are in presenter-cam.log in the presenter-cam folder.")
+                                 "\n\nMore details are in surplylive.log in the SurplyLive folder.")
             root.destroy()
         except Exception:  # noqa: BLE001
             pass
