@@ -212,6 +212,22 @@ def main():
             d.line((100 * k, 84 * k, 110 * k, 92 * k, 100 * k, 100 * k), fill=white, width=4 * k, joint="curve")
         label(img, text, white); finish(img, name)
 
+    # Live map: a pin on a little map with dots; Reset shows a circular arrow
+    for name, text in (("map", "Map"), ("map-reset", "Reset map")):
+        img = glow_spot(base(c), (34, 14, 110, 90), (255, 200, 97), alpha=60)
+        d = ImageDraw.Draw(img)
+        for x, y in ((38, 66), (54, 58), (96, 70), (106, 50), (44, 40)):
+            d.ellipse(((x - 4) * k, (y - 4) * k, (x + 4) * k, (y + 4) * k), fill=(*rgb(c["accent"]), 255))
+        cx, top = 72, 18
+        d.ellipse(((cx - 20) * k, top * k, (cx + 20) * k, (top + 40) * k), fill=(255, 200, 97))
+        d.polygon([((cx - 17) * k, (top + 28) * k), ((cx + 17) * k, (top + 28) * k), (cx * k, (top + 64) * k)],
+                  fill=(255, 200, 97))
+        d.ellipse(((cx - 8) * k, (top + 12) * k, (cx + 8) * k, (top + 28) * k), fill=(*rgb(c["deep"]), 255))
+        if name == "map-reset":
+            d.arc((88 * k, 66 * k, 116 * k, 94 * k), 40, 330, fill=white, width=5 * k)
+            d.polygon([(112 * k, 66 * k), (118 * k, 78 * k), (106 * k, 78 * k)], fill=white)
+        label(img, text, white); finish(img, name)
+
     # Chat question: show the latest question / hide it (blue, like the other effects)
     for name, text, hide in (("chat-question", "Question", False), ("chat-hide", "Hide question", True)):
         img = glow_spot(base(c), (30, 16, 114, 92), accent, alpha=70)

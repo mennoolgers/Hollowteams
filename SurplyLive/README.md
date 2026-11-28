@@ -105,6 +105,34 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Live map: "Where are you calling from?" (version 2.8)
+
+Ask people to type their city or country in the Teams or Zoom chat. Switch on **Map**
+(Effects → Moments, a timeline scene, or the Stream Deck) and a map of Europe slides in beside
+you. Every person gets a glowing pin that drops onto their city, with a short bubble
+("Ana · Lyon, France"). Places with more people get a bigger pin and a count ("Amsterdam ×3"),
+the countries where people are light up, and the top right shows "19 people · 16 places".
+
+* SurplyLive understands English, Dutch and local names: "Den Haag", "The Hague", "München",
+  "Keulen", "Lissabon", "Gent", and whole sentences like "calling from Utrecht!" or
+  "groeten uit Zwolle". A country alone ("Belgium", "Duitsland") puts the pin in that country.
+* Small talk is ignored ("Nice to see you" is not Nice in France). Towns from about 5,000 people
+  are known; a very small village is not, so suggest "village or nearest city".
+* Answers typed up to 3 minutes **before** you show the map also count (`lookback_seconds`).
+* One pin per person: if someone writes another place, their pin moves.
+* The **Live map** card in the window lists the top places. Type a place and press **Add** to
+  put a pin by hand (someone in the room, or a test). **Reset map** removes all pins.
+
+| Stream Deck key | URL | Icon |
+|---|---|---|
+| Show / hide the map | `http://127.0.0.1:8765/effect/map` | `map.png` |
+| Remove all pins | `http://127.0.0.1:8765/effect/map/reset` | `map-reset.png` |
+
+Texts and colours: `config.yaml` → `effects:` → `map:` (title, prompt, pin colour; e.g.
+`prompt: "Typ je woonplaats in de chat"`).
+Map data: Natural Earth (public domain). Places: GeoNames (geonames.org, CC BY 4.0); the map
+shows a small "Map: Natural Earth · Places: GeoNames" credit, as the licence asks.
+
 ## Pre-show styles (version 2.7)
 
 The pre-show comes in three styles, chosen **per scene** in a timeline (Edit → scene →

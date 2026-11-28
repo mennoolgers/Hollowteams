@@ -48,7 +48,7 @@ class EffectsManager:
                  "scene": bool(getattr(self.effects[n], "scene_option", True))} for n in self.button_order()]
 
     def button_order(self) -> list:
-        preferred = ["slides", "poll", "keyword", "confetti", "countdown", "logo", "glow", "brb", "preshow"]
+        preferred = ["slides", "poll", "map", "keyword", "confetti", "countdown", "logo", "glow", "brb", "preshow"]
         return [n for n in preferred if n in self.effects] + \
                sorted(n for n in self.effects if n not in preferred)
 

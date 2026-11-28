@@ -7,6 +7,7 @@
   let busy = false;
 
   // ---- talking to the app ------------------------------------------------
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   function press(url) { return fetch(url).then(soon).catch(() => {}); }
   function post(path, body) {
     return fetch(path, {
@@ -39,6 +40,7 @@
     keyword: '<path d="M5 6h14M12 6v13M9 19h6"/>',
     confetti: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18"/>',
     poll: '<path d="M5 20V11M12 20V5M19 20v-6"/>',
+    map: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
     countdown: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/>',
     logo: '<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="6" y="7" width="5" height="5" rx="1"/>',
     highlight: '<path d="M4 5h16v11H9l-5 4z"/><path d="M12 8.5v.01M12 11v2"/>',
@@ -51,11 +53,11 @@
 
   const GROUPS = [
     ["Scenes", ["preshow", "slides", "brb"]],
-    ["Moments", ["keyword", "confetti", "poll"]],
+    ["Moments", ["keyword", "confetti", "poll", "map"]],
     ["Overlays", ["countdown", "logo", "glow"]],
   ];
   const KIND = { preshow: "Countdown + music", slides: "Scene", brb: "Scene", keyword: "Plays once", confetti: "Plays once",
-                 poll: "Chat answers", logo: "Overlay", glow: "Overlay" };
+                 poll: "Chat answers", map: "Chat places", logo: "Overlay", glow: "Overlay" };
   const PRESETS = [3, 5, 10, 15];
 
   // ---- building the parts that depend on the effect list ----------------------
@@ -143,6 +145,7 @@
     renderPresets();
     renderSlides();
     renderPoll();
+    renderMap();
     renderTimeline();
     renderChat();
 
@@ -260,6 +263,18 @@
     $("chatText").textContent = reading ? S.chat.charAt(0).toUpperCase() + S.chat.slice(1) : (S.chat ? "Chat: " + S.chat : "Chat reader off");
   }
 
+  function renderMap() {
+    const m = S.map;
+    $("mapCard").hidden = !(m && m.on);
+    if (!m || !m.on) return;
+    $("mapPeople").textContent = m.people;
+    $("mapPlaces").textContent = m.places;
+    $("mapEmpty").hidden = m.people > 0;
+    const html = m.top.map((t) => "<li><span>" + esc(t.name) + ' <small>' + esc(t.country) + "</small></span><b>" +
+      t.count + "</b></li>").join("");
+    if ($("mapTop").innerHTML !== html) $("mapTop").innerHTML = html;
+  }
+
   // ---- wiring the controls ---------------------------------------------------
   $("liveBtn").addEventListener("click", () => post("/api/live", { on: !(S && S.wantLive) }));
   $("cameraSel").addEventListener("change", (e) => post("/api/camera", { name: e.target.value }));
@@ -271,6 +286,15 @@
   $("clearBtn").addEventListener("click", () => press("/clear"));
   $("pollNext").addEventListener("click", () => press("/effect/poll/next"));
   $("pollReset").addEventListener("click", () => press("/effect/poll/reset"));
+  $("mapReset").addEventListener("click", () => press("/effect/map/reset"));
+  const addPlace = () => {
+    const v = $("mapAddPlace").value.trim();
+    if (!v) return;
+    press("/effect/map/add?place=" + encodeURIComponent(v));
+    $("mapAddPlace").value = "";
+  };
+  $("mapAdd").addEventListener("click", addPlace);
+  $("mapAddPlace").addEventListener("keydown", (e) => { if (e.key === "Enter") addPlace(); });
   for (const [segId, key] of [["shapeSeg", "orientation"], ["animSeg", "animation"]]) {
     $(segId).addEventListener("click", (e) => {
       const b = e.target.closest("button");

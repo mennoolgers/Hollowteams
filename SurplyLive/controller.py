@@ -14,7 +14,7 @@ from settings import CONFIG_FILE, HERE, load_config, load_state, save_state
 from timeline import Timelines
 from web import start_server
 
-VERSION = "2.7"
+VERSION = "2.8"
 
 
 class Controller:
@@ -51,7 +51,7 @@ class Controller:
 
         self.chat = None
         chat_cfg = self.config["chat"]
-        if "poll" in self.effects.effects and (chat_cfg.get("zoom", True) or chat_cfg.get("teams", True)):
+        if ("poll" in self.effects.effects or "map" in self.effects.effects) and (chat_cfg.get("zoom", True) or chat_cfg.get("teams", True)):
             self.chat = ChatReaders(self._chat_message,
                                     zoom=chat_cfg.get("zoom", True), teams=chat_cfg.get("teams", True))
             self.chat.start()
@@ -72,7 +72,8 @@ class Controller:
         if history:
             return                          # was already in the chat: never a poll answer
         print(f"chat: {voter or name!r} wrote {text[:60]!r}", flush=True)   # visible in surplylive.log
-        self.effects.command("poll", "chat", {"name": name, "text": text, "voter": voter or name})
+        for listener in ("poll", "map"):    # yes/no answers, and places for the live map
+            self.effects.command(listener, "chat", {"name": name, "text": text, "voter": voter or name})
 
     # ---- chat questions on screen -------------------------------------------------
     # You select messages in the Chat panel; they wait in a queue in that order.
@@ -271,6 +272,8 @@ class Controller:
             data["slides"] = fx["slides"].summary()
         if "poll" in fx:
             data["poll"] = fx["poll"].summary()
+        if "map" in fx:
+            data["map"] = fx["map"].summary()
         data["timeline"] = self.timelines.summary()
         fx_highlight = fx.get("highlight")
         if fx_highlight is not None and not fx_highlight.is_on() and self.highlighted is not None \

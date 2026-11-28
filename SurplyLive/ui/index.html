@@ -145,6 +145,19 @@
           <button id="pollReset" class="ghost grow">Reset votes</button>
         </div>
       </section>
+      <section id="mapCard" class="panel" aria-labelledby="map-h" hidden>
+        <div class="row between">
+          <h2 id="map-h">Live map</h2>
+          <span class="map-count"><strong id="mapPeople">0</strong> people · <span id="mapPlaces">0</span> places</span>
+        </div>
+        <ol id="mapTop" class="map-top"></ol>
+        <p id="mapEmpty" class="map-empty">Waiting for answers: people type their city or country in the chat.</p>
+        <div class="row">
+          <input id="mapAddPlace" class="grow" type="text" maxlength="60" placeholder="Add by hand, e.g. Lyon" aria-label="Add a place by hand">
+          <button id="mapAdd" class="soft">Add</button>
+          <button id="mapReset" class="ghost">Reset map</button>
+        </div>
+      </section>
       <section id="chatPanel" class="panel chat-panel" aria-labelledby="chat-h">
         <div class="row between">
           <h2 id="chat-h">Chat</h2>

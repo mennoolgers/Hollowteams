@@ -98,6 +98,14 @@ effects:
     yes_colour: "#3E9E64"
     no_colour: "#D64C45"
 
+  map:                     # Live map: people type their city or country in the chat
+    title: "Where are you calling from?"
+    prompt: "Type your city or country in the chat"   # e.g. "Typ je woonplaats in de chat"
+    label: "Live map"
+    lookback_seconds: 180  # answers typed this long before you show the map also count
+    labels: 8              # place names written on the map (the biggest groups)
+    pin_colour: "#FFC861"  # warm yellow stands out on the blue map
+
   preshow:                 # Pre-show: blurred camera, breathing logo, countdown and music
     style: ring            # ring (glass disc), aurora (drifting light) or editorial (magazine)
     minutes: 5             # default countdown; a scene or ?minutes=10 / ?at=10:00 overrides it
