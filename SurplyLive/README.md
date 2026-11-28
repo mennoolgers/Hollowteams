@@ -63,11 +63,14 @@ A key icon with the name of any presentation:
 Switching presentation does not change the screen yet; the next press of **Next scene** starts
 its scene 1.
 
-## Microsoft Teams chat (version 2.2)
+## Microsoft Teams chat (version 2.3)
 
 Polls now read answers from the **Microsoft Teams** meeting chat too, just like Zoom. SurplyLive
 reads whichever is in use; the status bar says e.g. **"Chat: reading the Teams chat"**.
 * Keep the **meeting chat** open in Teams (in the meeting window or popped out).
+* **Teams in Microsoft Edge** (teams.cloud.microsoft) works too: keep the Teams meeting as the
+  **active tab** in its Edge window, with the meeting chat open. Other Edge windows are left alone.
+  The status bar then says **"reading the Teams (Edge) chat"**.
 * The same Accessibility permission as for Zoom is used.
 * Names written as "Last, First" in Teams are shown as "First Last".
 * Switch a reader off in `config.yaml` under `chat:` (`zoom: false` or `teams: false`).

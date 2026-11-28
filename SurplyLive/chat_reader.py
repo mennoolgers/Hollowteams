@@ -176,6 +176,9 @@ class ZoomChatReader(threading.Thread):
 # Microsoft Teams (new Teams for Mac)
 # ---------------------------------------------------------------------------
 TEAMS_BUNDLES = ("com.microsoft.teams2", "com.microsoft.teams")
+# Teams in a browser (teams.cloud.microsoft): Microsoft Edge, in its normal and preview versions.
+EDGE_BUNDLES = ("com.microsoft.edgemac", "com.microsoft.edgemac.Beta",
+                "com.microsoft.edgemac.Dev", "com.microsoft.edgemac.Canary")
 _LAST_FIRST = re.compile(r"^\s*([^,]+),\s*([^,]+?)\s*$")
 
 
@@ -202,8 +205,9 @@ class TeamsChatReader(threading.Thread):
         self._seen = set()
         self._primed = False
         self._list = None
-        self._pid = None
-        self._root = None
+        self._roots = {}                # pid -> accessibility element of that app
+        self._found_in = None           # (kind, pid) where the chat list was found
+        self.where = "Teams"
         self._last_search = 0.0
 
     def stop(self):
@@ -233,8 +237,11 @@ class TeamsChatReader(threading.Thread):
             except Exception:  # noqa: BLE001
                 pass
 
-    def _find_list(self, root):
-        stack = [(w, 0) for w in self._get(root, "AXWindows") or []]
+    def _find_list(self, root, browser=False):
+        windows = self._get(root, "AXWindows") or []
+        if browser:                    # only browser windows showing a Teams tab
+            windows = [w for w in windows if "teams" in str(self._get(w, "AXTitle") or "").lower()]
+        stack = [(w, 0) for w in windows]
         seen = 0
         while stack and seen < 20000:
             el, depth = stack.pop()
@@ -300,6 +307,26 @@ class TeamsChatReader(threading.Thread):
             return []
         return fresh
 
+    def _sources(self):
+        """Running Teams apps and Edge browsers, as (kind, pid); new ones are woken up."""
+        found = []
+        for app in self._ws.sharedWorkspace().runningApplications():
+            bundle = str(app.bundleIdentifier() or "")
+            kind = "app" if bundle in TEAMS_BUNDLES else "edge" if bundle in EDGE_BUNDLES else None
+            if kind is None:
+                continue
+            pid = app.processIdentifier()
+            if pid not in self._roots:
+                self._roots[pid] = self._app_el(pid)
+                self._wake(self._roots[pid])        # give it a moment to build its readable layer
+                time.sleep(1)
+            found.append((kind, pid))
+        alive = {pid for _k, pid in found}
+        for pid in list(self._roots):
+            if pid not in alive:
+                del self._roots[pid]
+        return sorted(found)                         # the Teams app first, then Edge
+
     # ---- main loop ----------------------------------------------------------------
     def run(self):
         if sys.platform != "darwin":
@@ -317,26 +344,33 @@ class TeamsChatReader(threading.Thread):
                                    "Accessibility, then restart the app")
                     time.sleep(2)
                     continue
-                apps = [a for a in self._ws.sharedWorkspace().runningApplications()
-                        if str(a.bundleIdentifier() or "") in TEAMS_BUNDLES]
-                if not apps:
-                    self.status, self._list, self._pid = "Teams is not running", None, None
+                sources = self._sources()
+                if not sources:
+                    self.status, self._list = "Teams is not running", None
                     time.sleep(2)
                     continue
-                pid = apps[0].processIdentifier()
-                if pid != self._pid:
-                    self._pid, self._root, self._list = pid, self._app_el(pid), None
-                    self._wake(self._root)
-                    time.sleep(1)
                 if self._list is None:
                     if time.time() - self._last_search < 2:
                         time.sleep(self.interval)
                         continue
                     self._last_search = time.time()
-                    self._wake(self._root)
-                    self._list = self._find_list(self._root)
+                    teams_open = False
+                    for kind, pid in sources:
+                        root = self._roots[pid]
+                        if kind == "edge" and not any("teams" in str(self._get(w, "AXTitle") or "").lower()
+                                                      for w in self._get(root, "AXWindows") or []):
+                            continue                  # Edge without a Teams tab: nothing to read
+                        teams_open = True
+                        self._wake(root)
+                        found = self._find_list(root, browser=(kind == "edge"))
+                        if found is not None:
+                            if self._found_in != (kind, pid):   # a new place: its chat so far is old
+                                self._found_in, self._primed = (kind, pid), False
+                            self._list = found
+                            self.where = "Teams (Edge)" if kind == "edge" else "Teams"
+                            break
                     if self._list is None:
-                        self.status = "open the meeting chat in Teams"
+                        self.status = "open the meeting chat in Teams" if teams_open else "Teams is not running"
                         continue
                 messages = self.snapshot(self._list)
                 if messages is None:
@@ -375,7 +409,8 @@ class ChatReaders:
     @property
     def status(self) -> str:
         states = [(name, reader.status) for name, reader in self.readers]
-        reading = [name for name, s in states if s == "reading the chat"]
+        reading = [getattr(reader, "where", name) for name, reader in self.readers
+                   if reader.status == "reading the chat"]
         if reading:
             return "reading the " + " and ".join(reading) + " chat"
         for _name, s in states:                       # a real problem first

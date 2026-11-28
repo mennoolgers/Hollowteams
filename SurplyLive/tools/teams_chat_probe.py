@@ -1,6 +1,7 @@
 """Microsoft Teams chat probe (Mac only).
 
-Writes down how the Teams window is built, so a chat reader for Teams can be made.
+Writes down how the Teams window is built (the Teams app, or Teams in Microsoft Edge
+at teams.cloud.microsoft), so the chat reader can be checked or adjusted.
 Nothing is sent anywhere: the result is a text file in the SurplyLive folder,
 teams_chat_probe.txt, which you can read first.
 
@@ -42,9 +43,10 @@ def main() -> int:
         return 1
 
     apps = [a for a in NSWorkspace.sharedWorkspace().runningApplications()
-            if str(a.bundleIdentifier() or "").lower().startswith("com.microsoft.teams")]
+            if str(a.bundleIdentifier() or "").lower().startswith(("com.microsoft.teams", "com.microsoft.edgemac"))]
     if not apps:
-        print("Microsoft Teams is not running. Start a test meeting, open the chat, then run this again.")
+        print("Neither Microsoft Teams nor Edge is running. Start a test meeting, open the chat, "
+              "then run this again.")
         return 1
 
     def get(el, name):
@@ -95,8 +97,13 @@ def main() -> int:
 
     for app, root in roots:
         lines.append(f"### {app.localizedName()} ({app.bundleIdentifier()}) pid={app.processIdentifier()}")
+        is_edge = "edgemac" in str(app.bundleIdentifier() or "").lower()
         for window in get(root, "AXWindows") or []:
-            lines.append(f"## WINDOW title={get(window, 'AXTitle')!r}")
+            title = str(get(window, "AXTitle") or "")
+            if is_edge and "teams" not in title.lower():
+                lines.append("## (an Edge window without Teams: skipped)")
+                continue
+            lines.append(f"## WINDOW title={title!r}")
             walk(window, 1, [f"WINDOW {get(window, 'AXTitle')!r}"])
 
     hit_lines = []
