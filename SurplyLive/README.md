@@ -105,6 +105,23 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Pre-show styles (version 2.7)
+
+The pre-show comes in three styles, chosen **per scene** in a timeline (Edit → scene →
+Pre-show style), or as the default in `config.yaml` (`preshow:` → `style:`):
+
+* **Glass ring** (`ring`): you fully blurred, rising specks of light, a glass disc with your logo,
+  the countdown, a filling ring with a circling spark, and music bars.
+* **Aurora** (`aurora`): soft drifting light over your blurred camera, a pulsing "Live soon",
+  the countdown in a ring, the presentation title, and a "Now playing" card.
+* **Editorial** (`editorial`): a calm magazine layout with a big title, countdown and time slot,
+  a short agenda, and you behind frosted glass ("[name] is getting ready").
+
+Each scene can also set its own texts: presentation title, the line under it, organisation and
+date, your name, time slot and agenda (Editorial). Empty fields use the defaults from
+`config.yaml`. The music bars move with the loudness of the music. Stream Deck:
+`http://127.0.0.1:8765/effect/preshow?style=aurora` (also `ring`, `editorial`).
+
 ## Pre-show (version 2.6)
 
 A full-screen waiting card before you start: your camera **heavily blurred** (people see you are

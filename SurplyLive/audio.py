@@ -21,6 +21,7 @@ class _Output:
         self.step = self.volume / max(1, int(fade_in * rate))
         self.target = self.volume
         self.done = threading.Event()
+        self.level = 0.0
         info = sd.query_devices(device, "output")
         channels = max(1, min(2, int(info["max_output_channels"])))
         self.stream = sd.OutputStream(samplerate=rate, channels=channels, device=device, dtype="float32",
@@ -38,6 +39,7 @@ class _Output:
         gains = np.clip(gains, min(self.gain, self.target), max(self.gain, self.target))
         self.gain = float(gains[-1])
         outdata[:] = block * gains[:, None]
+        self.level = float(np.sqrt(np.mean(np.square(outdata))))   # loudness, for the music bars
         self.pos = (self.pos + n) % len(self.data)
         if self.target == 0 and self.gain <= 0.0001:
             import sounddevice as sd
@@ -93,7 +95,11 @@ class MusicPlayer:
         if loaded is None:
             print(self.status, flush=True)
             return
-        import sounddevice as sd
+        try:
+            import sounddevice as sd
+        except (ImportError, OSError):
+            self.status = HERE_NOTE
+            return
         data, rate = loaded
         started, problems = [], []
         for out in outputs or [{"device": "default", "volume": 0.4}]:
@@ -118,6 +124,12 @@ class MusicPlayer:
             if dev["max_output_channels"] > 0 and name.lower() in dev["name"].lower():
                 return i
         return None
+
+    def level(self) -> float:
+        """How loud the music is right now (0 = silent), for the music bars on screen."""
+        with self._lock:
+            outputs = list(self.outputs)
+        return max((o.level for o in outputs), default=0.0)
 
     def stop(self, fade_out=2.0):
         with self._lock:

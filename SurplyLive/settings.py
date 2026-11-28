@@ -71,6 +71,28 @@ def add_missing_settings() -> list:
                         insert += [""] + _block(ex, i, 2)
                         added.append(f"effects: {key}")
                 lines[at:at] = insert
+    # 1b. Missing settings inside effects you already have (e.g. "style:" in preshow)
+    if isinstance(example.get("effects"), dict) and isinstance(user.get("effects"), dict):
+        for name, ex_block in example["effects"].items():
+            mine = user["effects"].get(name)
+            if not isinstance(ex_block, dict) or not isinstance(mine, dict):
+                continue
+            new_keys = [k for k in ex_block if k not in mine]
+            if not new_keys:
+                continue
+            u_start = next((n for n, l in enumerate(lines) if l.startswith(f"  {name}:")), None)
+            e_start = next((n for n, l in enumerate(ex) if l.startswith(f"  {name}:")), None)
+            if u_start is None or e_start is None:
+                continue
+            u_end = u_start + len(_block(lines, u_start, 2))
+            e_block = _block(ex, e_start, 2)
+            insert = []
+            for key in new_keys:
+                i = next((n for n, l in enumerate(e_block) if l.startswith(f"    {key}:")), None)
+                if i is not None:
+                    insert += _block(e_block, i, 4)
+                    added.append(f"{name}: {key}")
+            lines[u_end:u_end] = insert
     # 2. Missing top-level sections (e.g. "chat:")
     for key in example:
         if key not in user:

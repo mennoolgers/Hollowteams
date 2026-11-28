@@ -202,9 +202,24 @@
         <label class="col grow"><span>Poll question</span><input id="scQuestion" type="text" maxlength="200" placeholder="Empty: the next question from your settings"></label>
       </div>
       <div id="scPreshow" class="sub" hidden>
+        <label class="col"><span>Pre-show style</span>
+          <select id="scPreStyle">
+            <option value="">Default (from settings)</option>
+            <option value="ring">Glass ring</option>
+            <option value="aurora">Aurora</option>
+            <option value="editorial">Editorial</option>
+          </select>
+        </label>
         <label class="col"><span>Pre-show countdown (minutes)</span><input id="scPreMinutes" type="number" min="0.5" max="600" step="0.5"></label>
         <label class="col"><span>or start time (e.g. 10:00)</span><input id="scPreAt" type="text" maxlength="5" placeholder="hh:mm" autocomplete="off"></label>
         <p class="hint">With a start time, the countdown runs to that time. A pre-show that is already running keeps its countdown.</p>
+        <label class="col grow"><span>Presentation title</span><input id="scPreEvent" type="text" maxlength="60" placeholder="e.g. High-performing teams"></label>
+        <label class="col grow"><span>Line under it</span><input id="scPreTagline" type="text" maxlength="90" placeholder="e.g. Grab a coffee, we'll be right with you"></label>
+        <label class="col grow"><span>Organisation and date</span><input id="scPreDetails" type="text" maxlength="60" placeholder="e.g. TVVL · 28 November"></label>
+        <label class="col grow"><span>Your name</span><input id="scPrePresenter" type="text" maxlength="50"></label>
+        <label class="col"><span>Time slot (Editorial)</span><input id="scPreSlot" type="text" maxlength="30" placeholder="10:00 – 12:00"></label>
+        <label class="col grow"><span>Agenda (Editorial, one item per line, max 4)</span><textarea id="scPreAgenda" rows="3"></textarea></label>
+        <p class="hint">Empty fields use the defaults from your settings (config.yaml, preshow).</p>
       </div>
       <div id="scTimer" class="sub" hidden>
         <label class="col"><span>Timer (minutes)</span><input id="scMinutes" type="number" min="0.5" max="180" step="0.5"></label>

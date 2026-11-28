@@ -99,9 +99,15 @@ effects:
     no_colour: "#D64C45"
 
   preshow:                 # Pre-show: blurred camera, breathing logo, countdown and music
-    title: "We start in"
-    subtitle: ""           # e.g. "High-performing teams · TVVL"
+    style: ring            # ring (glass disc), aurora (drifting light) or editorial (magazine)
     minutes: 5             # default countdown; a scene or ?minutes=10 / ?at=10:00 overrides it
+    title: "We start in"
+    event: ""              # e.g. "High-performing teams" (a timeline scene can set its own)
+    tagline: ""            # e.g. "Grab a coffee, we'll be right with you"
+    details: ""            # e.g. "TVVL · 28 November"
+    presenter: ""          # your name
+    time_slot: ""          # editorial style, e.g. "10:00 – 12:00"
+    agenda: []             # editorial style, up to 4 lines, e.g. ["Why teams stall", "The culture cycle"]
     end_text: "We're starting!"
     logo: assets/logo.png  # falls back to the placeholder logo
     play_music: true

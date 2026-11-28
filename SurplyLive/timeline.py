@@ -107,7 +107,17 @@ class Timelines:
         except (TypeError, ValueError):
             pre_minutes = 5.0
         at = str(pre.get("at") or "").strip()[:5]
-        out["preshow"] = {"minutes": pre_minutes, "at": at if re.fullmatch(r"\d{1,2}[:.]\d{2}", at) else ""}
+        style = str(pre.get("style") or "").lower()
+        agenda = pre.get("agenda") or ""
+        agenda = "\n".join(agenda) if isinstance(agenda, list) else str(agenda)
+        out["preshow"] = {"minutes": pre_minutes, "at": at if re.fullmatch(r"\d{1,2}[:.]\d{2}", at) else "",
+                          "style": style if style in ("aurora", "editorial", "ring") else "",
+                          "event": str(pre.get("event") or "").strip()[:60],
+                          "tagline": str(pre.get("tagline") or "").strip()[:90],
+                          "details": str(pre.get("details") or "").strip()[:60],
+                          "presenter": str(pre.get("presenter") or "").strip()[:50],
+                          "time_slot": str(pre.get("time_slot") or "").strip()[:30],
+                          "agenda": "\n".join(line.strip()[:44] for line in agenda.splitlines() if line.strip())[:4 * 46]}
         question = str(scene.get("question") or "")
         out["question"] = question if question in ("latest", "next", "hide") else ""
         return out
