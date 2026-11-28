@@ -51,10 +51,14 @@ finish falling.
 |---|---|---|
 | Next scene | `http://127.0.0.1:8765/timeline/next` | `scene-next.png` |
 | Previous scene | `http://127.0.0.1:8765/timeline/prev` | `scene-prev.png` |
-| Back to scene 1 | `http://127.0.0.1:8765/timeline/first` | |
-| Jump to scene 4 | `http://127.0.0.1:8765/timeline/go?n=4` | |
+| Back to scene 1 | `http://127.0.0.1:8765/timeline/first` | `scene-first.png` |
+| Jump to scene 4 | `http://127.0.0.1:8765/timeline/go?n=4` | `scene-4.png` (`scene-1` to `scene-9` exist) |
 | Next presentation | `http://127.0.0.1:8765/timeline/switch` | `presentation-switch.png` |
-| A named presentation | `http://127.0.0.1:8765/timeline/switch?name=TVVL%20Keynote` | |
+| A named presentation | `http://127.0.0.1:8765/timeline/switch?name=TVVL%20Keynote` | `presentation-tvvl-keynote.png` |
+
+A key icon with the name of any presentation:
+`.venv/bin/python tools/make_icons.py --presentation "Your Presentation Name"`
+(it lands in `stream-deck-icons` as `presentation-your-presentation-name.png`).
 
 Switching presentation does not change the screen yet; the next press of **Next scene** starts
 its scene 1.

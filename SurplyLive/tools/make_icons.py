@@ -3,9 +3,13 @@
 Run again after changing colours in config.yaml:
     .venv/bin/python tools/make_icons.py
 The icons land in the  stream-deck-icons  folder.
+
+A key for one of your presentations (its name on the button):
+    .venv/bin/python tools/make_icons.py --presentation "TVVL Keynote"
 """
 import math
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -46,12 +50,71 @@ def label(img, text, colour):
     d.text((SIZE * S / 2, 118 * S), text, font=font(17), fill=colour, anchor="mm")
 
 
+def glow_spot(img, box, colour, blur=14, alpha=150):
+    """A soft coloured light behind a symbol, for a bit of depth."""
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(layer).ellipse([v * S for v in box], fill=(*colour, alpha))
+    return Image.alpha_composite(img, layer.filter(ImageFilter.GaussianBlur(blur * S)))
+
+
+def fit_lines(text, max_w, sizes=(22, 19, 16, 14, 12)):
+    """Split a name over at most two lines (three for small text), as big as fits."""
+    for size in sizes:
+        f = font(size, "Bold")
+        words, lines, line = text.split(), [], ""
+        for w in words:
+            trial = (line + " " + w).strip()
+            if f.getlength(trial) <= max_w * S or not line:
+                line = trial
+            else:
+                lines.append(line)
+                line = w
+        lines.append(line)
+        if len(lines) <= (2 if size > 14 else 3) and all(f.getlength(l) <= max_w * S for l in lines):
+            return f, lines
+    f = font(sizes[-1], "Bold")             # still too long: keep what fits, end with …
+    lines = []
+    for word in text.split():
+        if lines and f.getlength(lines[-1] + " " + word) <= max_w * S:
+            lines[-1] += " " + word
+        elif len(lines) < 3:
+            lines.append(word)
+    lines = [l if f.getlength(l) <= max_w * S else l[:9] + "…" for l in lines[:3]]
+    if " ".join(lines) != " ".join(text.split()):
+        lines[-1] = lines[-1][:max(1, len(lines[-1]) - 1)] + "…"
+    return f, lines
+
+
+def presentation_icon(c, name):
+    """A key that switches to one named presentation."""
+    white, accent = rgb(c["text"]), rgb(c["accent"])
+    img = glow_spot(base(c), (20, 14, 124, 100), accent, blur=18, alpha=90)
+    d = ImageDraw.Draw(img)
+    k = S
+    d.rounded_rectangle((22 * k, 18 * k, 122 * k, 96 * k), 12 * k, fill=white)
+    d.rounded_rectangle((22 * k, 18 * k, 122 * k, 34 * k), 12 * k, fill=accent)
+    d.rectangle((22 * k, 28 * k, 122 * k, 34 * k), fill=accent)
+    for i, x in enumerate((32, 42, 52)):
+        d.ellipse(((x - 3) * k, 23 * k, (x + 3) * k, 29 * k), fill=white if i else rgb(c["primary"]))
+    f, lines = fit_lines(name, 88)
+    line_h = f.size * 1.08
+    top = (65 * k) - line_h * len(lines) / 2 + line_h / 2
+    for i, line in enumerate(lines):
+        d.text((72 * k, top + i * line_h), line, font=f, fill=rgb(c["deep"]), anchor="mm")
+    label(img, "Switch talk", white)
+    return img
+
+
 def finish(img, name):
     img = img.resize((SIZE, SIZE), Image.LANCZOS)
     img.save(OUT / f"{name}.png")
 
 
 def main():
+    presentations = ["TVVL Keynote"]
+    if "--presentation" in sys.argv:
+        i = sys.argv.index("--presentation")
+        presentations = [n for n in sys.argv[i + 1:] if n] or presentations
     c = load_config()["colours"]
     white, accent = rgb(c["text"]), rgb(c["accent"])
     gold, coral = (233, 196, 106), (224, 122, 95)
@@ -167,6 +230,36 @@ def main():
     d.line((96 * k, 92 * k, 112 * k, 92 * k), fill=white, width=4 * k)
     d.line((106 * k, 86 * k, 112 * k, 92 * k, 106 * k, 98 * k), fill=white, width=4 * k, joint="curve")
     label(img, "Switch talk", white); finish(img, "presentation-switch")
+
+    # Back to scene 1: rewind to the start, with a small "1"
+    img = glow_spot(base(c), (34, 22, 110, 90), accent, alpha=80)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((24 * k, 34 * k, 33 * k, 80 * k), 4 * k, fill=white)
+    for j, x in enumerate((42, 64)):
+        pts = ((x + 22, 34), (x, 57), (x + 22, 80))
+        colour = white if j == 0 else accent
+        d.line([(px * k, py * k) for px, py in pts], fill=colour, width=9 * k, joint="curve")
+        for px, py in (pts[0], pts[2]):
+            d.ellipse(((px - 4.5) * k, (py - 4.5) * k, (px + 4.5) * k, (py + 4.5) * k), fill=colour)
+    d.ellipse((100 * k, 12 * k, 124 * k, 36 * k), fill=gold)
+    d.text((112 * k, 24.5 * k), "1", font=font(15, "Bold"), fill=rgb(c["deep"]), anchor="mm")
+    label(img, "Scene 1", white); finish(img, "scene-first")
+
+    # Jump to scene N (1 to 9): a scene card with a big number
+    for n in range(1, 10):
+        img = glow_spot(base(c), (30, 14, 114, 98), accent, alpha=70)
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle((28 * k, 20 * k, 116 * k, 94 * k), 14 * k, outline=accent, width=4 * k,
+                            fill=(*rgb(c["deep"]), 255))
+        d.text((44 * k, 33 * k), "SCENE", font=font(11, "Bold"), fill=accent, anchor="lm")
+        d.text((72 * k, 64 * k), str(n), font=font(44, "Bold"), fill=white, anchor="mm")
+        d.line((92 * k, 82 * k, 104 * k, 82 * k), fill=gold, width=4 * k)
+        d.line((99 * k, 77 * k, 104 * k, 82 * k, 99 * k, 87 * k), fill=gold, width=4 * k, joint="curve")
+        label(img, f"Go to {n}", white); finish(img, f"scene-{n}")
+
+    # One named presentation (more with --presentation "Name")
+    for name in presentations:
+        finish(presentation_icon(c, name), "presentation-" + re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-"))
 
     print(f"Icons saved in {OUT}")
 
