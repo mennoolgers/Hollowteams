@@ -149,6 +149,10 @@ Applications folder (`~/Applications`), with its own icon. From then on:
 1. Save the new **SurplyLive ZIP** in your **Downloads** folder (do not unzip it).
 2. Double-click **`update_mac.command`** in your SurplyLive folder.
 
+New settings that come with an update are **added to your `config.yaml` automatically** the next
+time SurplyLive starts (only blocks that are missing; your own values stay as they are; a backup
+is saved as `config.yaml.bak`). The log says what was added.
+
 It copies in the new version, **keeps your own files** (`config.yaml`, the `slides` folder, your
 `assets/logo.png`, remembered choices), removes macOS's "downloaded from the internet" flag so
 you are not asked to approve scripts again, and updates the helpers. New example settings land in

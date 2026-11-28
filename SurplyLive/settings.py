@@ -28,7 +28,72 @@ def _merge(base: dict, extra: dict) -> dict:
     return out
 
 
+EXAMPLE_FILE = HERE / "config.example.yaml"
+
+
+def _block(lines, start, indent):
+    """The lines of one settings block: from its key line up to the next key at the same level."""
+    end = start + 1
+    while end < len(lines):
+        line = lines[end]
+        if line.strip() and (len(line) - len(line.lstrip(" "))) <= indent:
+            break
+        end += 1
+    while end > start + 1 and not lines[end - 1].strip():
+        end -= 1                       # leave trailing blank lines out
+    return lines[start:end]
+
+
+def add_missing_settings() -> list:
+    """New versions bring new settings blocks (in config.example.yaml). Add the blocks that are
+    missing from your config.yaml, without touching anything you changed. Returns what was added."""
+    try:
+        user_text = CONFIG_FILE.read_text(encoding="utf-8")
+        example_text = EXAMPLE_FILE.read_text(encoding="utf-8")
+        user, example = yaml.safe_load(user_text) or {}, yaml.safe_load(example_text) or {}
+    except (OSError, yaml.YAMLError):
+        return []                        # no example, or a typing mistake: leave it to load_config
+    lines, ex = user_text.splitlines(), example_text.splitlines()
+    added = []
+    # 1. Missing effects (blocks indented under "effects:")
+    if isinstance(example.get("effects"), dict) and isinstance(user.get("effects"), dict):
+        missing = [k for k in example["effects"] if k not in user["effects"]]
+        if missing:
+            top = next((i for i, l in enumerate(lines) if l.startswith("effects:")), None)
+            if top is not None:
+                at = next((i for i in range(top + 1, len(lines)) if lines[i][:1].isalpha()), len(lines))
+                while at > top + 1 and (not lines[at - 1].strip() or lines[at - 1].startswith("#")):
+                    at -= 1              # before the comment that introduces the next section
+                insert = []
+                for key in missing:
+                    i = next((n for n, l in enumerate(ex) if l.startswith(f"  {key}:")), None)
+                    if i is not None:
+                        insert += [""] + _block(ex, i, 2)
+                        added.append(f"effects: {key}")
+                lines[at:at] = insert
+    # 2. Missing top-level sections (e.g. "chat:")
+    for key in example:
+        if key not in user:
+            i = next((n for n, l in enumerate(ex) if l.startswith(f"{key}:")), None)
+            if i is not None:
+                lines += [""] + _block(ex, i, 0)
+                added.append(key)
+    if not added:
+        return []
+    merged = "\n".join(lines) + "\n"
+    try:
+        check = yaml.safe_load(merged) or {}
+        assert all(k in check for k in user) and all(k in check.get("effects", {}) for k in user.get("effects", {}))
+    except Exception:  # noqa: BLE001 - never risk breaking your settings
+        return []
+    (HERE / "config.yaml.bak").write_text(user_text, encoding="utf-8")
+    CONFIG_FILE.write_text(merged, encoding="utf-8")
+    print("Added new settings to config.yaml: " + ", ".join(added) + " (backup: config.yaml.bak)", flush=True)
+    return added
+
+
 def load_config() -> dict:
+    add_missing_settings()
     try:
         with open(CONFIG_FILE, encoding="utf-8") as fh:
             user = yaml.safe_load(fh) or {}

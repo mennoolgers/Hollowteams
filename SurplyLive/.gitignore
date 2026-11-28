@@ -14,3 +14,4 @@ people/*
 !people/README.txt
 music/*
 !music/README.txt
+config.yaml.bak
