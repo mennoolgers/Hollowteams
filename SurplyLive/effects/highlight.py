@@ -139,7 +139,10 @@ class Highlight(Effect):
             lines[2] = lines[2].rstrip() + "…"
         line_h = int(text_font.size * 1.28)
         label = f"{self.label.upper()}  ·  {name.upper()}"
-        text_w = max([int(text_font.getlength(l)) for l in lines] + [int(name_font.getlength(label)) + 12])
+        while self._tracked_width(label, name_font) > max_text_w and len(label) > 12:
+            label = label[:-2].rstrip() + "…"      # a very long name: shorten it neatly
+        text_w = max([int(text_font.getlength(l)) for l in lines] + [self._tracked_width(label, name_font)])
+        text_w = max(text_w, int(self.W * 0.26))   # short questions still get a calm, balanced card
         w = pad + av + pad + text_w + pad + int(H * 0.01)
         h = max(av + 2 * pad, pad + int(name_font.size * 1.6) + line_h * len(lines) + pad)
         img, (ox, oy) = self._glass_card(w, h, mix(c["deep"], (0, 0, 0), 0.25), int(H * 0.03))
@@ -147,7 +150,8 @@ class Highlight(Effect):
         d.rounded_rectangle((ox + int(H * 0.03), oy, ox + w - int(H * 0.03), oy + 4), 2, fill=(*c["accent"], 255))
         img.alpha_composite(self._avatar(name, av), (ox + pad, oy + (h - av) // 2))
         tx = ox + pad + av + pad
-        ty = oy + pad
+        block_h = int(name_font.size * 1.6) + line_h * len(lines)
+        ty = oy + (h - block_h) // 2                # name and question centred next to the photo
         self._tracked(d, (tx, ty + name_font.size * 0.6), label, name_font, (*c["accent"], 255))
         ty += int(name_font.size * 1.6)
         for i, line in enumerate(lines):
@@ -170,6 +174,11 @@ class Highlight(Effect):
         card = Image.new("RGBA", size, (*colour, 0))
         card.putalpha(card_mask.point(lambda v: int(v * self.card_opacity)))
         return Image.alpha_composite(img, card), (m, m)
+
+    @staticmethod
+    def _tracked_width(text, fnt, spacing=1.5) -> int:
+        """Width of letter-spaced text, exactly as _tracked draws it."""
+        return int(sum(fnt.getlength(ch) + spacing for ch in text) + 2)
 
     @staticmethod
     def _tracked(draw, xy, text, fnt, fill, spacing=1.5):

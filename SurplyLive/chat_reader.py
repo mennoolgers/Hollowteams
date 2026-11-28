@@ -208,6 +208,7 @@ class TeamsChatReader(threading.Thread):
         self._list = None
         self._roots = {}                # pid -> accessibility element of that app
         self._found_in = None           # (kind, pid) where the chat list was found
+        self._last_check = 0.0          # when we last checked it is still the right list
         self.where = "Teams"
         self._last_search = 0.0
 
@@ -387,11 +388,23 @@ class TeamsChatReader(threading.Thread):
                             if self._found_in != (kind, pid):   # a new place: its chat so far is old
                                 self._found_in, self._primed = (kind, pid), False
                             self._list = found
+                            self._last_check = time.time()
                             self.where = "Teams (Edge)" if kind == "edge" else "Teams"
                             break
                     if self._list is None:
                         self.status = "open the meeting chat in Teams" if teams_open else "Teams is not running"
                         continue
+                if time.time() - self._last_check > 5 and self._found_in in [tuple(s) for s in sources]:
+                    # Teams may rebuild its chat (e.g. after rejoining) without the old list
+                    # disappearing: look again, and switch to the new list if there is one.
+                    self._last_check = time.time()
+                    kind, pid = self._found_in
+                    fresh = self._find_list(self._roots[pid], browser=(kind == "edge"))
+                    if fresh is None:
+                        self._list = None
+                        continue
+                    if fresh != self._list:
+                        self._list, self._primed = fresh, False     # its chat so far is history
                 messages = self.snapshot(self._list)
                 if messages is None:
                     self._list = None
