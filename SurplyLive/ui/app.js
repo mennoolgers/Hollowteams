@@ -325,7 +325,7 @@
     $("wheelHint").textContent = !w.names.length
       ? "No names yet. Open the Participants panel in Zoom (or People in Teams), or add names below."
       : w.fromCall ? "Tap a name to leave that person out. Gold: already won and taken off."
-      : "Only chat names so far. Open the Participants panel in Zoom (or People in Teams) to add everyone in the call.";
+      : "Only chat names so far. Zoom: open the Participants panel. Teams: open People for a few seconds, then go back to Chat (names stay on the wheel).";
     const box = $("wheelNames");
     const sig = w.names.map((n) => n.name + ":" + n.state).join("|");
     if (box.dataset.sig === sig) return;

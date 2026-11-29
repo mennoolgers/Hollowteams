@@ -348,6 +348,7 @@ class TeamsChatReader(threading.Thread):
         self._people_at = 0.0
         self.names = set()               # names seen in the People panel
         self._names_at = 0.0
+        self._missing_since = None       # since when no meeting chat was found
         self._roster = None
 
     def stop(self):
@@ -398,18 +399,33 @@ class TeamsChatReader(threading.Thread):
                 found.append(w)
         return found
 
+    MEETING_IDS = ("microphone-button", "hangup-button", "roster-button", "callingButtons-showMoreBtn",
+                   "video-button", "share-button")
+
     def _find_list(self, root, browser=False):
+        """The meeting chat. Teams can show other chats too (e.g. in its main window): the one in
+        the window with the meeting buttons (microphone, People, Leave) comes first."""
         windows = self._teams_windows(root) if browser else (self._get(root, "AXWindows") or [])
-        stack = [(w, 0) for w in windows]
-        seen = 0
-        while stack and seen < 20000:
-            el, depth = stack.pop()
-            seen += 1
-            if self._get(el, "AXDOMIdentifier") == "chat-pane-list":
-                return el
-            if depth < 80:
-                stack.extend((c, depth + 1) for c in self._children(el))
-        return None
+        other, any_meeting = None, False
+        for window in windows:
+            stack, seen, lists, meeting = [(window, 0)], 0, [], False
+            while stack and seen < 20000:
+                el, depth = stack.pop()
+                seen += 1
+                ident = str(self._get(el, "AXDOMIdentifier") or "")
+                if ident == "chat-pane-list":
+                    lists.append(el)
+                    continue                                   # no need to look inside the messages
+                if ident in self.MEETING_IDS:
+                    meeting = True
+                if depth < 80:
+                    stack.extend((c, depth + 1) for c in self._children(el))
+            if lists and meeting:
+                return lists[-1]
+            if lists and other is None:
+                other = lists[-1]
+            any_meeting = any_meeting or meeting
+        return None if any_meeting else other         # in a meeting: never another (private) chat
 
     def _texts(self, el, depth=0, out=None):
         out = [] if out is None else out
@@ -601,7 +617,13 @@ class TeamsChatReader(threading.Thread):
                             break
                     if self._list is None:
                         self.status = "open the meeting chat in Teams" if teams_open else "Teams is not running"
+                        if self._missing_since is None:
+                            self._missing_since = time.time()
+                        elif time.time() - self._missing_since > 12:
+                            self._roots.clear()       # connect to Teams afresh, as a restart of SurplyLive would
+                            self._missing_since = None
                         continue
+                    self._missing_since = None
                 if time.time() - self._last_check > 5 and self._found_in in [tuple(s) for s in sources]:
                     # Teams may rebuild its chat (e.g. after rejoining) without the old list
                     # disappearing: look again, and switch to the new list if there is one.

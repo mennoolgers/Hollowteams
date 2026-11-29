@@ -104,6 +104,13 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Teams chat after opening it late (version 4.3.1)
+
+* Opening the Teams meeting chat after SurplyLive started now works without a restart. SurplyLive
+  always picks the chat of the meeting (the window with the microphone and People buttons) and
+  never reads another Teams chat, such as a private chat in the main window, during a meeting.
+* If no meeting chat is found for a while, SurplyLive reconnects to Teams by itself.
+
 ## Spin the wheel (version 4.3)
 
 A big wheel rises from the bottom of the picture with the names of the people in your call. It
@@ -111,9 +118,11 @@ spins, slows down and stops on one name under the gold pointer; that name appear
 wheel ("You're up!"). You stay in the middle of the picture.
 
 **Who is on the wheel**
-* **Everyone in the call:** open the **Participants** panel in Zoom (or **People** in Teams) once.
-  It can stay small at the side. SurplyLive reads the names from it every few seconds and keeps
-  them, also when you close the panel later.
+* **Everyone in the call:** SurplyLive reads the names from the participants list and keeps them,
+  also after you close it. **Zoom:** open the **Participants** panel; it can stay open next to the
+  chat. **Teams:** Teams shows People *or* Chat, not both: click **People**, wait a few seconds
+  (scroll down in big meetings), then click **Chat** again. Do it again later for people who
+  joined late.
 * **Everyone who writes in the chat**, also when the panel is closed.
 * **Names you add by hand:** in the wheel card, "Add names by hand" (separate names with ";").
 * **Never picked:** Settings → Spin the wheel → Never pick (for example yourself, your co-host or

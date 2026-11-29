@@ -76,6 +76,9 @@ def main() -> int:
             seen += 1
             text = " ".join(str(get(el, a) or "") for a in ("AXTitle", "AXDescription", "AXValue", "AXHelp",
                                                              "AXIdentifier", "AXDOMIdentifier"))
+            ident = str(get(el, "AXDOMIdentifier") or "")
+            if ident.startswith(("message-body", "control-message", "content-control")):
+                continue                           # chat messages: not needed here
             if WORDS.search(text):
                 hits += 1
                 lines.append(f"[depth {depth}] {describe(el)}")
@@ -88,6 +91,40 @@ def main() -> int:
             if depth < 90:
                 stack.extend((c, depth + 1) for c in get(el, "AXChildren") or [])
         lines.append(f"(looked at {seen} items)")
+        # The People / Participants panel and the video tiles, in more detail
+        panel, tiles = [], []
+        stack, seen = [(w, 0) for w in get(root, "AXWindows") or []], 0
+        while stack and seen < 60000:
+            el, depth = stack.pop()
+            seen += 1
+            ident = str(get(el, "AXDOMIdentifier") or "")
+            role = str(get(el, "AXRole") or "")
+            label = " ".join(str(get(el, a) or "") for a in ("AXTitle", "AXDescription"))
+            if ident.startswith(("message-body", "control-message", "content-control")):
+                continue
+            if role not in ("AXButton", "AXPopUpButton") and (
+                    ("roster" in ident.lower() and ident != "roster-button") or
+                    re.search(r"^(in this meeting|participants|deelnemers|attendees|in deze vergadering)", label.strip(), re.I)):
+                panel.append((el, depth))
+                continue
+            if re.search(r"video|tile|stage|participant|avatar", ident, re.I) and role not in ("AXButton", "AXPopUpButton"):
+                if len(tiles) < 80:
+                    tiles.append(f"[depth {depth}] {describe(el)}")
+            if depth < 90:
+                stack.extend((c, depth + 1) for c in get(el, "AXChildren") or [])
+        lines.append(f"\n--- People / Participants panel ({len(panel)} found) ---")
+        count = 0
+        for el, depth in panel[:6]:
+            lines.append(f"[depth {depth}] {describe(el)}")
+            sub = [(c, 1) for c in get(el, "AXChildren") or []]
+            while sub and count < 500:
+                c, d = sub.pop(0)
+                count += 1
+                lines.append("    " * d + "- " + describe(c))
+                if d < 9:
+                    sub.extend((g, d + 1) for g in get(c, "AXChildren") or [])
+        lines.append(f"\n--- Video tiles ({len(tiles)}) ---")
+        lines.extend(tiles)
         try:                                       # what Spin the wheel would read from the open panel
             sys.path.insert(0, str(OUT.parent))
             from chat_reader import read_roster
