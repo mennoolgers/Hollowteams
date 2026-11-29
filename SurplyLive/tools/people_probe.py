@@ -27,8 +27,8 @@ def main() -> int:
     try:
         from AppKit import NSWorkspace
         from HIServices import (AXIsProcessTrustedWithOptions, AXUIElementCopyAttributeValue,
-                                AXUIElementCreateApplication, AXUIElementSetAttributeValue,
-                                kAXTrustedCheckOptionPrompt)
+                                AXUIElementCreateApplication, AXUIElementPerformAction,
+                                AXUIElementSetAttributeValue, kAXTrustedCheckOptionPrompt)
     except ImportError as exc:
         print("A helper is missing. Close this window, double-click setup_mac.command, then try again.")
         print(f"(Details for your developer: {exc})")
@@ -133,6 +133,50 @@ def main() -> int:
                          "none found. Is the Participants (Zoom) or People (Teams) panel open?"))
         except Exception as exc:  # noqa: BLE001
             lines.append(f"Names for Spin the wheel: could not check ({exc})")
+    # Teams shows People OR Chat in its side panel. Open People for a moment, note everything that
+    # appears, and go back to Chat.
+    def walk(root, limit=60000):
+        out, stack, seen = [], [(w, 0) for w in get(root, "AXWindows") or []], 0
+        while stack and seen < limit:
+            el, depth = stack.pop()
+            seen += 1
+            out.append((depth, describe(el), el))
+            if depth < 90:
+                stack.extend((c, depth + 1) for c in get(el, "AXChildren") or [])
+        return out
+
+    def find(root, ident):
+        for _d, _t, el in walk(root, 20000):
+            if str(get(el, "AXDOMIdentifier") or "") == ident:
+                return el
+        return None
+
+    for app in apps:
+        if str(app.bundleIdentifier()) not in ("com.microsoft.teams2", "com.microsoft.teams"):
+            continue
+        root = AXUIElementCreateApplication(app.processIdentifier())
+        people, chat = find(root, "roster-button"), find(root, "chat-button")
+        lines.append(f"\n=== Teams with the People panel opened by the probe ===")
+        if people is None:
+            lines.append("No People button found (is a meeting open?).")
+            continue
+        before = {t for _d, t, _e in walk(root)}
+        AXUIElementPerformAction(people, "AXPress")
+        time.sleep(3.5)
+        after = walk(root)
+        new = [(d, t) for d, t, _e in after if t not in before]
+        lines.append(f"{len(new)} new items appeared:")
+        lines.extend("    " * min(d, 30) + t for d, t in new[:900])
+        try:
+            sys.path.insert(0, str(OUT.parent))
+            from chat_reader import read_roster
+            names = sorted(read_roster(get, get(root, "AXWindows") or [], limit=60000))
+            lines.append(f"\nNames for Spin the wheel with People open ({len(names)}): " + (", ".join(names) or "none found"))
+        except Exception as exc:  # noqa: BLE001
+            lines.append(f"Names: could not check ({exc})")
+        if chat is not None:
+            AXUIElementPerformAction(chat, "AXPress")      # back to the chat
+        print("Teams: People was opened for a moment and Chat is back.")
     OUT.write_text("\n".join(lines), encoding="utf-8")
     print(f"Done. Saved {OUT.name} in the SurplyLive folder. You can open it to see what is in it,")
     print("then send it to your developer.")
