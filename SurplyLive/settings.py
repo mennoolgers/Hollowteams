@@ -101,21 +101,27 @@ def add_missing_settings() -> list:
             if not isinstance(ex_block, dict) or not isinstance(mine, dict):
                 continue
             new_keys = [k for k in ex_block if k not in mine]
-            if not new_keys:
-                continue
-            u_start = next((n for n, l in enumerate(lines) if l.startswith(f"  {name}:")), None)
             e_start = next((n for n, l in enumerate(ex) if l.startswith(f"  {name}:")), None)
-            if u_start is None or e_start is None:
+            if not new_keys or e_start is None:
                 continue
-            u_end = u_start + len(_block(lines, u_start, 2))
             e_block = _block(ex, e_start, 2)
-            insert = []
-            for key in new_keys:
+            ex_keys = list(ex_block)
+            have = set(mine)
+            for key in new_keys:                 # each one next to the setting before it (e.g. blur under style)
+                u_start = next((n for n, l in enumerate(lines) if l.startswith(f"  {name}:")), None)
                 i = next((n for n, l in enumerate(e_block) if l.startswith(f"    {key}:")), None)
-                if i is not None:
-                    insert += _block(e_block, i, 4)
-                    added.append(f"{name}: {key}")
-            lines[u_end:u_end] = insert
+                if u_start is None or i is None:
+                    continue
+                u_len = len(_block(lines, u_start, 2))
+                at = u_start + u_len
+                prev = next((k for k in reversed(ex_keys[:ex_keys.index(key)]) if k in have), None)
+                if prev is not None:
+                    p = next((n for n in range(u_start + 1, u_start + u_len) if lines[n].startswith(f"    {prev}:")), None)
+                    if p is not None:
+                        at = p + len(_block(lines, p, 4))
+                lines[at:at] = _block(e_block, i, 4)
+                have.add(key)
+                added.append(f"{name}: {key}")
     # 2. Missing top-level sections (e.g. "chat:")
     for key in example:
         if key not in user:

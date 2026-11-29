@@ -29,7 +29,7 @@ CHOICES = {
     "animation": ["slide", "fade"],
     "correct": ["A", "B", "C", "D", "E", "F"],
 }
-LABELS = {"fps": "Frames per second", "brb": "Back in a moment", "yes_words": "Words that count as yes",
+LABELS = {"fps": "Frames per second", "blur": "Camera blur", "brb": "Back in a moment", "yes_words": "Words that count as yes",
           "no_words": "Words that count as no", "lookback_seconds": "Answers before showing count (seconds)",
           "end_seconds": "End text stays (seconds)", "play_music": "Play music", "pin_colour": "Pin colour",
           "top_colour": "Colour of the top word", "min": "Lowest number", "max": "Highest number",
@@ -173,8 +173,25 @@ def remove_retired_blocks() -> list:
     return gone
 
 
+def _example_order():
+    """The order of each effect's settings in the standard settings file (config.example.yaml)."""
+    from settings import EXAMPLE_FILE
+    try:
+        import yaml
+        example = yaml.safe_load(EXAMPLE_FILE.read_text(encoding="utf-8")) or {}
+    except Exception:  # noqa: BLE001
+        return {}
+    return {name: list(block) for name, block in (example.get("effects") or {}).items() if isinstance(block, dict)}
+
+
 def describe() -> dict:
     """Everything the Settings page shows, section by section."""
+    try:                                     # settings that a new version brought, not yet in the file
+        from settings import add_missing_settings
+        add_missing_settings()
+    except Exception:  # noqa: BLE001
+        pass
+    order = _example_order()
     _y, doc = _load()
     sections = []
     for key, value in doc.items():
@@ -182,9 +199,11 @@ def describe() -> dict:
             for name, block in (value or {}).items():
                 if not isinstance(block, dict) or not _exists(name):
                     continue                    # an effect that is no longer in SurplyLive
+                wanted = order.get(name, [])
+                keys = sorted(block, key=lambda k: (wanted.index(k) if k in wanted else len(wanted)))
                 sections.append({"id": f"effects.{name}", "title": EFFECT_TITLES.get(name, _label(name)),
                                  "help": _comment(value, name), "restart": False, "group": "Effects",
-                                 "fields": [_field(block, k, ["effects", name, k]) for k in block]})
+                                 "fields": [_field(block, k, ["effects", name, k]) for k in keys]})
         elif isinstance(value, dict):
             title, help_text, restart = SECTIONS.get(key, (_label(key), "", True))
             sections.append({"id": key, "title": title, "help": help_text, "restart": restart, "group": "General",
