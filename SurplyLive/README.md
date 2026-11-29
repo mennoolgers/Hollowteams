@@ -214,7 +214,8 @@ dot and the number of people in the meeting. When people join, the number rolls 
   (Province borders: Natural Earth, public domain.)
 * **Key word**, **Confetti** and **Warm glow** are gone. Their files are removed automatically the
   first time the new version starts. If a timeline scene used them, the scene simply skips them.
-  Remove their Stream Deck keys yourself; the old blocks in `config.yaml` do nothing any more.
+  Remove their Stream Deck keys yourself. Since 3.5.1 their old blocks are also removed from
+  `config.yaml` automatically (backup in `config.yaml.bak`).
 
 ## Map choice: Europe, World or the Netherlands (version 2.9)
 

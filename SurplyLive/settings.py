@@ -139,6 +139,11 @@ def add_missing_settings() -> list:
 
 def load_config() -> dict:
     remove_retired_files()
+    try:                                   # settings of removed effects (needs ruamel.yaml)
+        from settings_page import remove_retired_blocks
+        remove_retired_blocks()
+    except Exception:  # noqa: BLE001 - never stop the app over tidying up
+        pass
     add_missing_settings()
     try:
         with open(CONFIG_FILE, encoding="utf-8") as fh:

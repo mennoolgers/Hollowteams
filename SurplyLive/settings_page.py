@@ -41,6 +41,7 @@ LABELS = {"fps": "Frames per second", "brb": "Back in a moment", "yes_words": "W
           "high_label": "Word at the high end", "yes_label": "Yes label", "no_label": "No label",
           "yes_colour": "Yes colour", "no_colour": "No colour", "adjust": "Adjust the count"}
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+RETIRED_BLOCKS = ("keyword", "confetti", "glow")      # effects that were removed from SurplyLive
 # Words that YAML could read as on/off or a number when written without quotes
 TRICKY = re.compile(r"^(yes|no|on|off|true|false|y|n|null|~|[-+]?[\d.]+(e[-+]?\d+)?)$", re.I)
 
@@ -131,6 +132,47 @@ def _empty(field):
         field["type"], "")
 
 
+def _exists(name):
+    from settings import HERE
+    return name not in RETIRED_BLOCKS and (HERE / "effects" / f"{name}.py").is_file()
+
+
+def remove_retired_blocks() -> list:
+    """Take the settings of removed effects (Key word, Confetti, Warm glow) out of config.yaml,
+    keeping everything else as it is. A copy of the old file goes to config.yaml.bak."""
+    try:
+        y, doc = _load()
+    except SettingsError:
+        return []
+    effects = doc.get("effects") if isinstance(doc, dict) else None
+    gone = [name for name in RETIRED_BLOCKS if isinstance(effects, dict) and name in effects]
+    if not gone:
+        return []
+    keys = list(effects.keys())
+    for name in gone:
+        i = keys.index(name)
+        # the blank line / comment after a block belongs to its last setting: keep it with the block before
+        block = effects[name]
+        tail = None
+        if isinstance(block, dict) and block:
+            tail = block.ca.items.get(list(block.keys())[-1])
+        del effects[name]
+        keys.remove(name)
+        if tail and i > 0:
+            prev = effects[keys[i - 1]]
+            if isinstance(prev, dict) and prev:
+                last = list(prev.keys())[-1]
+                if last not in prev.ca.items:
+                    prev.ca.items[last] = tail
+    shutil.copyfile(CONFIG_FILE, CONFIG_FILE.with_name("config.yaml.bak"))
+    tmp = CONFIG_FILE.with_name("config.yaml.saving")
+    with open(tmp, "w", encoding="utf-8") as fh:
+        y.dump(doc, fh)
+    tmp.replace(CONFIG_FILE)
+    print("Removed old settings from config.yaml:", ", ".join(gone), "(backup: config.yaml.bak)", flush=True)
+    return gone
+
+
 def describe() -> dict:
     """Everything the Settings page shows, section by section."""
     _y, doc = _load()
@@ -138,8 +180,8 @@ def describe() -> dict:
     for key, value in doc.items():
         if key == "effects":
             for name, block in (value or {}).items():
-                if not isinstance(block, dict):
-                    continue
+                if not isinstance(block, dict) or not _exists(name):
+                    continue                    # an effect that is no longer in SurplyLive
                 sections.append({"id": f"effects.{name}", "title": EFFECT_TITLES.get(name, _label(name)),
                                  "help": _comment(value, name), "restart": False, "group": "Effects",
                                  "fields": [_field(block, k, ["effects", name, k]) for k in block]})
