@@ -99,6 +99,19 @@
     }
   }
 
+  // A live number on a tile while the effect is on screen, e.g. "12 answers".
+  function liveNote(name) {
+    const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+    if (name === "quiz" && S.quiz) return plural(S.quiz.votes, "answer", "answers") + (S.quiz.revealed ? " · revealed" : "");
+    if (name === "rating" && S.rating) return S.rating.average === null ? "No answers yet" : "Average " + S.rating.average.toFixed(1);
+    if (name === "words" && S.words) return plural(S.words.words, "word", "words");
+    if (name === "map" && S.map) return plural(S.map.people, "person", "people");
+    if (name === "poll" && S.poll) return S.poll.yes + " yes · " + S.poll.no + " no";
+    if (name === "people" && S.people) return S.people.count === null || S.people.count === undefined ? "On · number?" : S.people.count + " in the call";
+    if (name === "slides" && S.slides && S.slides.count) return "Slide " + (S.slides.index + 1) + " of " + S.slides.count;
+    return "";
+  }
+
   function clickEffect(name) {
     const fx = S && S.effects.find((e) => e.name === name);
     if (name === "countdown" && fx && !fx.on) {
@@ -141,7 +154,10 @@
       const b = $("fx-" + fx.name);
       if (!b) continue;
       b.setAttribute("aria-pressed", fx.on ? "true" : "false");
-      const sub = fx.on ? "On" : fx.name === "countdown" ? S.timerMinutes + " min" : (KIND[fx.name] || (fx.kind === "toggle" ? "On / off" : "Plays once"));
+      const live = fx.on ? liveNote(fx.name) : "";
+      const sub = fx.on ? (live || "On") : fx.name === "countdown" ? S.timerMinutes + " min" :
+        fx.name === "people" && S.people && S.people.count !== null && S.people.count !== undefined ? S.people.count + " in the call" :
+        (KIND[fx.name] || (fx.kind === "toggle" ? "On / off" : "Plays once"));
       b.querySelector(".s").textContent = sub;
     }
     renderPresets();
@@ -151,9 +167,12 @@
     renderWords();
     renderQuiz();
     renderRating();
+    renderChatState();
     renderPeople();
+    renderNowShowing();
     renderTimeline();
     renderChat();
+    renderTabs();
 
     // Status bar
     const chat = S.chat;
@@ -201,6 +220,14 @@
   }
 
   let thumbsKey = "";
+  // Scroll a horizontal strip (scenes, thumbnails) so an item is visible, without moving the page.
+  function showInStrip(strip, item) {
+    if (!strip || !item) return;
+    const left = item.offsetLeft - strip.offsetLeft, right = left + item.offsetWidth;
+    if (left < strip.scrollLeft) strip.scrollLeft = left - 8;
+    else if (right > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = right - strip.clientWidth + 8;
+  }
+
   function renderSlides() {
     const sl = S.slides;
     $("slidesPanel").hidden = !sl;
@@ -209,6 +236,8 @@
     $("slideCount").textContent = sl.count ? (sl.index + 1) + " / " + sl.count : "– / –";
     $("prevBtn").disabled = !sl.count || sl.index <= 0;
     $("nextBtn").disabled = !sl.count || sl.index >= sl.count - 1;
+    // no slides at all: a one-line panel instead of empty thumbnails and options
+    $("slidesPanel").classList.toggle("is-empty", !sl.count && !(sl.decks && sl.decks.length));
     const msg = sl.count ? "" : sl.message;
     $("slidesMsg").hidden = !msg;
     $("slidesMsgText").textContent = msg === "No slides yet" || /No slides yet/.test(msg)
@@ -249,8 +278,20 @@
     const cur = box.children[sl.index];
     if (cur && box.dataset.index !== String(sl.index)) {
       box.dataset.index = String(sl.index);
-      cur.scrollIntoView({ block: "nearest", inline: "nearest" });
+      showInStrip(box, cur);
     }
+  }
+
+  function renderChatState() {
+    const reading = !!S.chat && S.chat.startsWith("reading");
+    $("chatState").className = "chat-state " + (reading ? "ok" : "warn");
+    $("chatText").textContent = reading ? S.chat.charAt(0).toUpperCase() + S.chat.slice(1) : (S.chat ? S.chat : "Chat reader off");
+  }
+
+  function renderNowShowing() {
+    const cards = ["pollCard", "quizCard", "ratingCard", "wordsCard", "peopleCard", "mapCard"];
+    $("nowShowing").hidden = cards.every((id) => $(id).hidden);
+    document.body.classList.toggle("has-now", !$("nowShowing").hidden);
   }
 
   function renderPoll() {
@@ -264,15 +305,12 @@
     $("noTxt").textContent = p.no + " · " + pct(p.no) + "%";
     $("yesBar").style.width = pct(p.yes) + "%";
     $("noBar").style.width = pct(p.no) + "%";
-    const reading = !!S.chat && S.chat.startsWith("reading");
-    $("chatState").className = "chat-state " + (reading ? "ok" : "warn");
-    $("chatText").textContent = reading ? S.chat.charAt(0).toUpperCase() + S.chat.slice(1) : (S.chat ? "Chat: " + S.chat : "Chat reader off");
   }
 
   function renderQuiz() {
     const q = S.quiz;
-    $("quizCard").hidden = !q;
-    if (!q) return;
+    $("quizCard").hidden = !(q && q.on);
+    if (!q || !q.on) return;
     const sel = $("quizSel");
     const opts = q.questions.map((t, i) => (i + 1) + ". " + t).join("\n");
     if (sel.dataset.opts !== opts) {
@@ -294,8 +332,8 @@
 
   function renderRating() {
     const r = S.rating;
-    $("ratingCard").hidden = !r;
-    if (!r) return;
+    $("ratingCard").hidden = !(r && r.on);
+    if (!r || !r.on) return;
     $("ratingQ").textContent = r.question;
     $("ratingAvg").textContent = r.average === null ? "?" : r.average.toFixed(1);
     $("ratingN").textContent = r.answers;
@@ -307,8 +345,8 @@
 
   function renderWords() {
     const w = S.words;
-    $("wordsCard").hidden = !w;
-    if (!w) return;
+    $("wordsCard").hidden = !(w && w.on);
+    if (!w || !w.on) return;
     $("wordsPeople").textContent = w.people;
     $("wordsCount").textContent = w.words;
     $("wordsQ").textContent = w.question;
@@ -321,8 +359,9 @@
 
   function renderPeople() {
     const p = S.people;
-    $("peopleCard").hidden = !p;
-    if (!p) return;
+    // only when it needs you: the count is not found, or you typed your own number
+    $("peopleCard").hidden = !(p && p.on && (p.manual || p.auto === null || p.auto === undefined));
+    if ($("peopleCard").hidden) return;
     $("peopleCount").textContent = p.count === null || p.count === undefined ? "?" : p.count;
     $("peopleSource").textContent = p.manual ? "Your own number (press Automatic to read it from the meeting again)." :
       (p.auto !== null && p.auto !== undefined ? "Read from " + (p.source || "the meeting") + " every few seconds." :
@@ -331,8 +370,8 @@
 
   function renderMap() {
     const m = S.map;
-    $("mapCard").hidden = !m;
-    if (!m) return;
+    $("mapCard").hidden = !(m && m.on);
+    if (!m || !m.on) return;
     for (const b of $("mapSeg").querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.value === m.area ? "true" : "false");
     $("mapOutside").hidden = !m.outside;
     $("mapOutside").textContent = m.outside ? m.outside + " outside this map (they show on another map)." : "";
@@ -483,7 +522,7 @@
     if (strip.dataset.index !== String(idx)) {
       strip.dataset.index = String(idx);
       const c = strip.children[Math.max(0, idx + 1 < scenes.length ? idx + 1 : idx)];
-      if (c && c.scrollIntoView) c.scrollIntoView({ block: "nearest", inline: "nearest" });
+      if (c) showInStrip(c.parentElement, c);
     }
     const next = scenes[idx + 1];
     $("tlNextLbl").textContent = idx < 0 ? "Start with" : next ? "Next scene" : "End of timeline";
@@ -747,6 +786,27 @@
     return name.split(/[\s,._-]+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
   }
   let chatKey = "";
+  // ---- phone: Control and Chat as two tabs -------------------------------------------------
+  let tab = "control";
+  let seenChat = 0;
+  function renderTabs() {
+    const feed = S.chatFeed || [];
+    const last = feed.length ? feed[feed.length - 1].id : 0;
+    if (tab === "chat") seenChat = last;
+    const fresh = feed.filter((m) => m.id > seenChat && !m.history).length;
+    $("tabChatNew").hidden = !fresh || tab === "chat";
+    $("tabChatNew").textContent = fresh > 99 ? "99+" : String(fresh);
+  }
+  for (const b of document.querySelectorAll("#tabs button")) {
+    b.addEventListener("click", () => {
+      tab = b.dataset.tab;
+      document.body.classList.toggle("tab-chat", tab === "chat");
+      for (const o of document.querySelectorAll("#tabs button")) o.setAttribute("aria-pressed", o === b ? "true" : "false");
+      if (S) renderTabs();
+      window.scrollTo(0, 0);
+    });
+  }
+
   function renderChat() {
     const feed = S.chatFeed || [];
     const list = $("chatList");

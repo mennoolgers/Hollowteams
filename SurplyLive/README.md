@@ -104,6 +104,22 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Tidier window (version 3.8)
+
+The window no longer needs a long scroll:
+
+* **Chat is always in view** on the right and uses all the height that is left; it scrolls on its own.
+* **Effects** are smaller tiles, three per row. A tile shows a live number while it is on screen
+  ("6 answers", "Average 7.4", "23 in the call", "Slide 4 of 18").
+* **Now showing** (under Go live): the controls of the quiz, rating, poll, word cloud or map appear
+  only while that activity is on screen, and disappear when you switch it off. The preview gets a
+  little smaller meanwhile, so everything fits.
+* **People in the call** only shows its card when it needs you (the count was not found, or you typed
+  your own number). "Add by hand" for the map and word cloud sits behind a small "Add ... by hand" link.
+* No slides in the slides folder: the Slides panel is a single line.
+* On a **phone** (remote control) there are two tabs at the bottom: **Control** and **Chat**, with a
+  badge counting new messages.
+
 ## Remote control from an iPad or phone (version 3.7)
 
 Run your show from an iPad or phone next to you: the same SurplyLive window, over the Wi-Fi.

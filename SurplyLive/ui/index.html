@@ -78,6 +78,104 @@
         </div>
       </div>
 
+      <div id="nowShowing" class="now-showing" hidden>
+        <p class="now-label">NOW SHOWING</p>
+      <section id="pollCard" class="panel" aria-labelledby="poll-h" hidden>
+        <div class="row between">
+          <h2 id="poll-h">Live poll</h2>
+        </div>
+        <p id="pollQ" class="poll-q"></p>
+        <div class="bars">
+          <div class="bar-label"><span>Yes</span><span id="yesTxt">0</span></div>
+          <div class="bar"><div id="yesBar" class="fill yes"></div></div>
+          <div class="bar-label"><span>No</span><span id="noTxt">0</span></div>
+          <div class="bar"><div id="noBar" class="fill no"></div></div>
+        </div>
+        <div class="row">
+          <button id="pollNext" class="soft grow">Next question</button>
+          <button id="pollReset" class="ghost grow">Reset votes</button>
+        </div>
+      </section>
+      <section id="quizCard" class="panel" aria-labelledby="quiz-h" hidden>
+        <div class="row between">
+          <h2 id="quiz-h">Quiz</h2>
+          <span class="map-count"><strong id="quizVotes">0</strong> answers</span>
+        </div>
+        <label class="field"><select id="quizSel" aria-label="Quiz question"></select></label>
+        <ol id="quizRows" class="quiz-rows"></ol>
+        <p id="quizRight" class="map-empty"></p>
+        <div class="row">
+          <button id="quizReveal" class="soft grow">Reveal answer</button>
+          <button id="quizNext" class="soft grow">Next question</button>
+          <button id="quizReset" class="ghost">Clear</button>
+        </div>
+      </section>
+      <section id="ratingCard" class="panel" aria-labelledby="rating-h" hidden>
+        <div class="row between">
+          <h2 id="rating-h">Rating</h2>
+          <span class="map-count"><strong id="ratingAvg">?</strong> average · <span id="ratingN">0</span> answers</span>
+        </div>
+        <p id="ratingQ" class="poll-q"></p>
+        <p id="ratingBefore" class="map-empty"></p>
+        <div class="row">
+          <button id="ratingAgain" class="soft grow">Ask again (compare)</button>
+          <button id="ratingNext" class="soft grow">Next question</button>
+          <button id="ratingReset" class="ghost">Clear</button>
+        </div>
+      </section>
+      <section id="wordsCard" class="panel" aria-labelledby="words-h" hidden>
+        <div class="row between">
+          <h2 id="words-h">Word cloud</h2>
+          <span class="map-count"><strong id="wordsPeople">0</strong> answers · <span id="wordsCount">0</span> words</span>
+        </div>
+        <p id="wordsQ" class="poll-q"></p>
+        <ol id="wordsTop" class="map-top"></ol>
+        <p id="wordsEmpty" class="map-empty"></p>
+        <details class="more"><summary>Add a word by hand</summary>
+          <div class="row">
+            <input id="wordsAdd" class="grow side-input" type="text" maxlength="40" placeholder="e.g. trust" aria-label="Add a word by hand">
+            <button id="wordsAddBtn" class="soft">Add</button>
+          </div>
+        </details>
+        <div class="row">
+          <button id="wordsNext" class="soft grow">Next question</button>
+          <button id="wordsReset" class="ghost grow">Empty the cloud</button>
+        </div>
+      </section>
+      <section id="peopleCard" class="panel" aria-labelledby="people-h" hidden>
+        <div class="row between">
+          <h2 id="people-h">People in the call</h2>
+          <span class="map-count"><strong id="peopleCount">?</strong></span>
+        </div>
+        <p id="peopleSource" class="map-empty"></p>
+        <div class="row">
+          <input id="peopleSet" class="grow side-input" type="number" min="0" max="99999" placeholder="Your own number" aria-label="Your own number">
+          <button id="peopleSetBtn" class="soft">Use</button>
+          <button id="peopleAuto" class="ghost">Automatic</button>
+        </div>
+      </section>
+      <section id="mapCard" class="panel" aria-labelledby="map-h" hidden>
+        <div class="row between">
+          <h2 id="map-h">Live map</h2>
+          <span class="map-count"><strong id="mapPeople">0</strong> people · <span id="mapPlaces">0</span> places</span>
+        </div>
+        <div class="seg" role="group" aria-label="Map" id="mapSeg">
+          <button data-value="europe">Europe</button><button data-value="world">World</button><button data-value="netherlands">Netherlands</button>
+        </div>
+        <ol id="mapTop" class="map-top"></ol>
+        <p id="mapEmpty" class="map-empty">Waiting for answers: people type their city or country in the chat.</p>
+        <p id="mapOutside" class="map-empty" hidden></p>
+        <div class="row">
+          <button id="mapReset" class="ghost grow">Reset map</button>
+        </div>
+        <details class="more"><summary>Add a place by hand</summary>
+          <div class="row">
+            <input id="mapAddPlace" class="grow" type="text" maxlength="60" placeholder="e.g. Lyon" aria-label="Add a place by hand">
+            <button id="mapAdd" class="soft">Add</button>
+          </div>
+        </details>
+      </section>
+      </div>
       <section id="timelinePanel" class="panel" aria-labelledby="tl-h">
         <div class="row">
           <h2 id="tl-h">Timeline</h2>
@@ -150,96 +248,6 @@
         </div>
       </section>
 
-      <section id="pollCard" class="panel" aria-labelledby="poll-h" hidden>
-        <div class="row between">
-          <h2 id="poll-h">Live poll</h2>
-          <span id="chatState" class="chat-state"><span class="dot" aria-hidden="true"></span><span id="chatText"></span></span>
-        </div>
-        <p id="pollQ" class="poll-q"></p>
-        <div class="bars">
-          <div class="bar-label"><span>Yes</span><span id="yesTxt">0</span></div>
-          <div class="bar"><div id="yesBar" class="fill yes"></div></div>
-          <div class="bar-label"><span>No</span><span id="noTxt">0</span></div>
-          <div class="bar"><div id="noBar" class="fill no"></div></div>
-        </div>
-        <div class="row">
-          <button id="pollNext" class="soft grow">Next question</button>
-          <button id="pollReset" class="ghost grow">Reset votes</button>
-        </div>
-      </section>
-      <section id="quizCard" class="panel" aria-labelledby="quiz-h" hidden>
-        <div class="row between">
-          <h2 id="quiz-h">Quiz</h2>
-          <span class="map-count"><strong id="quizVotes">0</strong> answers</span>
-        </div>
-        <label class="field"><select id="quizSel" aria-label="Quiz question"></select></label>
-        <ol id="quizRows" class="quiz-rows"></ol>
-        <p id="quizRight" class="map-empty"></p>
-        <div class="row">
-          <button id="quizReveal" class="soft grow">Reveal answer</button>
-          <button id="quizNext" class="soft grow">Next question</button>
-          <button id="quizReset" class="ghost">Clear</button>
-        </div>
-      </section>
-      <section id="ratingCard" class="panel" aria-labelledby="rating-h" hidden>
-        <div class="row between">
-          <h2 id="rating-h">Rating</h2>
-          <span class="map-count"><strong id="ratingAvg">?</strong> average · <span id="ratingN">0</span> answers</span>
-        </div>
-        <p id="ratingQ" class="poll-q"></p>
-        <p id="ratingBefore" class="map-empty"></p>
-        <div class="row">
-          <button id="ratingAgain" class="soft grow">Ask again (compare)</button>
-          <button id="ratingNext" class="soft grow">Next question</button>
-          <button id="ratingReset" class="ghost">Clear</button>
-        </div>
-      </section>
-      <section id="wordsCard" class="panel" aria-labelledby="words-h" hidden>
-        <div class="row between">
-          <h2 id="words-h">Word cloud</h2>
-          <span class="map-count"><strong id="wordsPeople">0</strong> answers · <span id="wordsCount">0</span> words</span>
-        </div>
-        <p id="wordsQ" class="poll-q"></p>
-        <ol id="wordsTop" class="map-top"></ol>
-        <p id="wordsEmpty" class="map-empty"></p>
-        <div class="row">
-          <input id="wordsAdd" class="grow side-input" type="text" maxlength="40" placeholder="Add a word by hand" aria-label="Add a word by hand">
-          <button id="wordsAddBtn" class="soft">Add</button>
-        </div>
-        <div class="row">
-          <button id="wordsNext" class="soft grow">Next question</button>
-          <button id="wordsReset" class="ghost grow">Empty the cloud</button>
-        </div>
-      </section>
-      <section id="peopleCard" class="panel" aria-labelledby="people-h" hidden>
-        <div class="row between">
-          <h2 id="people-h">People in the call</h2>
-          <span class="map-count"><strong id="peopleCount">?</strong></span>
-        </div>
-        <p id="peopleSource" class="map-empty"></p>
-        <div class="row">
-          <input id="peopleSet" class="grow side-input" type="number" min="0" max="99999" placeholder="Your own number" aria-label="Your own number">
-          <button id="peopleSetBtn" class="soft">Use</button>
-          <button id="peopleAuto" class="ghost">Automatic</button>
-        </div>
-      </section>
-      <section id="mapCard" class="panel" aria-labelledby="map-h" hidden>
-        <div class="row between">
-          <h2 id="map-h">Live map</h2>
-          <span class="map-count"><strong id="mapPeople">0</strong> people · <span id="mapPlaces">0</span> places</span>
-        </div>
-        <div class="seg" role="group" aria-label="Map" id="mapSeg">
-          <button data-value="europe">Europe</button><button data-value="world">World</button><button data-value="netherlands">Netherlands</button>
-        </div>
-        <ol id="mapTop" class="map-top"></ol>
-        <p id="mapEmpty" class="map-empty">Waiting for answers: people type their city or country in the chat.</p>
-        <p id="mapOutside" class="map-empty" hidden></p>
-        <div class="row">
-          <input id="mapAddPlace" class="grow" type="text" maxlength="60" placeholder="Add by hand, e.g. Lyon" aria-label="Add a place by hand">
-          <button id="mapAdd" class="soft">Add</button>
-          <button id="mapReset" class="ghost">Reset map</button>
-        </div>
-      </section>
       <section id="chatPanel" class="panel chat-panel" aria-labelledby="chat-h">
         <div class="row between">
           <h2 id="chat-h">Chat</h2>
@@ -249,13 +257,17 @@
             <button id="chatPop" class="ghost small" title="Open the chat in its own small window">Pop out</button>
           </div>
         </div>
-        <p class="hint" id="chatHint">Click questions to select them, in the order you want them. Next question shows them one by one.</p>
-        <ol id="chatList" class="chat-list" aria-live="polite"></ol>
-        <p id="chatEmpty" class="empty-chat">No chat messages yet. Open the meeting chat in Teams or Zoom.</p>
+        <p class="chat-sub"><span id="chatState" class="chat-state"><span class="dot" aria-hidden="true"></span><span id="chatText"></span></span></p>
+        <ol id="chatList" class="chat-list" aria-live="polite" title="Click messages to select them for the screen, in the order you want. Next question shows them one by one."></ol>
+        <p id="chatEmpty" class="empty-chat">No chat messages yet. Open the meeting chat in Teams or Zoom.<br>Click messages to put them on screen, in the order you want; Next question shows them one by one.</p>
       </section>
     </aside>
   </div>
 
+  <nav id="tabs" class="tabs" aria-label="Views">
+    <button type="button" data-tab="control" aria-pressed="true">Control</button>
+    <button type="button" data-tab="chat" aria-pressed="false">Chat <span id="tabChatNew" class="tab-badge" hidden></span></button>
+  </nav>
   <footer class="statusbar">
     <span id="chatFoot" class="foot-item"><span class="dot" aria-hidden="true"></span><span id="chatFootText">Chat: off</span></span>
     <span class="foot-item">Stream Deck: <a id="deckLink" href="http://127.0.0.1:8765/" target="_blank" rel="noopener">127.0.0.1:8765</a></span>
