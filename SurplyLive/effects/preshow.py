@@ -224,6 +224,20 @@ class PreShow(Effect):
         return self._digits[key]
 
     # ---- the fixed parts of each style (texts, frames), made when the pre-show starts -------
+    def chat_spot(self):
+        """Where a chat message fits on this pre-show style without covering its texts:
+        (x, y, 'top' or 'bottom' edge, widest card, 'centre' or 'right' (x is then the right edge))
+        in pixels, or None when not showing."""
+        if not self.fade.on:
+            return None
+        u, W, H = self.u, self.W, self.H
+        style = self.opts.get("style", "ring")
+        if style == "aurora":                  # bottom middle, between "Now playing" and your name
+            return W / 2, H - 14 * u, "bottom", 600 * u, "centre"
+        if style == "editorial":               # under the camera window, on the right
+            return 980 * u, 506 * u, "top", 520 * u, "centre"
+        return W - 24 * u, H - 18 * u, "bottom", 430 * u, "right"   # glass ring: bottom-right corner
+
     def _key(self, o):
         return tuple(str(o[k]) for k in ("style", "label", "event", "tagline", "details", "presenter",
                                          "time_slot", "agenda"))

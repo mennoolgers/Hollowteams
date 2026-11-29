@@ -112,6 +112,19 @@
     return "";
   }
 
+  function renderRecording() {
+    const r = S.recording;
+    if (!r) return;
+    const mmss = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+    $("recBtn").classList.toggle("is-rec", r.on);
+    $("recLabel").textContent = r.on ? "Stop recording · " + mmss(r.seconds) : "Record";
+    if (r.on) $("statusText").textContent += "  ·  ● REC " + mmss(r.seconds);
+    const text = r.error || (r.on ? r.notice || "" : r.last ? "Saved: " + r.last : "");
+    $("recNote").hidden = !text;
+    $("recNote").classList.toggle("bad", !!r.error || (r.on && !!r.notice));
+    $("recText").textContent = text;
+  }
+
   function clickEffect(name) {
     const fx = S && S.effects.find((e) => e.name === name);
     if (name === "countdown" && fx && !fx.on) {
@@ -140,6 +153,7 @@
     $("liveBtn").classList.toggle("is-live", live);
     $("liveLabel").textContent = live ? "Stop output" : "Go live";
     $("previewTag").style.opacity = live ? 0 : 1;
+    renderRecording();
     $("previewTag").textContent = "PREVIEW · " + S.output.width + " × " + S.output.height;
 
     const banner = $("banner");
@@ -387,6 +401,7 @@
   }
 
   // ---- wiring the controls ---------------------------------------------------
+  $("recBtn").addEventListener("click", () => post("/api/record", { on: !(S && S.recording && S.recording.on) }));
   $("liveBtn").addEventListener("click", () => post("/api/live", { on: !(S && S.wantLive) }));
   $("cameraSel").addEventListener("change", (e) => post("/api/camera", { name: e.target.value }));
   $("cameraSel").addEventListener("focus", () => post("/api/cameras/refresh"));

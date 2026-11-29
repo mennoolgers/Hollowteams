@@ -71,6 +71,7 @@ class Engine:
         self.output_on = False        # what is really happening
         self.output_error = None
         self.preview = None           # newest finished frame (RGB) for the window
+        self.recorder = None          # set by the controller; gets every finished frame while recording
         self.frame_ms = 0.0           # average time to build one frame
         self.actual_fps = 0.0
         self._cards = {}
@@ -142,6 +143,9 @@ class Engine:
             avg_ms = avg_ms * 0.95 + build_ms * 0.05
             self.frame_ms = avg_ms
             self.preview = frame
+            rec = self.recorder
+            if rec is not None and rec.recording:
+                rec.add_frame(frame, t0)
 
             if cam is not None:
                 cam.send(frame)

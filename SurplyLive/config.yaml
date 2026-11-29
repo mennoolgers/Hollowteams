@@ -151,6 +151,12 @@ effects:
     #  - device: BlackHole #   into the meeting (after the one-time audio setup)
     #    volume: 0.8
 
+# Recording (the Record button): saves what SurplyLive sends to the meeting, with your voice.
+recording:
+  folder: recordings       # the MP4 files go here (menu > Open recordings folder)
+  sound: true              # record your microphone too
+  microphone: ""           # empty = the Mac's default microphone; or (part of) its name, e.g. "Elgato"
+
 # Reading the chat for polls.
 chat:
   zoom: true               # read Zoom's chat panel (Mac; needs Accessibility permission)

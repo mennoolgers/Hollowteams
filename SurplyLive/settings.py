@@ -15,6 +15,7 @@ DEFAULTS = {
     "server": {"port": 8765},
     "effects": {},
     "chat": {"zoom": True, "teams": True},
+    "recording": {"folder": "recordings", "sound": True, "microphone": ""},
 }
 
 

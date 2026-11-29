@@ -455,3 +455,14 @@ body.settings-open .app { height: auto; }
 }
 .chat-sub { margin: -8px 0 0; font-size: 12px; }
 #chatPanel > .row.between { flex-wrap: nowrap; }
+
+/* ---- Record button ----------------------------------------------------------------------- */
+.rec-btn { display: inline-flex; align-items: center; gap: 9px; height: 48px; padding: 0 18px; border-radius: 12px;
+  border: 1px solid rgba(148,178,209,0.22); background: var(--raised); color: var(--text); font-size: 15px; font-weight: 700; }
+.rec-btn:hover { border-color: rgba(242,85,90,0.6); }
+.rec-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 3px rgba(242,85,90,0.18); }
+.rec-btn.is-rec { background: rgba(242,85,90,0.14); border-color: rgba(242,85,90,0.65); color: #FF8A8E; }
+.rec-btn.is-rec .rec-dot { border-radius: 3px; animation: rec-blink 1.2s ease-in-out infinite; }
+@keyframes rec-blink { 50% { opacity: 0.35; } }
+.rec-note { margin: -4px 0 0; font-size: 12.5px; color: var(--muted); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.rec-note.bad { color: var(--warn); }

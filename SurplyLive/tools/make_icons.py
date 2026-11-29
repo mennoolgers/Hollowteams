@@ -248,6 +248,13 @@ def main():
         d.ellipse((88 * k, 65 * k, 96 * k, 73 * k), fill=(120, 200, 110))
         label(img, text, white); finish(img, name)
 
+    # Record: a red dot in a soft ring ("REC")
+    img = glow_spot(base(c), (34, 14, 110, 90), (242, 85, 90), alpha=70)
+    d = ImageDraw.Draw(img)
+    d.ellipse((48 * k, 26 * k, 96 * k, 74 * k), outline=(255, 255, 255), width=4 * k)
+    d.ellipse((58 * k, 36 * k, 86 * k, 64 * k), fill=(242, 85, 90))
+    label(img, "Record", white); finish(img, "record")
+
     # People in the call: live dot, two heads and a number
     img = glow_spot(base(c), (30, 18, 114, 90), (62, 220, 129), alpha=45)
     d = ImageDraw.Draw(img)

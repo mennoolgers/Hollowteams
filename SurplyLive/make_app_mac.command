@@ -62,6 +62,8 @@ info = {
     "LSArchitecturePriority": ["arm64", "x86_64"],
     "NSCameraUsageDescription":
         "SurplyLive shows your webcam with effects and sends it to OBS Virtual Camera.",
+    "NSMicrophoneUsageDescription":
+        "SurplyLive records your voice with the picture when you press Record.",
     "LSEnvironment": {
         "SURPLYLIVE_DIR": here,
         "PYTHONPATH": here + "/mac",

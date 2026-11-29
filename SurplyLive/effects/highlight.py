@@ -38,12 +38,13 @@ class Highlight(Effect):
     keep_on_reload = ("current", "leaving", "last")
     title = "Chat question"
     kind = "toggle"
-    layer = 75
+    layer = 95             # above everything, also the pre-show (questions during the pre-show)
     scene_option = False        # shown from the Chat panel; timeline scenes leave it alone
 
     def __init__(self, ctx, cfg):
         super().__init__(ctx, cfg)
         self.label = str(self.cfg.get("label", "Question from"))
+        self.preshow_label = str(self.cfg.get("preshow_label", "From the chat"))
         # Slightly see-through card (1.0 = solid). Blends the card into the picture.
         self.card_opacity = max(0.5, min(1.0, float(self.cfg.get("opacity", 0.85))))
         self.current = None        # (sprite, shown at)
@@ -70,7 +71,7 @@ class Highlight(Effect):
 
     def clear(self, now):
         if self.current is not None:
-            self.leaving = (self.current[0], now)
+            self.leaving = self.current[:1] + (now,) + self.current[2:]
             self.current = None
 
     def is_on(self):
@@ -84,9 +85,18 @@ class Highlight(Effect):
         if not text:
             return
         if self.current is not None:
-            self.leaving = (self.current[0], now)          # the old card fades out
-        self.current = (self._card(name, text), now)
+            self.leaving = self.current[:1] + (now,) + self.current[2:]   # the old card fades out
+        spot = self._spot()
+        self.current = (self._card(name, text, spot), now, spot)
         self.last = {"name": name, "text": text}
+
+    def _spot(self):
+        """During the pre-show: its free spot for a chat card (see PreShow.chat_spot)."""
+        pre = self.ctx.get("effects", {}).get("preshow")
+        try:
+            return pre.chat_spot() if pre is not None else None
+        except Exception:  # noqa: BLE001
+            return None
 
     # ---- drawing --------------------------------------------------------------
     def _photo(self, name):
@@ -125,7 +135,7 @@ class Highlight(Effect):
         ring.ellipse((2, 2, big - 3, big - 3), outline=(255, 255, 255, 220), width=max(3, big // 40))
         return out.resize((size, size), Image.LANCZOS)
 
-    def _card(self, name, text):
+    def _card(self, name, text, spot=None):
         c = self.colours
         H = self.H
         av = int(H * 0.105)
@@ -133,6 +143,8 @@ class Highlight(Effect):
         text_font = font(int(H * 0.04), "semibold")
         name_font = font(int(H * 0.022), "bold")
         max_text_w = int(self.W * 0.56)
+        if spot is not None:                   # during the pre-show: a smaller card in its free spot
+            max_text_w = int(min(max_text_w, spot[3] - (3 * pad + av + int(H * 0.01))))
         lines = wrap_text(text, text_font, max_text_w)
         if len(lines) > 3:
             lines = lines[:3]
@@ -140,14 +152,15 @@ class Highlight(Effect):
                 lines[2] = lines[2][:-1]
             lines[2] = lines[2].rstrip() + "…"
         line_h = int(text_font.size * 1.28)
-        label = f"{self.label.upper()}  ·  {name.upper()}"
+        label = f"{(self.preshow_label if spot is not None else self.label).upper()}  ·  {name.upper()}"
         while self._tracked_width(label, name_font) > max_text_w and len(label) > 12:
             label = label[:-2].rstrip() + "…"      # a very long name: shorten it neatly
         text_w = max([int(text_font.getlength(l)) for l in lines] + [self._tracked_width(label, name_font)])
-        text_w = max(text_w, int(self.W * 0.26))   # short questions still get a calm, balanced card
+        text_w = max(text_w, min(int(self.W * 0.26), max_text_w))   # short questions: a calm, balanced card
         w = pad + av + pad + text_w + pad + int(H * 0.01)
         h = max(av + 2 * pad, pad + int(name_font.size * 1.6) + line_h * len(lines) + pad)
-        img, (ox, oy) = self._glass_card(w, h, mix(c["deep"], (0, 0, 0), 0.25), int(H * 0.03))
+        img, (ox, oy) = self._glass_card(w, h, mix(c["deep"], (0, 0, 0), 0.25), int(H * 0.03),
+                                         opacity=0.96 if spot is not None else None)
         d = ImageDraw.Draw(img)
         d.rounded_rectangle((ox + int(H * 0.03), oy, ox + w - int(H * 0.03), oy + 4), 2, fill=(*c["accent"], 255))
         img.alpha_composite(self._avatar(name, av), (ox + pad, oy + (h - av) // 2))
@@ -160,7 +173,7 @@ class Highlight(Effect):
             d.text((tx, ty + i * line_h + line_h / 2), line, font=text_font, fill=(*c["text"], 255), anchor="lm")
         return to_array(img)
 
-    def _glass_card(self, w, h, colour, radius, blur=22, offset=10, shadow=0.42):
+    def _glass_card(self, w, h, colour, radius, blur=22, offset=10, shadow=0.42, opacity=None):
         """A slightly see-through card. Its shadow sits only around it (not underneath),
         so the picture itself shines through the card."""
         m = blur * 2 + offset
@@ -174,7 +187,8 @@ class Highlight(Effect):
         img = Image.new("RGBA", size, (0, 0, 0, 0))
         img.putalpha(shadow_mask)
         card = Image.new("RGBA", size, (*colour, 0))
-        card.putalpha(card_mask.point(lambda v: int(v * self.card_opacity)))
+        alpha = self.card_opacity if opacity is None else opacity
+        card.putalpha(card_mask.point(lambda v: int(v * alpha)))
         return Image.alpha_composite(img, card), (m, m)
 
     @staticmethod
@@ -190,21 +204,32 @@ class Highlight(Effect):
             x += fnt.getlength(ch) + spacing
 
     def render(self, frame, now):
+        if self.current is not None and self.last and (self._spot() is None) != (self.current[2] is None):
+            # the pre-show started or ended while a card shows: move it to the right place
+            self.leaving = self.current[:1] + (now,) + self.current[2:]
+            spot = self._spot()
+            self.current = (self._card(self.last["name"], self.last["text"], spot), now, spot)
         if self.leaving is not None:
-            sprite, t0 = self.leaving
+            sprite, t0, spot = self.leaving
             p = (now - t0) / OUT
             if p >= 1:
                 self.leaving = None
             else:
-                self._place(frame, sprite, 1 - ease_in_cubic(p), 10 * ease_in_cubic(p))
+                self._place(frame, sprite, 1 - ease_in_cubic(p), 10 * ease_in_cubic(p), spot)
         if self.current is not None:
-            sprite, t0 = self.current
+            sprite, t0, spot = self.current
             p = ease_out_cubic((now - t0) / IN)
-            self._place(frame, sprite, p, 28 * (1 - p))
+            self._place(frame, sprite, p, 28 * (1 - p), spot)
         return frame
 
-    def _place(self, frame, sprite, opacity, dy):
+    def _place(self, frame, sprite, opacity, dy, spot=None):
         h, w = sprite.shape[:2]
-        x = (self.W - w) / 2
-        y = self.H - h + int(self.H * 0.0) - int(self.H * 0.02) + dy
+        m = 22 * 2 + 10                         # the shadow margin around the card (see _glass_card)
+        if spot is None:
+            x = (self.W - w) / 2
+            y = self.H - h + int(self.H * 0.0) - int(self.H * 0.02) + dy
+        else:
+            cx, sy, edge, _widest, align = spot
+            x = cx - w + m if align == "right" else cx - w / 2
+            y = (sy - m if edge == "top" else sy - h + m) + (dy if edge == "bottom" else -dy * 0.5)
         blend(frame, sprite, x, y, opacity)

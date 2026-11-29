@@ -104,6 +104,37 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Recording, and chat messages during the pre-show (version 3.9)
+
+### Record button
+Next to **Go live** there is now a **Record** button. It records exactly what SurplyLive sends to
+the meeting (your camera with every effect, slide, quiz and map) plus your voice, as an MP4 file
+that plays everywhere (QuickTime, a browser, YouTube, Teams, ...).
+
+* Press **Record**; it turns red and counts the time ("Stop recording · 12:34"), and the status at
+  the top shows ● REC. Press again to stop. Closing SurplyLive also stops and saves it.
+* The files go to the **recordings** folder: menu → **Open recordings folder**. Named like
+  "SurplyLive 2026-11-29 10.15.00.mp4". Updates never touch this folder.
+* Recording works with or without Go live, so you can also record a rehearsal.
+* Sound: your Mac's default microphone (Settings → Recording → Microphone to pick another, e.g.
+  "Elgato"). It records **your** voice, not the other people in the meeting; for the whole meeting
+  use the recording of Zoom or Teams itself.
+* **One-time step for the Mac app:** double-click `make_app_mac.command` once after this update, so
+  macOS can ask whether SurplyLive may use the microphone (click **OK**). Until then SurplyLive
+  records without sound and says so under the button.
+
+| Stream Deck key | URL | Icon |
+|---|---|---|
+| Start / stop recording | `http://127.0.0.1:8765/record` | `record.png` |
+| Start recording | `http://127.0.0.1:8765/record/start` | |
+| Stop recording | `http://127.0.0.1:8765/record/stop` | |
+
+### Chat messages during the pre-show
+Messages you select in the Chat panel (and **Next question**) now also appear during the pre-show,
+on top of it, in a spot that fits each style: bottom right for Glass ring, bottom middle for
+Aurora, under the camera window for Editorial. During the pre-show the card says "From the chat"
+instead of "Question from".
+
 ## Logo in the corner, also when it is big (version 3.8.1)
 
 Empty, transparent space around your logo file is now cut away automatically, so a big logo

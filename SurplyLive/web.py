@@ -162,6 +162,11 @@ def start_server(controller, port: int, remote: bool = False):
                     return self._json(200, {"ok": True, "effect": parts[1], "action": action})
                 return self._json(404, {"ok": False, "error": f"no effect '{parts[1]}'",
                                         "effects": list(manager.effects)})
+            if parts[0] == "record" and len(parts) in (1, 2):      # Stream Deck: /record, /record/start, /record/stop
+                on = None if len(parts) == 1 else {"start": True, "on": True, "stop": False, "off": False}.get(parts[1])
+                if len(parts) == 2 and on is None:
+                    return self._json(404, {"ok": False, "error": "use /record, /record/start or /record/stop"})
+                return self._json(200, {"ok": True, **controller.record(on)})
             if parts[0] == "chat" and len(parts) == 2:
                 if parts[1] == "next":
                     ok = controller.next_question()
@@ -253,6 +258,8 @@ def start_server(controller, port: int, remote: bool = False):
                     return self._json(400, {"ok": False, "error": str(exc)})
                 restart = controller.apply_settings(result["changed"])
                 return self._json(200, {"ok": True, "changed": result["changed"], "restart": restart})
+            elif parts == ["record"]:
+                return self._json(200, {"ok": True, **controller.record(body.get("on"))})
             elif parts == ["remote"]:
                 return self._json(200, controller.set_remote(bool(body.get("on")), bool(body.get("newKey"))))
             elif parts == ["map", "area"]:

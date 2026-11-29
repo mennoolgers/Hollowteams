@@ -14,6 +14,7 @@ SECTIONS = {   # top-level blocks: title, description, needs a restart
     "camera": ("Camera", "What SurplyLive asks your webcam for. Higher than the output gives a crisper picture.", True),
     "colours": ("Colours", "Your colours, used by all effects. Marine Blue is the main one.", False),
     "server": ("Stream Deck address", "The local web address your Stream Deck calls. Only this Mac can reach it.", True),
+    "recording": ("Recording", "The Record button: saves what SurplyLive sends to the meeting, with your voice.", False),
     "chat": ("Chat reading", "Which meeting chats SurplyLive reads (needs Accessibility permission).", True),
 }
 EFFECT_TITLES = {
@@ -39,7 +40,8 @@ LABELS = {"fps": "Frames per second", "blur": "Camera blur", "brb": "Back in a m
           "primary": "Main colour", "deep": "Dark colour", "accent": "Highlight colour", "text": "Text colour",
           "time_slot": "Time slot", "end_text": "End text", "low_label": "Word at the low end",
           "high_label": "Word at the high end", "yes_label": "Yes label", "no_label": "No label",
-          "yes_colour": "Yes colour", "no_colour": "No colour", "adjust": "Adjust the count"}
+          "yes_colour": "Yes colour", "no_colour": "No colour", "adjust": "Adjust the count", "sound": "Record sound", "microphone": "Microphone",
+          "margin": "Distance from the edge"}
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 RETIRED_BLOCKS = ("keyword", "confetti", "glow")      # effects that were removed from SurplyLive
 # Words that YAML could read as on/off or a number when written without quotes

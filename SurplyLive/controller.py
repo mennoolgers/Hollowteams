@@ -11,10 +11,11 @@ import cameras
 from chat_reader import ChatReaders
 from engine import Engine
 from settings import CONFIG_FILE, HERE, load_config, load_state, save_state
+from recorder import Recorder
 from timeline import Timelines
 from web import start_server
 
-VERSION = "3.8.1"
+VERSION = "3.9"
 
 
 def local_ip() -> str:
@@ -64,6 +65,10 @@ class Controller:
         self.timer_minutes = self.state.get("timer_minutes") or \
             self.config.get("effects", {}).get("countdown", {}).get("minutes", 5)
 
+        out = self.config["output"]
+        self.recorder = Recorder(out["width"], out["height"], out["fps"], self.config.get("recording"))
+        self.engine.recorder = self.recorder
+        self.last_recording = None
         self._apply_saved_slide_choices()
         if "map" in self.effects.effects and self.state.get("map_area"):
             self.effects.command("map", "choose", {"name": self.state["map_area"]})
@@ -282,12 +287,35 @@ class Controller:
         except ImportError:
             return None
 
+    # ---- Recording ------------------------------------------------------------------
+    def record(self, on=None) -> dict:
+        """Start or stop recording (on=None: switch)."""
+        rec = self.recorder
+        if on is None:
+            on = not rec.recording
+        if on and not rec.recording:
+            rec.start()
+        elif not on and rec.recording:
+            path = rec.stop()
+            if path is not None and path.exists():
+                self.last_recording = path.name
+        return self.recording_info()
+
+    def recording_info(self) -> dict:
+        rec = self.recorder
+        return {"on": rec.recording, "seconds": int(rec.elapsed()), "error": rec.error, "notice": rec.notice,
+                "last": self.last_recording, "file": rec.path.name if rec.recording and rec.path else None}
+
     # ---- Settings page --------------------------------------------------------------
     def apply_settings(self, changed: list) -> list:
         """After the Settings page saved config.yaml: use the new settings. Returns the parts
         that only take effect after a restart (video size, camera, port, chat)."""
         self.config = load_config()
         restart = [c for c in changed if c in ("output", "camera", "server", "chat")]
+        if "recording" in changed and not self.recorder.recording:     # new folder / microphone
+            out = self.config["output"]
+            self.recorder = Recorder(out["width"], out["height"], out["fps"], self.config.get("recording"))
+            self.engine.recorder = self.recorder
         names = {c.split(".", 1)[1] for c in changed if c.startswith("effects.")}
         options = {}
         if "colours" in changed:
@@ -379,6 +407,7 @@ class Controller:
             "chat": self.chat.status if self.chat is not None else None,
             "port": self.port,
             "problems": self.problems(),
+            "recording": self.recording_info(),
         }
         if "slides" in fx:
             data["slides"] = fx["slides"].summary()
@@ -440,11 +469,12 @@ class Controller:
         import subprocess
         import sys
         targets = {"config": CONFIG_FILE, "slides": HERE / "slides", "folder": HERE,
-                   "timelines": HERE / "timelines", "log": HERE / "surplylive.log"}
+                   "timelines": HERE / "timelines", "log": HERE / "surplylive.log",
+                   "recordings": HERE / "recordings"}
         path = targets.get(what)
         if path is None or sys.platform != "darwin":
             return False
-        if what == "slides":
+        if what in ("slides", "recordings"):
             path.mkdir(exist_ok=True)
         if not path.exists():
             return False
@@ -454,6 +484,8 @@ class Controller:
 
     def shutdown(self):
         self._running = False
+        if self.recorder.recording:           # never lose a recording when the app closes
+            self.record(False)
         if self.chat is not None:
             self.chat.stop()
         if self.server is not None:

@@ -21,8 +21,9 @@ RETIRED = {"glow", "keyword", "confetti"}
 
 class EffectsManager:
     def __init__(self, ctx: dict, effect_settings: dict):
-        self.ctx = ctx
         self.effects = {}           # name -> effect object, e.g. "logo" -> Logo(...)
+        ctx = {**ctx, "effects": self.effects}   # effects can look at each other (chat card during the pre-show)
+        self.ctx = ctx
         self.load_errors = []
         self._commands = queue.Queue()
         for info in pkgutil.iter_modules(effects_package.__path__):
