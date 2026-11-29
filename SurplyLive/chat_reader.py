@@ -68,7 +68,7 @@ ROSTER_ITEM = ("AXRow", "AXCell", "AXListItem", "AXTreeItem", "AXOutlineRow", "A
 STATUS_WORD = re.compile(r"\b(muted|unmuted|mute|unmute|mic|microphone|camera|video|audio|speaking|raised|hand|"
                          r"organi[sz]er|presenter|attendee|host|co-host|guest|external|unverified|me|you|"
                          r"gedempt|organisator|gast|extern|camera uit|presentator|deelnemer)\b", re.I)
-NOT_A_NAME = re.compile(r"particip|\b(invite|uitnodigen|mute all|everyone|iedereen|in this meeting|in the meeting|"
+NOT_A_NAME = re.compile(r"particip|\b(invite|invited|total|uitnodigen|mute all|everyone|iedereen|in this meeting|in the meeting|"
                         r"suggested|suggestions|lobby|waiting|wachtruimte|share|copy|search|zoeken|more|meer|options|"
                         r"opties|people|personen|attendees|aanwezigen|deelnemers|close|sluiten|admit|toelaten|chat)\b|"
                         r"https?:|@|\d{3,}|^\W*$", re.I)
@@ -311,6 +311,16 @@ class ZoomChatReader(threading.Thread):
 TEAMS_BUNDLES = ("com.microsoft.teams2", "com.microsoft.teams")
 # Teams in a browser (teams.cloud.microsoft): Microsoft Edge, in its normal and preview versions.
 TEAMS_HOSTS = ("teams.cloud.microsoft", "teams.microsoft.com", "teams.live.com")
+# The Teams People panel: sections such as "In this meeting (12)" and "Others invited (3)", and one
+# row per person ("Menno Olgers, Organizer, Unmuted"; "Olgers, Menno External unfamiliar, Away").
+LEFT_OUT_SECTION = re.compile(r"invited|uitgenodigd|suggest|lobby|wachtruimte|waiting|wachtend|not in|niet in|"
+                              r"requested|aangevraagd", re.I)
+TEAMS_STATUS = re.compile(r"^(available|away|busy|offline|do not disturb|be right back|appear away|in a call|"
+                          r"in a meeting|presenting|no response|unmuted|muted|organi[sz]er|co-organi[sz]er|presenter|"
+                          r"attendee|guest|external|unfamiliar|external unfamiliar|unknown|beschikbaar|afwezig|"
+                          r"bezet|niet storen|zo terug|in een gesprek|in een vergadering|presenteert|geen reactie|"
+                          r"gedempt|organisator|presentator|deelnemer|gast|extern|onbekend|camera on|camera off|"
+                          r"video on|video off|speaking|hand raised)$", re.I)
 EDGE_BUNDLES = ("com.microsoft.edgemac", "com.microsoft.edgemac.Beta",
                 "com.microsoft.edgemac.Dev", "com.microsoft.edgemac.Canary")
 _LAST_FIRST = re.compile(r"^\s*([^,]+),\s*([^,]+?)\s*$")
@@ -349,6 +359,8 @@ class TeamsChatReader(threading.Thread):
         self.names = set()               # names seen in the People panel
         self._names_at = 0.0
         self._missing_since = None       # since when no meeting chat was found
+        self.want_names = False          # Spin the wheel asked for the names
+        self.names_note = ""
         self._roster = None
 
     def stop(self):
@@ -426,6 +438,98 @@ class TeamsChatReader(threading.Thread):
                 other = lists[-1]
             any_meeting = any_meeting or meeting
         return None if any_meeting else other         # in a meeting: never another (private) chat
+
+    def _find_ident(self, windows, ident, limit=20000):
+        stack, seen = [(w, 0) for w in windows], 0
+        while stack and seen < limit:
+            el, depth = stack.pop()
+            seen += 1
+            if str(self._get(el, "AXDOMIdentifier") or "") == ident:
+                return el
+            if depth < 80:
+                stack.extend((c, depth + 1) for c in self._children(el))
+        return None
+
+    def _roster_names(self, windows):
+        """Names in the open People panel, only from sections like "In this meeting" (not from
+        "Others invited" or the lobby). An empty set when the panel is closed."""
+        names, ok, seen = set(), True, 0
+        stack = [(w, 0) for w in reversed(list(windows))]
+        while stack and seen < 25000:
+            el, depth = stack.pop()
+            seen += 1
+            ident = str(self._get(el, "AXDOMIdentifier") or "")
+            if ident.startswith("roster-title-section"):
+                title = str(self._get(el, "AXTitle") or self._get(el, "AXDescription") or "")
+                ok = not LEFT_OUT_SECTION.search(title)
+                continue
+            if ident.startswith("calling-roster-item-"):
+                if ok:
+                    name = self._roster_item_name(el)
+                    if name:
+                        names.add(name)
+                continue
+            if depth < 80:
+                stack.extend((c, depth + 1) for c in reversed(self._children(el)))
+        return names
+
+    def _roster_item_name(self, el):
+        title = " ".join(str(self._get(el, "AXTitle") or self._get(el, "AXDescription") or "").split())
+        for child in self._children(el):                       # tags such as "Guest", "External unfamiliar"
+            tag = str(self._get(child, "AXTitle") or "")
+            if tag and not self._get(child, "AXDOMIdentifier") and len(tag) < 40:
+                title = title.replace(" " + tag, "", 1)
+        lead = []
+        for part in (p.strip() for p in title.split(",")):
+            if not part or TEAMS_STATUS.match(part):
+                break
+            lead.append(part)
+        if not lead:
+            return None
+        name = f"{lead[1]} {lead[0]}" if len(lead) >= 2 else lead[0]   # "Olgers, Menno" -> "Menno Olgers"
+        return roster_name(name)
+
+    def grab_names(self):
+        """Asked by Spin the wheel: open People for a moment, take the names, go back to Chat."""
+        self.want_names = True
+
+    def _grab(self, sources):
+        found, note = set(), "Teams: no meeting found"
+        for kind, pid in sources:
+            root = self._roots.get(pid)
+            if root is None:
+                continue
+            windows = self._teams_windows(root) if kind == "edge" else (self._get(root, "AXWindows") or [])
+            people = self._find_ident(windows, "roster-button")
+            if people is None:
+                continue
+            chat = self._find_ident(windows, "chat-button")
+            was_open = bool(self._roster_names(windows))
+            if not was_open:
+                self._press(people)
+            end, last = time.time() + 4.5, set()
+            while time.time() < end:
+                time.sleep(0.6)
+                got = self._roster_names(windows)
+                if got and got == last:
+                    break
+                last = got
+            found = last
+            if not was_open and chat is not None:
+                self._press(chat)                                  # back to the chat
+                self._list = None                                  # find the chat list again
+            note = f"Teams: {len(found)} {'name' if len(found) == 1 else 'names'} from People" if found \
+                else "Teams: no names found in People"
+            break
+        self.names |= found
+        self.names_note = note
+
+    def _press(self, el):
+        try:
+            from HIServices import AXUIElementPerformAction
+            AXUIElementPerformAction(el, "AXPress")
+        except Exception:  # noqa: BLE001
+            pass
 
     def _texts(self, el, depth=0, out=None):
         out = [] if out is None else out
@@ -583,6 +687,12 @@ class TeamsChatReader(threading.Thread):
                     self._count_people(sources)
                 except Exception:  # noqa: BLE001 - the count is a bonus; the chat matters more
                     self.people = None
+                if self.want_names:
+                    self.want_names = False
+                    try:
+                        self._grab(sources)
+                    except Exception as exc:  # noqa: BLE001
+                        self.names_note = f"Teams: could not read the names ({exc})"
                 if time.time() - self._names_at > 5:
                     self._names_at = time.time()
                     try:
@@ -590,7 +700,7 @@ class TeamsChatReader(threading.Thread):
                             root = self._roots.get(pid)
                             if root is not None:
                                 windows = self._teams_windows(root) if kind == "edge" else (self._get(root, "AXWindows") or [])
-                                self.names |= {teams_name(n) for n in read_roster(self._get, windows)}
+                                self.names |= self._roster_names(windows)
                     except Exception:  # noqa: BLE001 - names are a bonus too
                         pass
                 if self._list is None:
@@ -684,6 +794,15 @@ class ChatReaders:
             if n is not None:
                 return n, getattr(reader, "where", name)
         return None, None
+
+    def grab_names(self):
+        for _name, reader in self.readers:
+            if hasattr(reader, "grab_names"):
+                reader.grab_names()
+
+    @property
+    def names_note(self) -> str:
+        return " · ".join(n for n in (getattr(r, "names_note", "") for _x, r in self.readers) if n)
 
     @property
     def names(self) -> set:

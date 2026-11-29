@@ -270,7 +270,8 @@ def main():
     label(img, "Swipe", white); finish(img, "poll-swipe")
 
     # Spin the wheel: the top of a big wheel with a gold slice under the pointer
-    for name, text in (("wheel", "Wheel"), ("wheel-spin", "Spin"), ("wheel-remove", "Winner off")):
+    for name, text in (("wheel", "Wheel"), ("wheel-spin", "Spin"), ("wheel-remove", "Winner off"),
+                       ("wheel-names", "Get names")):
         img = base(c)
         layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
         ld = ImageDraw.Draw(layer)
@@ -294,6 +295,10 @@ def main():
         if name == "wheel-spin":
             d.arc((88 * k, 10 * k, 126 * k, 48 * k), 200, 470, fill=white, width=5 * k)
             d.polygon([(118 * k, 8 * k), (128 * k, 20 * k), (114 * k, 22 * k)], fill=white)
+        if name == "wheel-names":
+            d.ellipse((94 * k, 6 * k, 132 * k, 44 * k), fill=rgb(c["accent"]), outline=white, width=2 * k)
+            d.ellipse((107 * k, 13 * k, 119 * k, 25 * k), fill=white)
+            d.pieslice((101 * k, 25 * k, 125 * k, 49 * k), 180, 360, fill=white)
         if name == "wheel-remove":
             d.ellipse((96 * k, 8 * k, 130 * k, 42 * k), fill=(224, 122, 95), outline=white, width=2 * k)
             d.line((105 * k, 25 * k, 121 * k, 25 * k), fill=white, width=5 * k)

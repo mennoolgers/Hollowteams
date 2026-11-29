@@ -104,6 +104,12 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Names from Teams with one press (version 4.4)
+
+Spin the wheel now gets the names from Teams by itself: see "Who is on the wheel" below.
+Big meetings: Teams may only list the people that fit on screen in its People panel; press
+**Get names from Teams** again later, and people who write in the chat are always added.
+
 ## Teams chat after opening it late (version 4.3.1)
 
 * Opening the Teams meeting chat after SurplyLive started now works without a restart. SurplyLive
@@ -118,11 +124,13 @@ spins, slows down and stops on one name under the gold pointer; that name appear
 wheel ("You're up!"). You stay in the middle of the picture.
 
 **Who is on the wheel**
-* **Everyone in the call:** SurplyLive reads the names from the participants list and keeps them,
-  also after you close it. **Zoom:** open the **Participants** panel; it can stay open next to the
-  chat. **Teams:** Teams shows People *or* Chat, not both: click **People**, wait a few seconds
-  (scroll down in big meetings), then click **Chat** again. Do it again later for people who
-  joined late.
+* **Everyone in the call:** SurplyLive reads the names from the participants list and keeps them.
+  **Teams:** Teams shows People *or* Chat, never both. SurplyLive handles that for you: when the
+  wheel appears and has no names from the call yet, it opens **People** for a moment, takes the
+  names from "In this meeting" (not "Others invited" or the lobby) and goes back to **Chat**.
+  Press **Get names from Teams** in the wheel card (or the Stream Deck key) to do it again, e.g.
+  for people who joined late. **Zoom:** open the **Participants** panel; it can stay open next to
+  the chat.
 * **Everyone who writes in the chat**, also when the panel is closed.
 * **Names you add by hand:** in the wheel card, "Add names by hand" (separate names with ";").
 * **Never picked:** Settings → Spin the wheel → Never pick (for example yourself, your co-host or
@@ -144,12 +152,13 @@ wheel ("You're up!"). You stay in the middle of the picture.
 | Show / hide the wheel | `http://127.0.0.1:8765/effect/wheel` | `wheel.png` |
 | Spin (shows the wheel first if needed) | `http://127.0.0.1:8765/effect/wheel/spin` | `wheel-spin.png` |
 | Take the winner off | `http://127.0.0.1:8765/effect/wheel/remove` | `wheel-remove.png` |
+| Get names from Teams | `http://127.0.0.1:8765/effect/wheel/names` | `wheel-names.png` |
 
 **Settings → Spin the wheel:** the question, the text above the winner, whether names come from the
 call and/or the chat, extra names, never pick, winners leave the wheel automatically, spin time.
 
-**Checking the names (once, in a real meeting):** reading the names from Zoom's and Teams' panels
-is new. In a meeting with the Participants or People panel open, double-click
+**Checking the names (once, in a real meeting):** reading the names from Teams' People panel is
+built on a probe of a real meeting; Zoom's Participants panel has not been checked yet. In a meeting with the Participants or People panel open, double-click
 `run_people_probe.command`. At the end of `people_probe.txt` it lists the names the wheel would
 use. If they are wrong or missing, send that file to your developer. (It contains the names of
 the people in that meeting, so share it only with them.)

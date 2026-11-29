@@ -325,7 +325,8 @@
     $("wheelHint").textContent = !w.names.length
       ? "No names yet. Open the Participants panel in Zoom (or People in Teams), or add names below."
       : w.fromCall ? "Tap a name to leave that person out. Gold: already won and taken off."
-      : "Only chat names so far. Zoom: open the Participants panel. Teams: open People for a few seconds, then go back to Chat (names stay on the wheel).";
+      : "Only chat names so far. Teams: press Get names from Teams. Zoom: open the Participants panel.";
+    if (w.namesNote) $("wheelHint").textContent += " (" + w.namesNote + ")";
     const box = $("wheelNames");
     const sig = w.names.map((n) => n.name + ":" + n.state).join("|");
     if (box.dataset.sig === sig) return;
@@ -476,6 +477,7 @@
   $("wheelSpin").addEventListener("click", () => press("/effect/wheel/spin"));
   $("wheelRemove").addEventListener("click", () => press("/effect/wheel/remove"));
   $("wheelReset").addEventListener("click", () => press("/effect/wheel/reset"));
+  $("wheelNamesBtn").addEventListener("click", () => press("/effect/wheel/names"));
   const addNames = () => {
     const v = $("wheelAdd").value.trim();
     if (!v) return;

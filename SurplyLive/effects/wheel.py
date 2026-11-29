@@ -13,6 +13,7 @@ Web addresses (Stream Deck):
   /effect/wheel/spin                spin (shows the wheel first when it is hidden)
   /effect/wheel/remove              take the last winner off the wheel
   /effect/wheel/reset               everyone back on the wheel
+  /effect/wheel/names               Teams: open People for a moment, take the names, back to Chat
   /effect/wheel/question?text=...   the line in the top-left corner
 """
 import math
@@ -94,6 +95,7 @@ class Wheel(Effect):
         self._last = None
         self._won_at = None
         self._spin_after = None   # spin as soon as the wheel has risen
+        self.want_names = False   # the controller asks the chat reader for the names in the call
 
     # ---- who is on the wheel ------------------------------------------------------------------
     def everyone(self) -> dict:
@@ -124,6 +126,8 @@ class Wheel(Effect):
             if pool:
                 self._request_sprite(keys, None)      # the wheel picture is ready before it rises
             threading.Thread(target=self._warm, daemon=True).start()
+            if self.from_call and not self.call:
+                self.want_names = True                 # no names from the call yet: get them now
         self.fade.set(on, now)
 
     def _warm(self):
@@ -176,6 +180,8 @@ class Wheel(Effect):
             name = clean(options.get("name", ""))
             if len(name) >= 2:
                 self.chatters.setdefault(name_key(name), name)
+        elif action == "names":               # Teams: open People for a moment and take the names
+            self.want_names = True
         elif action == "forget":
             self.call.clear()
 

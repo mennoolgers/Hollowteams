@@ -16,7 +16,7 @@ from session import SessionLog
 from timeline import Timelines
 from web import start_server
 
-VERSION = "4.3.2"
+VERSION = "4.4"
 
 
 def local_ip() -> str:
@@ -248,6 +248,11 @@ class Controller:
                     self.session.tick()
                 except Exception as exc:  # noqa: BLE001 - the summary must never stop the show
                     print("session summary:", exc, flush=True)
+            wheel = self.effects.effects.get("wheel")
+            if wheel is not None and getattr(wheel, "want_names", False):
+                wheel.want_names = False
+                if self.chat is not None:
+                    self.chat.grab_names()
             if self.chat is not None and "wheel" in self.effects.effects:
                 names = self.chat.names                # names seen in the Participants / People panel
                 if len(names) != last_names:
@@ -504,6 +509,7 @@ class Controller:
             data["people"] = fx["people"].summary()
         if "wheel" in fx:
             data["wheel"] = fx["wheel"].summary()
+            data["wheel"]["namesNote"] = self.chat.names_note if self.chat is not None else ""
         if "map" in fx:
             data["map"] = fx["map"].summary()
             area = data["map"]["area"]                 # changed by a Stream Deck key or a scene: remember it
