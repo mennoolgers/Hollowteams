@@ -1,7 +1,7 @@
 """Logo corner: your logo rests quietly in a corner (toggle)."""
 from PIL import Image
 
-from fx import HERE, Effect, anchor_position, blend, text_shadow_layer, to_array
+from fx import HERE, Effect, anchor_position, blend, text_shadow_layer, to_array, trim_transparent
 
 
 class Logo(Effect):
@@ -17,7 +17,7 @@ class Logo(Effect):
         path = HERE / self.cfg.get("file", "assets/logo.png")
         if not path.exists():
             path = HERE / "assets" / "logo-placeholder.png"
-        img = Image.open(path).convert("RGBA")
+        img = trim_transparent(Image.open(path))      # empty space around the logo would push it inwards
         height = int(self.cfg.get("height", 72))
         img = img.resize((max(1, round(img.width * height / img.height)), height), Image.LANCZOS)
         # Soft shadow under the logo so it reads on light and dark backgrounds.

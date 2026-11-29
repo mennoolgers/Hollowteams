@@ -14,7 +14,7 @@ from settings import CONFIG_FILE, HERE, load_config, load_state, save_state
 from timeline import Timelines
 from web import start_server
 
-VERSION = "3.8"
+VERSION = "3.8.1"
 
 
 def local_ip() -> str:

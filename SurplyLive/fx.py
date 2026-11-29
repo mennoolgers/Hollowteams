@@ -156,6 +156,14 @@ def text_shadow_layer(size, draw_fn, blur=10, opacity=0.55):
     return layer
 
 
+def trim_transparent(img: Image.Image) -> Image.Image:
+    """Cut away empty (transparent) space around a picture, e.g. a logo PNG with wide margins,
+    so 'top-left' means the logo itself sits in the corner."""
+    img = img.convert("RGBA")
+    box = img.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
+    return img.crop(box) if box else img
+
+
 def to_array(img: Image.Image) -> np.ndarray:
     return np.ascontiguousarray(np.asarray(img.convert("RGBA")))
 

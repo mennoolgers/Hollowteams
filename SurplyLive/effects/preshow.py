@@ -22,7 +22,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from audio import MusicPlayer
-from fx import HERE, Effect, blend, font, mix, rgb, scale_sprite, to_array, wrap_text
+from fx import HERE, Effect, blend, font, mix, rgb, scale_sprite, to_array, trim_transparent, wrap_text
 
 PLACEHOLDER_MUSIC = HERE / "assets" / "preshow-loop.wav"
 MUSIC_DIR = HERE / "music"
@@ -156,7 +156,7 @@ class PreShow(Effect):
         path = HERE / str(self.cfg.get("logo", "assets/logo.png"))
         if not path.exists():
             path = HERE / "assets" / "logo-placeholder.png"
-        return Image.open(path).convert("RGBA")
+        return trim_transparent(Image.open(path))
 
     def _prepare_shared(self):
         u, W, H = self.u, self.W, self.H

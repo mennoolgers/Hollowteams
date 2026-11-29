@@ -49,6 +49,7 @@ effects:
     file: assets/logo.png  # put your own PNG (with transparent background) here
     height: 72             # in pixels on a 1280x720 picture
     corner: top-left
+    margin: 36             # distance from the edges of the picture, in pixels
     opacity: 0.92
 
   brb:                     # "Back in a moment" screen

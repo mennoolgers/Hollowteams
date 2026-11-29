@@ -104,6 +104,13 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Logo in the corner, also when it is big (version 3.8.1)
+
+Empty, transparent space around your logo file is now cut away automatically, so a big logo
+(e.g. `height: 300`) still sits right in the corner you chose. The distance from the edges is
+the new **Margin** setting (Settings → Logo, default 36 pixels). The pre-show uses the trimmed
+logo too.
+
 ## Tidier window (version 3.8)
 
 The window no longer needs a long scroll:
