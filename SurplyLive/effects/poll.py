@@ -39,6 +39,8 @@ def tracked_text(draw, xy, text, fnt, fill, spacing, anchor="l"):
 
 
 class Poll(Effect):
+    # what carries over when the Settings page changes this effect's settings
+    keep_on_reload = ("q_index", "question", "votes", "ratio")
     title = "Poll"
     kind = "toggle"
     layer = 70

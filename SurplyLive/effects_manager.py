@@ -21,6 +21,7 @@ RETIRED = {"glow", "keyword", "confetti"}
 
 class EffectsManager:
     def __init__(self, ctx: dict, effect_settings: dict):
+        self.ctx = ctx
         self.effects = {}           # name -> effect object, e.g. "logo" -> Logo(...)
         self.load_errors = []
         self._commands = queue.Queue()
@@ -41,7 +42,7 @@ class EffectsManager:
     def command(self, name: str, action: str = "press", options: dict = None) -> bool:
         """action: 'press', 'on' or 'off'. name 'clear' clears everything;
         name 'scene' (action 'apply', options {"scene": {...}}) sets a whole scene at once."""
-        if name not in ("clear", "scene") and name not in self.effects:
+        if name not in ("clear", "scene", "reload") and name not in self.effects:
             return False
         self._commands.put((name, action, options or {}))
         return True
@@ -69,6 +70,9 @@ class EffectsManager:
                 except Exception:  # noqa: BLE001
                     traceback.print_exc()
                 continue
+            if name == "reload":
+                self._reload(options, now)
+                continue
             targets = self.effects.values() if name == "clear" else [self.effects[name]]
             for effect in targets:
                 try:
@@ -82,6 +86,32 @@ class EffectsManager:
                         effect.handle(action, now, options)
                 except Exception:  # noqa: BLE001
                     traceback.print_exc()
+
+    def _reload(self, options, now):
+        """New settings from the Settings page: rebuild these effects with them. What they were
+        doing (on or off, map pins, quiz votes, ...) carries over where the effect allows it."""
+        if options.get("colours"):
+            self.ctx = {**self.ctx, "colours": options["colours"]}
+        for name, cfg in (options.get("effects") or {}).items():
+            old = self.effects.get(name)
+            if old is None:
+                continue
+            try:
+                was_on = old.is_on()
+                fresh = type(old)(self.ctx, cfg or {})
+                for attr in getattr(fresh, "keep_on_reload", ()):
+                    if hasattr(old, attr):
+                        setattr(fresh, attr, getattr(old, attr))
+                old.clear(now)
+                if hasattr(fresh, "after_reload"):
+                    fresh.after_reload(now)
+                if was_on and hasattr(old, "fade"):
+                    fresh.fade = old.fade             # stays on, without fading in again
+                self.effects[name] = fresh
+                if was_on and fresh.kind == "toggle" and not fresh.is_on():
+                    fresh.set(True, now, {})
+            except Exception:  # noqa: BLE001 - keep the old one if the new settings do not work
+                traceback.print_exc()
 
     def apply_scene(self, scene: dict, now: float):
         """Make the picture look exactly like a timeline scene.

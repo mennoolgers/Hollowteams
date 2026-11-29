@@ -95,6 +95,8 @@ class Area:
 
 
 class Map(Effect):
+    # what carries over when the Settings page changes this effect's settings
+    keep_on_reload = ("area", "people", "inbox", "newest")
     title = "Map"
     kind = "toggle"
     layer = 22               # like slides: beside you, below timer / poll
@@ -337,6 +339,9 @@ class Map(Effect):
             name = str(options.get("name") or "")          # added by hand: no name in the bubble
             self.inbox.append((now, f"hand:{len(self.people)}:{name}", name, place))   # one pin per press
             self._take_inbox(now)
+
+    def after_reload(self, now):
+        self._regroup(now)
 
     def _find(self, text):
         if self.area == "world":

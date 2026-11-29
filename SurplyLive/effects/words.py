@@ -68,6 +68,8 @@ def terms_in(text: str) -> list:
 
 
 class Words(Effect):
+    # what carries over when the Settings page changes this effect's settings
+    keep_on_reload = ("votes", "first", "question", "q_index", "inbox")
     title = "Word cloud"
     kind = "toggle"
     layer = 23               # like slides and the map: beside you

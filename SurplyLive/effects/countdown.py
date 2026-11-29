@@ -12,6 +12,8 @@ from fx import (Effect, anchor_position, blend, ease_in_cubic, ease_out_cubic, f
 
 
 class Countdown(Effect):
+    # what carries over when the Settings page changes this effect's settings
+    keep_on_reload = ("end_time", "started", "out_t")
     title = "Countdown"
     kind = "toggle"
     layer = 50

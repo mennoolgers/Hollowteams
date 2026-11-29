@@ -183,6 +183,12 @@ def start_server(controller, port: int):
                 return self._reply(200, jpg, "image/jpeg") if jpg else self._json(404, {"ok": False})
             if parts == ["timeline", "capture"]:
                 return self._json(200, controller.capture_scene())
+            if parts == ["settings"] and self.command == "GET":
+                import settings_page
+                try:
+                    return self._json(200, {"ok": True, **settings_page.describe()})
+                except settings_page.SettingsError as exc:
+                    return self._json(200, {"ok": False, "error": str(exc)})
             # Everything below changes things: only for the SurplyLive window itself.
             if self.command != "POST" or self.headers.get("X-SurplyLive") != "1":
                 return self._json(403, {"ok": False, "error": "only the SurplyLive window can do this"})
@@ -197,6 +203,14 @@ def start_server(controller, port: int):
                 manager.command("slides", "rescan") if "slides" in manager.effects else None
             elif parts == ["timer"]:
                 controller.set_timer(body.get("minutes", 5))
+            elif parts == ["settings"]:
+                import settings_page
+                try:
+                    result = settings_page.save(body.get("changes") or [])
+                except settings_page.SettingsError as exc:
+                    return self._json(400, {"ok": False, "error": str(exc)})
+                restart = controller.apply_settings(result["changed"])
+                return self._json(200, {"ok": True, "changed": result["changed"], "restart": restart})
             elif parts == ["map", "area"]:
                 if not controller.map_area(str(body.get("area"))):
                     return self._json(400, {"ok": False, "error": "unknown map"})

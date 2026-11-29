@@ -218,7 +218,7 @@
       const seg = $(k === "orientation" ? "shapeSeg" : "animSeg");
       for (const b of seg.querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.value === sl[k] ? "true" : "false");
     }
-    for (const b of document.querySelectorAll(".switch")) b.setAttribute("aria-checked", sl[b.dataset.key] ? "true" : "false");
+    for (const b of document.querySelectorAll(".switch[data-key]")) b.setAttribute("aria-checked", sl[b.dataset.key] ? "true" : "false");
 
     // Thumbnails: rebuild when the deck changes, fill in pictures as they become ready.
     const box = $("thumbs");
@@ -403,7 +403,7 @@
       if (b) post("/api/slides/option", { key: key, value: b.dataset.value });
     });
   }
-  for (const b of document.querySelectorAll(".switch")) {
+  for (const b of document.querySelectorAll(".switch[data-key]")) {
     b.addEventListener("click", () => {
       const on = b.getAttribute("aria-checked") !== "true";
       b.setAttribute("aria-checked", on ? "true" : "false");

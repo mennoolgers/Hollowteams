@@ -104,6 +104,25 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Settings page (version 3.5)
+
+All settings can now be changed inside SurplyLive: menu at the top right (the sliders icon) →
+**Settings**. Every block of `config.yaml` has its own section (Video output, Colours, Slides,
+Quiz, Live map, Pre-show and so on), with the explanations from the file shown under each field.
+
+* On/off settings are switches, colours have a colour picker, choices are drop-down lists, and
+  lists (poll questions, agenda) are one item per line. Quiz questions are cards with their
+  answers and the right letter; **+ Add** makes a new one, **Remove** deletes one.
+* **Save** (or ⌘S) writes `config.yaml` (the old version is kept as `config.yaml.bak`) and the
+  effects use the new settings straight away. What is on screen stays on screen: a running
+  countdown keeps counting, quiz votes and map pins stay.
+* Video output, Camera, Stream Deck address and Chat reading need a restart of SurplyLive; the page
+  says so when you change them.
+* A typing mistake (like a colour that is not a colour) is refused with a message, and nothing is
+  saved until it is fixed. **Close** with unsaved changes asks you to Save or Discard first.
+* `config.yaml` stays a normal text file with its comments; "Open config.yaml (advanced)" in the
+  same menu still opens it in TextEdit.
+
 ## Quiz and rating scale (version 3.4)
 
 ### Quiz (multiple choice)
@@ -388,7 +407,8 @@ Extras you can add to any address:
 button for each effect. The web addresses only work on your own Mac, and only while the app is open.
 
 ### Changing texts, colours and timings
-Everything is in **`config.yaml`** under `effects:`: countdown minutes, logo, the "Back in a
+Easiest: menu at the top right → **Settings** (see "Settings page" above). Everything is also in
+**`config.yaml`** under `effects:`: countdown minutes, logo, the "Back in a
 moment" text, poll questions, map texts and more. Save and restart the app.
 
 ### Your own logo

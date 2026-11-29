@@ -26,6 +26,8 @@ GREEN, CORAL = (62, 200, 120), (224, 122, 95)
 
 
 class Rating(SidePanel):
+    # what carries over when the Settings page changes this effect's settings
+    keep_on_reload = ("ratings", "before", "round", "question", "q_index", "_saved")
     title = "Rating"
     label = "Rating"
 

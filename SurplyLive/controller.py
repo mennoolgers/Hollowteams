@@ -14,7 +14,7 @@ from settings import CONFIG_FILE, HERE, load_config, load_state, save_state
 from timeline import Timelines
 from web import start_server
 
-VERSION = "3.4"
+VERSION = "3.5"
 
 
 class Controller:
@@ -214,6 +214,33 @@ class Controller:
         countdown = self.effects.effects.get("countdown")
         if countdown is not None and countdown.is_on():       # running: restart with the new time
             self.effects.command("countdown", "on", {"minutes": self.timer_minutes})
+
+    # ---- Settings page --------------------------------------------------------------
+    def apply_settings(self, changed: list) -> list:
+        """After the Settings page saved config.yaml: use the new settings. Returns the parts
+        that only take effect after a restart (video size, camera, port, chat)."""
+        self.config = load_config()
+        restart = [c for c in changed if c in ("output", "camera", "server", "chat")]
+        names = {c.split(".", 1)[1] for c in changed if c.startswith("effects.")}
+        options = {}
+        if "colours" in changed:
+            self.engine.colours = self.config["colours"]
+            self.engine._cards = {}
+            options["colours"] = self.config["colours"]
+            names |= set(self.effects.effects)          # every effect uses the colours
+        if names:
+            options["effects"] = {n: self.config.get("effects", {}).get(n, {}) for n in names}
+            self.effects.command("reload", "apply", options)
+            if "slides" in names:
+                # what you just set on the Settings page wins over earlier choices in the window
+                saved = self.state.get("slides", {})
+                for key in ("orientation", "animation", "frame", "tilt", "blur", "tint"):
+                    saved.pop(key, None)
+                save_state(self.state)
+                self._apply_saved_slide_choices()
+            if "map" in names and self.state.get("map_area"):
+                self.effects.command("map", "choose", {"name": self.state["map_area"]})
+        return restart
 
     def map_area(self, area: str) -> bool:
         """Europe, world or the Netherlands: remembered for next time."""

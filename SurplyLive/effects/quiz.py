@@ -27,6 +27,8 @@ _LETTER_FIRST = re.compile(r"^\s*\(?([A-F])\)?(?:[.):!,]|\s)")      # "B because
 
 
 class Quiz(SidePanel):
+    # what carries over when the Settings page changes this effect's settings
+    keep_on_reload = ("index", "votes", "revealed_at")
     title = "Quiz"
     label = "Quiz"
 

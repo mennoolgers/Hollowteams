@@ -34,6 +34,8 @@ def initials(name: str) -> str:
 
 
 class Highlight(Effect):
+    # what carries over when the Settings page changes this effect's settings
+    keep_on_reload = ("current", "leaving", "last")
     title = "Chat question"
     kind = "toggle"
     layer = 75

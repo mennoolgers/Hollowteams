@@ -24,6 +24,8 @@ LIVE = (62, 220, 129)  # the green of the live dot
 
 
 class People(Effect):
+    # what carries over when the Settings page changes this effect's settings
+    keep_on_reload = ("auto", "source", "manual", "shown", "digits")
     title = "People count"
     kind = "toggle"
     layer = 82            # above slides, map and poll, below the pre-show
