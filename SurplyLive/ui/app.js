@@ -316,6 +316,20 @@
     $("pollCard").hidden = !(p && p.on);
     if (!p || !p.on) return;
     $("pollQ").textContent = p.question;
+    const box = $("pollStyles");
+    const sig = (p.styles || []).map((s) => s.name).join() + "|" + p.style;
+    if (box.dataset.sig !== sig) {
+      box.dataset.sig = sig;
+      box.innerHTML = "";
+      (p.styles || []).forEach((s) => {
+        const b = document.createElement("button");
+        b.textContent = s.title;
+        b.className = "chip" + (s.name === p.style ? " on" : "");
+        b.setAttribute("aria-pressed", s.name === p.style ? "true" : "false");
+        b.addEventListener("click", () => press("/effect/poll/style?style=" + s.name));
+        box.appendChild(b);
+      });
+    }
     const total = p.yes + p.no;
     const pct = (n) => (total ? Math.round((n / total) * 100) : 0);
     $("yesTxt").textContent = p.yes + " · " + pct(p.yes) + "%";
@@ -563,7 +577,7 @@
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const cur = () => ED && ED.timeline.scenes[ED.sel];
   function blankScene(name) {
-    return { name: name, show: [], fire: [], slides: { deck: "", slide: 1 }, map: { area: "" }, words: { question: "" }, quiz: { n: 0 }, rating: { question: "", again: false }, poll: { question: "" },
+    return { name: name, show: [], fire: [], slides: { deck: "", slide: 1 }, map: { area: "" }, words: { question: "" }, quiz: { n: 0 }, rating: { question: "", again: false }, poll: { question: "", style: "" },
              countdown: { minutes: (S && S.timerMinutes) || 5 }, question: "",
              preshow: { minutes: 5, at: "", style: "", blur: "", event: "", tagline: "", details: "", presenter: "", time_slot: "", agenda: "" } };
   }
@@ -662,6 +676,7 @@
     deckSel.value = sc.slides.deck || "";
     setVal("scSlide", sc.slides.slide);
     setVal("scQuestion", sc.poll.question);
+    setVal("scPollStyle", sc.poll.style || "");
     setVal("scMinutes", sc.countdown.minutes);
     setVal("scQuestionMode", sc.question || "");
     $("scUp").disabled = ED.sel === 0;
@@ -703,6 +718,7 @@
   $("scDeck").addEventListener("change", (e) => { cur().slides.deck = e.target.value; });
   $("scSlide").addEventListener("input", (e) => { cur().slides.slide = Math.max(1, parseInt(e.target.value, 10) || 1); });
   $("scQuestion").addEventListener("input", (e) => { cur().poll.question = e.target.value; });
+  $("scPollStyle").addEventListener("change", (e) => { cur().poll.style = e.target.value; });
   $("scMapArea").addEventListener("change", (e) => { cur().map.area = e.target.value; });
   $("scWordsQ").addEventListener("input", (e) => { cur().words.question = e.target.value; });
   $("scQuizN").addEventListener("change", (e) => { cur().quiz.n = parseInt(e.target.value, 10) || 0; });

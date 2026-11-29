@@ -104,7 +104,10 @@ class Timelines:
         out["rating"] = {"question": str(rating.get("question") or "").strip()[:120], "again": bool(rating.get("again"))}
         out["words"] = {"question": str((scene.get("words") or {}).get("question") or "").strip()[:120]}
         out["map"] = {"area": area if area in ("europe", "world", "netherlands") else ""}
-        out["poll"] = {"question": str((scene.get("poll") or {}).get("question") or "").strip()[:200]}
+        poll = scene.get("poll") or {}
+        style = str(poll.get("style") or "").strip().lower()
+        out["poll"] = {"question": str(poll.get("question") or "").strip()[:200],
+                       "style": style if style in ("tug", "gauge", "jars", "score", "swipe") else ""}
         try:
             minutes = float((scene.get("countdown") or {}).get("minutes") or 5)
         except (TypeError, ValueError):

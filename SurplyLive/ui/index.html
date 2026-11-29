@@ -132,6 +132,7 @@
           <h2 id="poll-h">Live poll</h2>
         </div>
         <p id="pollQ" class="poll-q"></p>
+        <div id="pollStyles" class="poll-styles" role="group" aria-label="Poll look"></div>
         <div class="bars">
           <div class="bar-label"><span>Yes</span><span id="yesTxt">0</span></div>
           <div class="bar"><div id="yesBar" class="fill yes"></div></div>
@@ -395,6 +396,7 @@
       </div>
       <div id="scPoll" class="sub" hidden>
         <label class="col grow"><span>Poll question</span><input id="scQuestion" type="text" maxlength="200" placeholder="Empty: the next question from your settings"></label>
+        <label class="col"><span>Look</span><select id="scPollStyle"><option value="">As in Settings</option><option value="tug">Tug of war</option><option value="gauge">Live gauge</option><option value="jars">Ballot jars</option><option value="score">Scoreboard</option><option value="swipe">Swipe</option></select></label>
       </div>
       <div id="scQuiz" class="sub" hidden>
         <label class="col grow"><span>Quiz question</span><select id="scQuizN"></select></label>

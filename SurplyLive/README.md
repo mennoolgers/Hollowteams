@@ -104,6 +104,27 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Five poll looks (version 4.2)
+
+The Yes / No poll now has five looks of its own, so it no longer looks like other tools:
+
+| Look | What people see |
+|---|---|
+| **Tug of war** (`tug`) | A wide bar across the bottom; green and red push against each other, a glowing seam moves with every vote, faces of the voters at both ends. |
+| **Live gauge** (`gauge`) | A card beside you with a half circle meter from No to Yes; the needle swings with each vote, voters' names gather below. |
+| **Ballot jars** (`jars`) | Two glass jars beside you; every vote drops in as a ball with the voter's initials. |
+| **Scoreboard** (`score`) | A sports scoreboard at the bottom with flipping numbers, YES against NO. |
+| **Swipe** (`swipe`) | Every vote flies in as a name card, left for No and right for Yes, with a balance bar below. |
+
+Gauge and Jars sit beside you, so (like slides and the map) they move your camera picture aside.
+
+Where you choose the look:
+* **In the window, during a poll:** the Live poll card has a button for each look. Switching keeps the votes.
+* **Per scene in a timeline:** the scene editor has a **Look** choice next to the poll question.
+  "As in Settings" uses your standard look.
+* **Your standard look:** Settings → Poll → Style.
+* **Stream Deck:** `http://127.0.0.1:8765/effect/poll/style?style=jars` (or tug, gauge, score, swipe).
+
 ## Speaker notes, co-host suggestions and the session summary (version 4.1)
 
 ### Speaker notes

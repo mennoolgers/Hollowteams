@@ -71,6 +71,7 @@ effects:
     size: 0.6              # landscape slide width, as part of the picture width
 
   poll:                    # Yes / No poll, answered in the chat
+    style: tug             # tug (bar at the bottom), gauge (meter beside you), jars (balls drop in), score (scoreboard), swipe (name cards fly left and right)
     questions:             # each new poll shows the next question
       - "Is this your first time here?"
       - "Did you try this before?"

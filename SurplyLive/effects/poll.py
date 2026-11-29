@@ -144,6 +144,9 @@ class Poll(Effect):
             try:
                 if self.style in ("tug", "swipe"):
                     self._question_line(30 * u, W - (160 if self.style == "tug" else 200) * u)
+                if self.style == "swipe":
+                    for side in ("yes", "no"):
+                        self._card(" ", side, int(250 * u), int(50 * u))
                 elif self.style == "jars":
                     self._wrapped_question(28 * u, int(520 * u))
             except Exception:  # noqa: BLE001 - it is only a head start
@@ -210,11 +213,17 @@ class Poll(Effect):
                 "yes": answers.count("yes"), "no": answers.count("no")}
 
     # ---- small cached pictures ------------------------------------------------
+    def _trim(self):
+        """Keep the picture store small: forget the oldest half, never everything at once
+        (rebuilding all pictures in one frame would make the video stutter)."""
+        if len(self._sprites) > 700:
+            for key in list(self._sprites)[:350]:
+                self._sprites.pop(key, None)
+
     def _text(self, text, size, weight="bold", colour=(255, 255, 255), display=False, shadow=False):
         key = ("t", text, int(size), weight, colour, display, shadow)
         if key not in self._sprites:
-            if len(self._sprites) > 700:
-                self._sprites.clear()
+            self._trim()
             f = dfont(int(size), 700 if weight == "bold" else 600) if display else font(int(size), weight)
             l, t, r, b = f.getbbox(text or " ")
             pad = int(size * 0.5) if shadow else 3
@@ -382,8 +391,7 @@ class Poll(Effect):
     def _faces(self, side, people, size):
         key = ("faces", side, tuple(n for _v, n in people[-4:]), len(people), int(size))
         if key not in self._sprites:
-            if len(self._sprites) > 700:
-                self._sprites.clear()
+            self._trim()
             recent = [n for _v, n in people[-4:]][::-1]
             names = ", ".join(first_name(n) for n in recent[:3])
             more = len(people) - min(3, len(people))
@@ -561,7 +569,7 @@ class Poll(Effect):
         jw, jh = int(190 * u), int(380 * u)
         gap = int(40 * u)
         jy = int(50 * u + q.shape[0] + sub.shape[0] + 22 * u)
-        jh = min(jh, int(H - jy - 110 * u))
+        jh = min(jh, int(H - jy - 120 * u))
         back, front = self._jar_sprites(jw, jh)
         ball = int(28 * u)
         step = ball + int(5 * u)
@@ -589,11 +597,11 @@ class Poll(Effect):
                 blend(frame, self._ball(name, side, ball), b["x"], b["y"], op)
             blend(frame, front, jx, jy, op)
             num = self._text(str(len(people)), 46 * u, display=True)
-            blend(frame, num, jx + (jw - num.shape[1]) / 2, jy + jh + 4 * u, op)
+            blend(frame, num, jx + (jw - num.shape[1]) / 2, jy + jh + 14 * u, op)
             col = mix(self.yes_colour if side == "yes" else self.no_colour, (255, 255, 255), 0.45)
             lab = self._text(f"{(self.yes_label if side == 'yes' else self.no_label).upper()} · {self._pct(len(people), total)}%",
                              15 * u, colour=col)
-            blend(frame, lab, jx + (jw - lab.shape[1]) / 2, jy + jh + 4 * u + num.shape[0] + 2 * u, op)
+            blend(frame, lab, jx + (jw - lab.shape[1]) / 2, jy + jh + 14 * u + num.shape[0] + 2 * u, op)
         gone = set(self._balls) - set(self.votes)
         for voter in gone:
             del self._balls[voter]

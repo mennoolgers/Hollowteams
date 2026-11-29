@@ -30,6 +30,8 @@ CHOICES = {
     "animation": ["slide", "fade"],
     "correct": ["A", "B", "C", "D", "E", "F"],
 }
+# Choices that depend on where the setting is (two effects can use the same word, e.g. "style")
+PATH_CHOICES = {("effects", "poll", "style"): ["tug", "gauge", "jars", "score", "swipe"]}
 LABELS = {"fps": "Frames per second", "blur": "Camera blur", "brb": "Back in a moment", "yes_words": "Words that count as yes",
           "no_words": "Words that count as no", "lookback_seconds": "Answers before showing count (seconds)",
           "end_seconds": "End text stays (seconds)", "play_music": "Play music", "pin_colour": "Pin colour",
@@ -119,8 +121,8 @@ def _field(node, key, path):
             return {**base, "type": "items", "items": items, "template": template}
         return {**base, "type": "lines", "value": [str(v) for v in value]}
     text = "" if value is None else str(value)
-    if key in CHOICES:
-        options = list(CHOICES[key])
+    if tuple(path) in PATH_CHOICES or key in CHOICES:
+        options = list(PATH_CHOICES.get(tuple(path)) or CHOICES[key])
         if text and text not in options:
             options.append(text)
         return {**base, "type": "choice", "value": text, "options": options}

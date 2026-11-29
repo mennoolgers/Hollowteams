@@ -598,3 +598,9 @@ body.show-mode .chat-foot #chatNext { flex: 1; height: 46px; font-size: 15px; bo
 .meter i:nth-child(4) { height: 11px; } .meter i:nth-child(5) { height: 14px; }
 .meter i.on { background: #4CC38A; }
 .s-chip.no-sound { color: var(--warn); border-color: rgba(233,196,106,0.6); background: rgba(233,196,106,0.1); }
+
+/* Poll look: one chip per style in the Live poll card */
+.poll-styles { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.poll-styles .chip { font: 600 12px/1 inherit; padding: 7px 11px; border-radius: 14px; border: 1px solid rgba(111, 168, 220, .35);
+  background: transparent; color: inherit; cursor: pointer; }
+.poll-styles .chip.on { background: var(--accent, #6FA8DC); border-color: transparent; color: #061E36; }

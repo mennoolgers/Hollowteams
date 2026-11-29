@@ -143,6 +143,9 @@ class EffectsManager:
                         fx.set(True, now, {})
                 elif name == "poll":
                     question = str((scene.get("poll") or {}).get("question") or "").strip()
+                    style = str((scene.get("poll") or {}).get("style") or "").strip()
+                    if style and style != fx.style:
+                        fx.handle("style", now, {"style": style})
                     if not fx.is_on():
                         fx.set(True, now, {"text": question} if question else {})
                     elif question and question != fx.question:
