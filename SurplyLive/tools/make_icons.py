@@ -269,6 +269,36 @@ def main():
     d.rounded_rectangle((34 * k, 98 * k, 62 * k, 102 * k), 2 * k, fill=no)
     label(img, "Swipe", white); finish(img, "poll-swipe")
 
+    # Spin the wheel: the top of a big wheel with a gold slice under the pointer
+    for name, text in (("wheel", "Wheel"), ("wheel-spin", "Spin"), ("wheel-remove", "Winner off")):
+        img = base(c)
+        layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        ld = ImageDraw.Draw(layer)
+        cx, cy, r, ri = 72, 112, 74, 40
+        cols = [rgb(c["primary"]), (12, 44, 78), (38, 88, 138), (16, 52, 90)]
+        n, step = 12, 30
+        for i in range(n):
+            a0 = -90 - step / 2 + i * step
+            fill = (255, 200, 97) if i == 0 else cols[i % 4]
+            ld.pieslice(((cx - r) * k, (cy - r) * k, (cx + r) * k, (cy + r) * k), a0, a0 + step, fill=fill,
+                        outline=(255, 255, 255, 90), width=k)
+        ld.ellipse(((cx - ri) * k, (cy - ri) * k, (cx + ri) * k, (cy + ri) * k), fill=rgb(c["deep"]),
+                   outline=(255, 255, 255, 120), width=2 * k)
+        ld.ellipse(((cx - r) * k, (cy - r) * k, (cx + r) * k, (cy + r) * k), outline=(255, 255, 255, 170), width=2 * k)
+        mask = Image.new("L", img.size, 0)
+        ImageDraw.Draw(mask).rectangle((0, 0, SIZE * k, 100 * k), fill=255)
+        layer.putalpha(Image.composite(layer.getchannel("A"), Image.new("L", img.size, 0), mask))
+        img = Image.alpha_composite(img, layer)
+        d = ImageDraw.Draw(img)
+        d.polygon([(63 * k, 28 * k), (81 * k, 28 * k), (72 * k, 44 * k)], fill=(255, 200, 97), outline=white, width=2 * k)
+        if name == "wheel-spin":
+            d.arc((88 * k, 10 * k, 126 * k, 48 * k), 200, 470, fill=white, width=5 * k)
+            d.polygon([(118 * k, 8 * k), (128 * k, 20 * k), (114 * k, 22 * k)], fill=white)
+        if name == "wheel-remove":
+            d.ellipse((96 * k, 8 * k, 130 * k, 42 * k), fill=(224, 122, 95), outline=white, width=2 * k)
+            d.line((105 * k, 25 * k, 121 * k, 25 * k), fill=white, width=5 * k)
+        label(img, text, white); finish(img, name)
+
     # Live map: a pin on a little map with dots; Reset shows a circular arrow
     for name, text in (("map", "Map"), ("map-reset", "Reset map"), ("map-europe", "Europe"),
                        ("map-world", "World"), ("map-netherlands", "Netherlands")):

@@ -42,6 +42,7 @@
     quiz: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.3M12 17v.01"/>',
     rating: '<path d="M4 16h16"/><circle cx="14" cy="16" r="2.5"/><path d="M6 12v-2M10 12V8M14 11V6M18 12V9"/>',
     words: '<path d="M4 9h7M4 14h11M4 19h6"/><path d="M15 5h5M17 10h3"/>',
+    wheel: '<path d="M3 20a9 9 0 0 1 18 0"/><path d="M12 20V11M12 20l-6.4-6.4M12 20l6.4-6.4M12 20H3M12 20h9"/><path d="M10.5 6.5h3L12 9z"/>',
     people: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.8 14.2c2.3.1 4 1.6 4.6 4.3"/>',
     map: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
     countdown: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/>',
@@ -56,11 +57,11 @@
 
   const GROUPS = [
     ["Scenes", ["preshow", "slides", "brb"]],
-    ["Moments", ["poll", "quiz", "rating", "map", "words"]],
+    ["Moments", ["poll", "quiz", "rating", "map", "words", "wheel"]],
     ["Overlays", ["countdown", "logo", "people"]],
   ];
   const KIND = { preshow: "Countdown + music", slides: "Scene", brb: "Scene", 
-                 poll: "Chat answers", map: "Chat places", words: "Chat words", quiz: "A to D answers", rating: "1 to 10 scale", logo: "Overlay", people: "Live count" };
+                 poll: "Chat answers", map: "Chat places", words: "Chat words", quiz: "A to D answers", rating: "1 to 10 scale", wheel: "Picks someone", logo: "Overlay", people: "Live count" };
   const PRESETS = [3, 5, 10, 15];
 
   // ---- building the parts that depend on the effect list ----------------------
@@ -109,6 +110,7 @@
     if (name === "map" && S.map) return plural(S.map.people, "person", "people");
     if (name === "poll" && S.poll) return S.poll.yes + " yes · " + S.poll.no + " no";
     if (name === "people" && S.people) return S.people.count === null || S.people.count === undefined ? "On · number?" : S.people.count + " in the call";
+    if (name === "wheel" && S.wheel) return S.wheel.spinning ? "Spinning…" : S.wheel.winner ? S.wheel.winner : plural(S.wheel.count, "name", "names");
     if (name === "slides" && S.slides && S.slides.count) return "Slide " + (S.slides.index + 1) + " of " + S.slides.count;
     return "";
   }
@@ -182,6 +184,7 @@
     renderPoll();
     renderMap();
     renderWords();
+    renderWheel();
     renderQuiz();
     renderRating();
     renderChatState();
@@ -306,9 +309,40 @@
   }
 
   function renderNowShowing() {
-    const cards = ["pollCard", "quizCard", "ratingCard", "wordsCard", "peopleCard", "mapCard"];
+    const cards = ["pollCard", "quizCard", "ratingCard", "wordsCard", "wheelCard", "peopleCard", "mapCard"];
     $("nowShowing").hidden = cards.every((id) => $(id).hidden);
     document.body.classList.toggle("has-now", !$("nowShowing").hidden);
+  }
+
+  function renderWheel() {
+    const w = S.wheel;
+    $("wheelCard").hidden = !(w && w.on);
+    if (!w || !w.on) return;
+    $("wheelCount").textContent = w.count;
+    $("wheelWinner").textContent = w.spinning ? "Spinning…" : w.winner ? "Winner: " + w.winner : w.question;
+    $("wheelSpin").disabled = w.spinning || w.count < 2;
+    $("wheelRemove").disabled = !w.winner || w.spinning;
+    $("wheelHint").textContent = !w.names.length
+      ? "No names yet. Open the Participants panel in Zoom (or People in Teams), or add names below."
+      : w.fromCall ? "Tap a name to leave that person out. Gold: already won and taken off."
+      : "Only chat names so far. Open the Participants panel in Zoom (or People in Teams) to add everyone in the call.";
+    const box = $("wheelNames");
+    const sig = w.names.map((n) => n.name + ":" + n.state).join("|");
+    if (box.dataset.sig === sig) return;
+    box.dataset.sig = sig;
+    box.textContent = "";
+    w.names.forEach((n) => {
+      const b = document.createElement("button");
+      b.className = "chip " + n.state;
+      b.textContent = n.name;
+      b.title = n.state === "left" ? "On the 'never pick' list in Settings"
+        : n.state === "won" ? "Already won: tap to put back on the wheel"
+        : n.state === "off" ? "Left out: tap to put back on the wheel" : "Tap to leave out";
+      b.setAttribute("aria-pressed", n.state === "on" ? "true" : "false");
+      b.disabled = n.state === "left";
+      b.addEventListener("click", () => press("/effect/wheel/tap?name=" + encodeURIComponent(n.name)));
+      box.appendChild(b);
+    });
   }
 
   function renderPoll() {
@@ -439,6 +473,17 @@
   $("ratingNext").addEventListener("click", () => press("/effect/rating/next"));
   $("ratingReset").addEventListener("click", () => press("/effect/rating/reset"));
   $("wordsReset").addEventListener("click", () => press("/effect/words/reset"));
+  $("wheelSpin").addEventListener("click", () => press("/effect/wheel/spin"));
+  $("wheelRemove").addEventListener("click", () => press("/effect/wheel/remove"));
+  $("wheelReset").addEventListener("click", () => press("/effect/wheel/reset"));
+  const addNames = () => {
+    const v = $("wheelAdd").value.trim();
+    if (!v) return;
+    press("/effect/wheel/add?names=" + encodeURIComponent(v));
+    $("wheelAdd").value = "";
+  };
+  $("wheelAddBtn").addEventListener("click", addNames);
+  $("wheelAdd").addEventListener("keydown", (e) => { if (e.key === "Enter") addNames(); });
   const addWord = () => {
     const v = $("wordsAdd").value.trim();
     if (!v) return;
@@ -577,7 +622,7 @@
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const cur = () => ED && ED.timeline.scenes[ED.sel];
   function blankScene(name) {
-    return { name: name, show: [], fire: [], slides: { deck: "", slide: 1 }, map: { area: "" }, words: { question: "" }, quiz: { n: 0 }, rating: { question: "", again: false }, poll: { question: "", style: "" },
+    return { name: name, show: [], fire: [], slides: { deck: "", slide: 1 }, map: { area: "" }, words: { question: "" }, wheel: { question: "" }, quiz: { n: 0 }, rating: { question: "", again: false }, poll: { question: "", style: "" },
              countdown: { minutes: (S && S.timerMinutes) || 5 }, question: "",
              preshow: { minutes: 5, at: "", style: "", blur: "", event: "", tagline: "", details: "", presenter: "", time_slot: "", agenda: "" } };
   }
@@ -637,6 +682,7 @@
     $("scPoll").hidden = !sc.show.includes("poll");
     $("scMap").hidden = !sc.show.includes("map");
     $("scWords").hidden = !sc.show.includes("words");
+    $("scWheel").hidden = !sc.show.includes("wheel");
     $("scQuiz").hidden = !sc.show.includes("quiz");
     $("scRating").hidden = !sc.show.includes("rating");
     sc.quiz = Object.assign({ n: 0 }, sc.quiz || {});
@@ -651,6 +697,8 @@
     setVal("scRatingAgain", sc.rating.again ? "again" : "");
     sc.words = Object.assign({ question: "" }, sc.words || {});
     setVal("scWordsQ", sc.words.question);
+    sc.wheel = Object.assign({ question: "" }, sc.wheel || {});
+    setVal("scWheelQ", sc.wheel.question);
     sc.map = Object.assign({ area: "" }, sc.map || {});
     setVal("scMapArea", sc.map.area);
     $("scTimer").hidden = !sc.show.includes("countdown");
@@ -721,6 +769,7 @@
   $("scPollStyle").addEventListener("change", (e) => { cur().poll.style = e.target.value; });
   $("scMapArea").addEventListener("change", (e) => { cur().map.area = e.target.value; });
   $("scWordsQ").addEventListener("input", (e) => { cur().words.question = e.target.value; });
+  $("scWheelQ").addEventListener("input", (e) => { cur().wheel.question = e.target.value; });
   $("scQuizN").addEventListener("change", (e) => { cur().quiz.n = parseInt(e.target.value, 10) || 0; });
   $("scRatingQ").addEventListener("input", (e) => { cur().rating.question = e.target.value; });
   $("scRatingAgain").addEventListener("change", (e) => { cur().rating.again = e.target.value === "again"; });

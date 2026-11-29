@@ -104,6 +104,47 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Spin the wheel (version 4.3)
+
+A big wheel rises from the bottom of the picture with the names of the people in your call. It
+spins, slows down and stops on one name under the gold pointer; that name appears large above the
+wheel ("You're up!"). You stay in the middle of the picture.
+
+**Who is on the wheel**
+* **Everyone in the call:** open the **Participants** panel in Zoom (or **People** in Teams) once.
+  It can stay small at the side. SurplyLive reads the names from it every few seconds and keeps
+  them, also when you close the panel later.
+* **Everyone who writes in the chat**, also when the panel is closed.
+* **Names you add by hand:** in the wheel card, "Add names by hand" (separate names with ";").
+* **Never picked:** Settings → Spin the wheel → Never pick (for example yourself, your co-host or
+  the organiser). In the window you can also tap a name to leave that person out; tap again to
+  put them back.
+* With fewer than 12 people every name comes round more than once; with more than 36 each spin
+  shows a fair sample. The winner is always drawn from everyone, so everyone has the same chance.
+
+**In the window** (also on the iPad): the **Spin the wheel** card shows the names, **Spin**,
+**Take winner off** (so the next spin picks someone new) and **Everyone back**.
+
+**Timeline:** add Spin the wheel to a scene; the scene editor has a **Wheel question** line
+(e.g. "Who wins the book?"). The **session summary** lists everyone the wheel picked.
+
+**Stream Deck** (Website action, "GET request in background" ticked; icons in `stream-deck-icons`):
+
+| Key | Website address | Icon |
+|---|---|---|
+| Show / hide the wheel | `http://127.0.0.1:8765/effect/wheel` | `wheel.png` |
+| Spin (shows the wheel first if needed) | `http://127.0.0.1:8765/effect/wheel/spin` | `wheel-spin.png` |
+| Take the winner off | `http://127.0.0.1:8765/effect/wheel/remove` | `wheel-remove.png` |
+
+**Settings → Spin the wheel:** the question, the text above the winner, whether names come from the
+call and/or the chat, extra names, never pick, winners leave the wheel automatically, spin time.
+
+**Checking the names (once, in a real meeting):** reading the names from Zoom's and Teams' panels
+is new. In a meeting with the Participants or People panel open, double-click
+`run_people_probe.command`. At the end of `people_probe.txt` it lists the names the wheel would
+use. If they are wrong or missing, send that file to your developer. (It contains the names of
+the people in that meeting, so share it only with them.)
+
 ## Five poll looks (version 4.2)
 
 The Yes / No poll now has five looks of its own, so it no longer looks like other tools:

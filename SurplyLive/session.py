@@ -149,6 +149,9 @@ class SessionLog:
         q_html = "".join(f'<li><b>{e(m["name"])}</b> {e(m["text"])}</li>' for m in questions) or "<li>No questions in the chat.</li>"
         s_html = "".join(f'<li><b>{e(m["name"])}</b> {e(m["text"])}</li>' for m in shown) or "<li>No chat messages were put on screen.</li>"
         rec_html = "".join(f"<li>{e(r)}</li>" for r in recordings)
+        wheel = self.c.effects.effects.get("wheel")
+        winners = list(getattr(wheel, "winners", []) or [])
+        w_html = "".join(f"<li><b>Spin {i}</b> {e(n)}</li>" for i, n in enumerate(winners, 1))
 
         return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>{e(title)} · session summary</title>
@@ -195,6 +198,7 @@ footer {{ color:#8496AB; font-size:12px; text-align:center; padding:0 24px 40px;
 {('<h2>What we did together</h2>' + ''.join(sections)) if sections else ''}
 <h2>Messages on screen</h2><ul class="msgs">{s_html}</ul>
 <h2>Questions from the chat</h2><ul class="msgs">{q_html}</ul>
+{('<h2>Picked by the wheel</h2><ul class="msgs">' + w_html + '</ul>') if w_html else ''}
 {('<h2>Recording</h2><ul class="msgs">' + rec_html + '</ul>') if rec_html else ''}
 </main>
 <footer>Made with SurplyLive</footer>

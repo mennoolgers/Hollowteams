@@ -1,5 +1,6 @@
 #!/bin/bash
-# Double-click during a meeting (Zoom or Teams) to check where the people count is shown.
+# Double-click during a meeting (Zoom or Teams) to check where the people count is shown,
+# and (with the Participants or People panel open) which names Spin the wheel can read.
 cd "$(dirname "$0")"
 if [ ! -x .venv/bin/python ]; then
   echo "First run setup_mac.command (double-click it), then try again."

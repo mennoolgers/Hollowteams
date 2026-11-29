@@ -58,6 +58,78 @@ def parse_rows(rows: list) -> list:
     return messages
 
 
+# ---------------------------------------------------------------------------
+# Names of the people in the call (for Spin the wheel), from the Participants panel (Zoom) or
+# the People panel (Teams). Only readable while that panel is open; names are kept once seen.
+# ---------------------------------------------------------------------------
+ROSTER_MARK = re.compile(r"participant|roster|in this meeting|in the meeting|in deze vergadering|deelnemers|"
+                         r"attendees|aanwezigen|people in|personen in", re.I)
+ROSTER_ITEM = ("AXRow", "AXCell", "AXListItem", "AXTreeItem", "AXOutlineRow", "AXButton", "AXGroup")
+STATUS_WORD = re.compile(r"\b(muted|unmuted|mute|unmute|mic|microphone|camera|video|audio|speaking|raised|hand|"
+                         r"organi[sz]er|presenter|attendee|host|co-host|guest|external|unverified|me|you|"
+                         r"gedempt|organisator|gast|extern|camera uit|presentator|deelnemer)\b", re.I)
+NOT_A_NAME = re.compile(r"particip|\b(invite|uitnodigen|mute all|everyone|iedereen|in this meeting|in the meeting|"
+                        r"suggested|suggestions|lobby|waiting|wachtruimte|share|copy|search|zoeken|more|meer|options|"
+                        r"opties|people|personen|attendees|aanwezigen|deelnemers|close|sluiten|admit|toelaten|chat)\b|"
+                        r"https?:|@|\d{3,}|^\W*$", re.I)
+
+
+def roster_name(label: str):
+    """A person's name from a line in the participants list, or None."""
+    text = " ".join(str(label or "").split())
+    if not text or len(text) > 120:
+        return None
+    text = re.sub(r"\s*\((?:[^)]*)\)", "", text).strip()           # (Host, me), (Guest), (Organizer)
+    parts = [p.strip() for p in text.split(",") if p.strip()]
+    if not parts:
+        return None
+    if len(parts) >= 2 and not STATUS_WORD.search(parts[1]) and len(parts[1].split()) <= 3 \
+            and not STATUS_WORD.search(parts[0]):
+        name = f"{parts[1]} {parts[0]}"                                # Teams: "Ribeiro, Ana"
+    else:
+        name = parts[0]
+    name = re.sub(r"\s+(?:is |has )?(?:speaking|muted|gedempt)$", "", name, flags=re.I).strip(" -·:")
+    if not (2 <= len(name) <= 50) or NOT_A_NAME.search(name) or not re.search(r"[^\W\d_]", name):
+        return None
+    if STATUS_WORD.fullmatch(name.lower()):
+        return None
+    return name
+
+
+def read_roster(get, roots, limit=15000):
+    """Names in the open participants list under these accessibility elements (a set)."""
+    names = set()
+    stack = [(el, 0, False) for el in roots]
+    seen = 0
+    while stack and seen < limit:
+        el, depth, inside = stack.pop()
+        seen += 1
+        role = str(get(el, "AXRole") or "")
+        label = " ".join(str(get(el, a) or "") for a in ("AXTitle", "AXDescription", "AXDOMIdentifier", "AXIdentifier"))
+        if not inside and len(label) < 120 and ROSTER_MARK.search(label) and role not in ("AXButton", "AXStaticText"):
+            inside = True
+        elif inside and role in ROSTER_ITEM:
+            first = None
+            for a in ("AXTitle", "AXDescription", "AXValue"):
+                value = get(el, a)
+                if value:
+                    first = roster_name(value)
+                    if first:
+                        break
+            if first is None:                                          # else: its first piece of text
+                for child in (get(el, "AXChildren") or [])[:6]:
+                    if str(get(child, "AXRole") or "") == "AXStaticText":
+                        first = roster_name(get(child, "AXValue") or get(child, "AXTitle"))
+                        if first:
+                            break
+            if first and role != "AXGroup":
+                names.add(first)
+                continue
+        if depth < 60:
+            stack.extend((c, depth + 1, inside) for c in get(el, "AXChildren") or [])
+    return names
+
+
 class ZoomChatReader(threading.Thread):
     def __init__(self, on_message, interval: float = 0.6):
         super().__init__(daemon=True)
@@ -70,6 +142,8 @@ class ZoomChatReader(threading.Thread):
         self._table = None
         self._last_search = 0.0
         self.people = None               # people in the meeting (from the Participants button)
+        self.names = set()               # names seen in the Participants panel
+        self._names_at = 0.0
         self._people_el = None
         self._people_at = 0.0
 
@@ -198,6 +272,16 @@ class ZoomChatReader(threading.Thread):
                     self._count_people()
                 except Exception:  # noqa: BLE001 - the count is a bonus; the chat matters more
                     self.people = None
+                if time.time() - self._names_at > 5:
+                    self._names_at = time.time()
+                    try:
+                        apps = [a for a in self._ws.sharedWorkspace().runningApplications()
+                                if str(a.bundleIdentifier() or "") == "us.zoom.xos"]
+                        if apps:
+                            root = self._app_el(apps[0].processIdentifier())
+                            self.names |= read_roster(self._get, self._get(root, "AXWindows") or [])
+                    except Exception:  # noqa: BLE001 - names are a bonus too
+                        pass
                 if self._table is None:
                     if time.time() - self._last_search < 2:
                         time.sleep(self.interval)
@@ -262,6 +346,8 @@ class TeamsChatReader(threading.Thread):
         self._last_search = 0.0
         self.people = None               # people in the meeting (People button badge or panel)
         self._people_at = 0.0
+        self.names = set()               # names seen in the People panel
+        self._names_at = 0.0
         self._roster = None
 
     def stop(self):
@@ -481,6 +567,16 @@ class TeamsChatReader(threading.Thread):
                     self._count_people(sources)
                 except Exception:  # noqa: BLE001 - the count is a bonus; the chat matters more
                     self.people = None
+                if time.time() - self._names_at > 5:
+                    self._names_at = time.time()
+                    try:
+                        for kind, pid in sources:
+                            root = self._roots.get(pid)
+                            if root is not None:
+                                windows = self._teams_windows(root) if kind == "edge" else (self._get(root, "AXWindows") or [])
+                                self.names |= {teams_name(n) for n in read_roster(self._get, windows)}
+                    except Exception:  # noqa: BLE001 - names are a bonus too
+                        pass
                 if self._list is None:
                     if time.time() - self._last_search < 2:
                         time.sleep(self.interval)
@@ -566,6 +662,14 @@ class ChatReaders:
             if n is not None:
                 return n, getattr(reader, "where", name)
         return None, None
+
+    @property
+    def names(self) -> set:
+        """Names of the people in the call, as far as seen in the participants panels."""
+        found = set()
+        for _name, reader in self.readers:
+            found |= set(getattr(reader, "names", ()) or ())
+        return found
 
     @property
     def status(self) -> str:

@@ -16,7 +16,7 @@ from session import SessionLog
 from timeline import Timelines
 from web import start_server
 
-VERSION = "4.2"
+VERSION = "4.3"
 
 
 def local_ip() -> str:
@@ -90,7 +90,7 @@ class Controller:
 
         self.chat = None
         chat_cfg = self.config["chat"]
-        if any(n in self.effects.effects for n in ("poll", "map", "words", "people", "quiz", "rating")) and (chat_cfg.get("zoom", True) or chat_cfg.get("teams", True)):
+        if any(n in self.effects.effects for n in ("poll", "map", "words", "people", "quiz", "rating", "wheel")) and (chat_cfg.get("zoom", True) or chat_cfg.get("teams", True)):
             self.chat = ChatReaders(self._chat_message,
                                     zoom=chat_cfg.get("zoom", True), teams=chat_cfg.get("teams", True))
             self.chat.start()
@@ -108,6 +108,8 @@ class Controller:
         source = (voter or "").split(":", 1)[0]
         self.feed.append({"id": self._feed_next, "name": name, "text": text, "source": source,
                           "time": time.strftime("%H:%M"), "history": history})
+        if "wheel" in self.effects.effects:   # whoever writes in the chat is on the wheel
+            self.effects.command("wheel", "chat", {"name": name})
         if history:
             return                          # was already in the chat: never a poll answer
         print(f"chat: {voter or name!r} wrote {text[:60]!r}", flush=True)   # visible in surplylive.log
@@ -237,6 +239,7 @@ class Controller:
 
     def _watch(self):
         last_people = (None, None)
+        last_names = 0
         last_log = 0.0
         while self._running:
             if time.time() - last_log > 2:      # note the results of what is on screen
@@ -245,6 +248,11 @@ class Controller:
                     self.session.tick()
                 except Exception as exc:  # noqa: BLE001 - the summary must never stop the show
                     print("session summary:", exc, flush=True)
+            if self.chat is not None and "wheel" in self.effects.effects:
+                names = self.chat.names                # names seen in the Participants / People panel
+                if len(names) != last_names:
+                    last_names = len(names)
+                    self.effects.command("wheel", "people", {"names": sorted(names)})
             if self.chat is not None and "people" in self.effects.effects:
                 people = self.chat.people              # (number, "Zoom" / "Teams") read by the chat reader
                 if people != last_people:
@@ -494,6 +502,8 @@ class Controller:
             data["rating"] = fx["rating"].summary()
         if "people" in fx:
             data["people"] = fx["people"].summary()
+        if "wheel" in fx:
+            data["wheel"] = fx["wheel"].summary()
         if "map" in fx:
             data["map"] = fx["map"].summary()
             area = data["map"]["area"]                 # changed by a Stream Deck key or a scene: remember it

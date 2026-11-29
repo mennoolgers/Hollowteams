@@ -20,7 +20,7 @@ SECTIONS = {   # top-level blocks: title, description, needs a restart
 EFFECT_TITLES = {
     "countdown": "Countdown", "logo": "Logo", "brb": "Back in a moment", "slides": "Slides", "poll": "Poll",
     "quiz": "Quiz", "rating": "Rating", "words": "Word cloud", "people": "People in the call",
-    "map": "Live map", "preshow": "Pre-show", "highlight": "Chat question",
+    "map": "Live map", "preshow": "Pre-show", "highlight": "Chat question", "wheel": "Spin the wheel",
 }
 CHOICES = {
     "corner": ["top-left", "top-right", "bottom-left", "bottom-right"],
@@ -43,7 +43,10 @@ LABELS = {"fps": "Frames per second", "blur": "Camera blur", "brb": "Back in a m
           "time_slot": "Time slot", "end_text": "End text", "low_label": "Word at the low end",
           "high_label": "Word at the high end", "yes_label": "Yes label", "no_label": "No label",
           "yes_colour": "Yes colour", "no_colour": "No colour", "adjust": "Adjust the count", "sound": "Record sound", "microphone": "Microphone",
-          "margin": "Distance from the edge"}
+          "margin": "Distance from the edge", "wheel": "Spin the wheel", "winner_text": "Text above the winner",
+          "from_call": "Everyone in the call", "from_chat": "Everyone who writes in the chat", "names": "Extra names",
+          "leave_out": "Never pick", "remove_winners": "Winners leave the wheel", "spin_seconds": "Spin time (seconds)",
+          "max_names": "Most names on the wheel"}
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 RETIRED_BLOCKS = ("keyword", "confetti", "glow")      # effects that were removed from SurplyLive
 # Words that YAML could read as on/off or a number when written without quotes

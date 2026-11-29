@@ -115,6 +115,17 @@ effects:
     lookback_seconds: 120  # words typed this long before you show the cloud also count
     top_colour: "#FFC861"  # the most popular word
 
+  wheel:                   # Spin the wheel: picks someone from the call; rises from the bottom of the picture
+    question: "Who answers the next question?"   # shown top left; e.g. "Wie beantwoordt de volgende vraag?"
+    winner_text: "You're up!"   # above the winner's name; e.g. "Jij bent!" or "You win the book!"
+    from_call: true        # everyone in the Participants (Zoom) or People (Teams) panel, while it is open
+    from_chat: true        # everyone who writes in the chat
+    names: []              # extra names, always on the wheel
+    leave_out: []          # never picked, e.g. yourself, your co-host, the organiser
+    remove_winners: false  # true: a winner leaves the wheel automatically
+    spin_seconds: 7        # how long a spin takes
+    max_names: 36          # more people than this: each spin shows a fair sample (the winner is always drawn from everyone)
+
   people:                  # People in the call: live count from Zoom or Teams
     corner: bottom-left    # top-left, top-right, bottom-left or bottom-right
     label: "in the call"   # e.g. "in de call"

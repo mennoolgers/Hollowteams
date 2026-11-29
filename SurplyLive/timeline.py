@@ -103,6 +103,7 @@ class Timelines:
         rating = scene.get("rating") or {}
         out["rating"] = {"question": str(rating.get("question") or "").strip()[:120], "again": bool(rating.get("again"))}
         out["words"] = {"question": str((scene.get("words") or {}).get("question") or "").strip()[:120]}
+        out["wheel"] = {"question": str((scene.get("wheel") or {}).get("question") or "").strip()[:120]}
         out["map"] = {"area": area if area in ("europe", "world", "netherlands") else ""}
         poll = scene.get("poll") or {}
         style = str(poll.get("style") or "").strip().lower()

@@ -190,6 +190,26 @@
           <button id="wordsReset" class="ghost grow">Empty the cloud</button>
         </div>
       </section>
+      <section id="wheelCard" class="panel" aria-labelledby="wheel-h" hidden>
+        <div class="row between">
+          <h2 id="wheel-h">Spin the wheel</h2>
+          <span class="map-count"><strong id="wheelCount">0</strong> on the wheel</span>
+        </div>
+        <p id="wheelWinner" class="poll-q"></p>
+        <div class="row">
+          <button id="wheelSpin" class="soft grow">Spin</button>
+          <button id="wheelRemove" class="soft grow">Take winner off</button>
+          <button id="wheelReset" class="ghost">Everyone back</button>
+        </div>
+        <p id="wheelHint" class="map-empty"></p>
+        <div id="wheelNames" class="wheel-names" role="group" aria-label="Names on the wheel: tap to leave someone out"></div>
+        <details class="more"><summary>Add names by hand</summary>
+          <div class="row">
+            <input id="wheelAdd" class="grow side-input" type="text" maxlength="400" placeholder="e.g. Ana Ribeiro; Pieter de Vries" aria-label="Add names by hand">
+            <button id="wheelAddBtn" class="soft">Add</button>
+          </div>
+        </details>
+      </section>
       <section id="peopleCard" class="panel" aria-labelledby="people-h" hidden>
         <div class="row between">
           <h2 id="people-h">People in the call</h2>
@@ -407,6 +427,9 @@
       </div>
       <div id="scWords" class="sub" hidden>
         <label class="col grow"><span>Word cloud question</span><input id="scWordsQ" type="text" maxlength="120" placeholder="Empty: keep the current question"></label>
+      </div>
+      <div id="scWheel" class="sub" hidden>
+        <label class="col grow"><span>Wheel question</span><input id="scWheelQ" type="text" maxlength="120" placeholder="Empty: keep the current question"></label>
       </div>
       <div id="scMap" class="sub" hidden>
         <label class="col"><span>Map</span>

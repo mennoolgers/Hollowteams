@@ -4,7 +4,9 @@ Writes down where Zoom and Teams (app, or Teams in Microsoft Edge) show how many
 in the meeting, so SurplyLive's people count can be checked or adjusted. Nothing is sent
 anywhere: the result is a text file in the SurplyLive folder, people_probe.txt.
 
-Use it during a meeting (Zoom or Teams), with at least one other person joined.
+Use it during a meeting (Zoom or Teams), with at least one other person joined, and with the
+Participants panel (Zoom) or People panel (Teams) open: then it also lists the names that Spin
+the wheel would put on the wheel.
 """
 import re
 import sys
@@ -86,6 +88,14 @@ def main() -> int:
             if depth < 90:
                 stack.extend((c, depth + 1) for c in get(el, "AXChildren") or [])
         lines.append(f"(looked at {seen} items)")
+        try:                                       # what Spin the wheel would read from the open panel
+            sys.path.insert(0, str(OUT.parent))
+            from chat_reader import read_roster
+            names = sorted(read_roster(get, get(root, "AXWindows") or [], limit=40000))
+            lines.append(f"\nNames for Spin the wheel ({len(names)}): " + (", ".join(names) or
+                         "none found. Is the Participants (Zoom) or People (Teams) panel open?"))
+        except Exception as exc:  # noqa: BLE001
+            lines.append(f"Names for Spin the wheel: could not check ({exc})")
     OUT.write_text("\n".join(lines), encoding="utf-8")
     print(f"Done. Saved {OUT.name} in the SurplyLive folder. You can open it to see what is in it,")
     print("then send it to your developer.")

@@ -604,3 +604,11 @@ body.show-mode .chat-foot #chatNext { flex: 1; height: 46px; font-size: 15px; bo
 .poll-styles .chip { font: 600 12px/1 inherit; padding: 7px 11px; border-radius: 14px; border: 1px solid rgba(111, 168, 220, .35);
   background: transparent; color: inherit; cursor: pointer; }
 .poll-styles .chip.on { background: var(--accent, #6FA8DC); border-color: transparent; color: #061E36; }
+
+/* Spin the wheel: names on the wheel, tap to leave someone out */
+.wheel-names { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; max-height: 168px; overflow-y: auto; }
+.wheel-names .chip { font: 600 12px/1 inherit; padding: 7px 11px; border-radius: 14px; border: 1px solid rgba(111, 168, 220, .35);
+  background: rgba(111, 168, 220, .12); color: inherit; cursor: pointer; }
+.wheel-names .chip.off { opacity: .45; text-decoration: line-through; background: transparent; }
+.wheel-names .chip.won { background: rgba(255, 200, 97, .2); border-color: rgba(255, 200, 97, .6); }
+.wheel-names .chip.left { opacity: .35; cursor: default; background: transparent; }
