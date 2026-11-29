@@ -67,6 +67,14 @@ def parse_start(at: str):
 _display_fonts = {}
 
 
+def blur_amount(value, default):
+    """0 (sharp camera) to 100 (very strong blur); anything else gives the default."""
+    try:
+        return max(0.0, min(100.0, float(value)))
+    except (TypeError, ValueError):
+        return default
+
+
 def dfont(size, weight=600):
     """Space Grotesk (the display font of the SurplyLive design); Inter as a fallback."""
     key = (int(size), weight)
@@ -119,6 +127,7 @@ class PreShow(Effect):
             "time_slot": str(self.cfg.get("time_slot", "") or ""),
             "agenda": "\n".join(agenda) if isinstance(agenda, list) else str(agenda),
             "end_text": str(self.cfg.get("end_text", "We're starting!")),
+            "blur": blur_amount(self.cfg.get("blur"), 60),
         }
         self.opts = dict(self.defaults)
         self.music_path, self.problem = find_music(str(self.cfg.get("music", "") or ""))
@@ -411,6 +420,7 @@ class PreShow(Effect):
         if isinstance(options.get("agenda"), list):
             o["agenda"] = "\n".join(options["agenda"])
         o["style"] = o["style"].lower() if o["style"].lower() in STYLES else self.defaults["style"]
+        o["blur"] = blur_amount(options.get("blur"), self.defaults["blur"])
         return o
 
     def change(self, now, options=None):
@@ -422,6 +432,7 @@ class PreShow(Effect):
             self._build_async(o)
             self.previous, self.switch_t = self.opts, None      # start fading once the new look is ready
             self.opts = o
+        self.opts["blur"] = o["blur"]                 # the blur changes at once (nothing to redraw)
         timing = (str(options.get("at", "")), str(float(options.get("minutes") or self.defaults["minutes"])))
         if timing != self.timing:                     # a different start time or length: restart it
             self._start_countdown(options)
@@ -435,6 +446,9 @@ class PreShow(Effect):
         self.timing = (str(options.get("at", "")), str(float(options.get("minutes") or self.defaults["minutes"])))
 
     def handle(self, action, now, options):
+        if action == "blur":                                      # /effect/preshow/blur?n=30
+            self.opts["blur"] = blur_amount(options.get("n") or options.get("blur"), self.opts.get("blur", 60))
+            return
         if action == "style":                                     # /effect/preshow/style?style=aurora
             if self.fade.on:
                 self.change(now, options)
@@ -462,6 +476,14 @@ class PreShow(Effect):
 
     # ---- each frame ---------------------------------------------------------------------------
     def _blurred(self, frame, scale=32, sigma=1.2):
+        """The camera, blurred. The numbers per style are the look at blur 60 (the default);
+        the 'blur' setting makes it stronger (up to 100) or softer (0 = sharp)."""
+        amount = float(self.opts.get("blur", 60))
+        if amount < 1:
+            return frame.copy()
+        f = amount / 60
+        scale = max(2, int(round(scale * f)))
+        sigma = max(0.3, sigma * min(f, 1.4))
         small = cv2.resize(frame, (max(8, self.W // scale), max(5, self.H // scale)), interpolation=cv2.INTER_AREA)
         return cv2.resize(cv2.GaussianBlur(small, (0, 0), sigma), (self.W, self.H), interpolation=cv2.INTER_CUBIC)
 

@@ -121,6 +121,8 @@ class Timelines:
         agenda = "\n".join(agenda) if isinstance(agenda, list) else str(agenda)
         out["preshow"] = {"minutes": pre_minutes, "at": at if re.fullmatch(r"\d{1,2}[:.]\d{2}", at) else "",
                           "style": style if style in ("aurora", "editorial", "ring") else "",
+                          "blur": "" if pre.get("blur") is None or not str(pre.get("blur")).isdigit()
+                                  else str(min(100, int(pre.get("blur")))),
                           "event": str(pre.get("event") or "").strip()[:60],
                           "tagline": str(pre.get("tagline") or "").strip()[:90],
                           "details": str(pre.get("details") or "").strip()[:60],

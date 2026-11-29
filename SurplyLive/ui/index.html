@@ -313,6 +313,17 @@
             <option value="editorial">Editorial</option>
           </select>
         </label>
+        <label class="col"><span>Camera blur</span>
+          <select id="scPreBlur">
+            <option value="">Default (from settings)</option>
+            <option value="0">None (sharp)</option>
+            <option value="25">Light</option>
+            <option value="45">Soft</option>
+            <option value="60">Medium</option>
+            <option value="80">Strong</option>
+            <option value="100">Very strong</option>
+          </select>
+        </label>
         <label class="col"><span>Pre-show countdown (minutes)</span><input id="scPreMinutes" type="number" min="0.5" max="600" step="0.5"></label>
         <label class="col"><span>or start time (e.g. 10:00)</span><input id="scPreAt" type="text" maxlength="5" placeholder="hh:mm" autocomplete="off"></label>
         <p class="hint">With a start time, the countdown runs to that time. A pre-show that is already running keeps its countdown.</p>

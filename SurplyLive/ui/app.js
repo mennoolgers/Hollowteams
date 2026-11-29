@@ -505,7 +505,7 @@
   function blankScene(name) {
     return { name: name, show: [], fire: [], slides: { deck: "", slide: 1 }, map: { area: "" }, words: { question: "" }, quiz: { n: 0 }, rating: { question: "", again: false }, poll: { question: "" },
              countdown: { minutes: (S && S.timerMinutes) || 5 }, question: "",
-             preshow: { minutes: 5, at: "", style: "", event: "", tagline: "", details: "", presenter: "", time_slot: "", agenda: "" } };
+             preshow: { minutes: 5, at: "", style: "", blur: "", event: "", tagline: "", details: "", presenter: "", time_slot: "", agenda: "" } };
   }
   async function captureLook() {
     try { return await (await fetch("/api/timeline/capture", { cache: "no-store" })).json(); }
@@ -580,11 +580,12 @@
     setVal("scMapArea", sc.map.area);
     $("scTimer").hidden = !sc.show.includes("countdown");
     $("scPreshow").hidden = !sc.show.includes("preshow");
-    sc.preshow = Object.assign({ minutes: 5, at: "", style: "", event: "", tagline: "", details: "", presenter: "",
+    sc.preshow = Object.assign({ minutes: 5, at: "", style: "", blur: "", event: "", tagline: "", details: "", presenter: "",
                                  time_slot: "", agenda: "" }, sc.preshow || {});
     setVal("scPreMinutes", sc.preshow.minutes);
     setVal("scPreAt", sc.preshow.at);
     setVal("scPreStyle", sc.preshow.style);
+    setVal("scPreBlur", String(sc.preshow.blur || ""));
     setVal("scPreEvent", sc.preshow.event);
     setVal("scPreTagline", sc.preshow.tagline);
     setVal("scPreDetails", sc.preshow.details);
@@ -650,6 +651,7 @@
   $("scPreMinutes").addEventListener("input", (e) => { cur().preshow.minutes = parseFloat(e.target.value) || 5; });
   $("scPreAt").addEventListener("input", (e) => { cur().preshow.at = e.target.value.trim(); });
   $("scPreStyle").addEventListener("change", (e) => { cur().preshow.style = e.target.value; });
+  $("scPreBlur").addEventListener("change", (e) => { cur().preshow.blur = e.target.value; });
   for (const [id, key] of [["scPreEvent", "event"], ["scPreTagline", "tagline"], ["scPreDetails", "details"],
                            ["scPrePresenter", "presenter"], ["scPreSlot", "time_slot"], ["scPreAgenda", "agenda"]]) {
     $(id).addEventListener("input", (e) => { cur().preshow[key] = e.target.value; });

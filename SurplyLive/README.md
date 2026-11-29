@@ -104,6 +104,19 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Pre-show camera blur (version 3.6)
+
+How blurred you are behind the pre-show is adjustable, from 0 (sharp) to 100 (very strong);
+60 is the look it had before.
+
+* **Default:** Settings → Pre-show → Blur (or `blur:` under `preshow:` in `config.yaml`).
+* **Per scene:** Edit timeline → scene with Pre-show → **Camera blur** (None, Light, Soft, Medium,
+  Strong, Very strong, or the default).
+* **While it runs:** `http://127.0.0.1:8765/effect/preshow/blur?n=30` changes it at once, handy as
+  a Stream Deck key. Also works as `.../effect/preshow?blur=30` when starting the pre-show.
+
+The pre-show styles still darken the camera a little behind their texts, also at blur 0.
+
 ## Settings page (version 3.5)
 
 All settings can now be changed inside SurplyLive: menu at the top right (the sliders icon) →

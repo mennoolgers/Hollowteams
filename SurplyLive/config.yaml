@@ -131,6 +131,7 @@ effects:
 
   preshow:                 # Pre-show: blurred camera, breathing logo, countdown and music
     style: ring            # ring (glass disc), aurora (drifting light) or editorial (magazine)
+    blur: 60               # camera blur behind the pre-show: 0 = sharp, 100 = very strong
     minutes: 5             # default countdown; a scene or ?minutes=10 / ?at=10:00 overrides it
     title: "We start in"
     event: ""              # e.g. "High-performing teams" (a timeline scene can set its own)
