@@ -20,7 +20,12 @@ Stream Deck uses:
 The control window also uses /api/... addresses. The ones that change your camera
 or output only answer the window itself (they need a special header that other
 web pages cannot send).
+
+Remote control (iPad / phone on the same Wi-Fi): when switched on, a second server listens on
+the network (port + 1). It only answers devices that bring the secret key from the QR code;
+it never opens folders on this Mac and cannot change the remote control settings.
 """
+import hmac
 import json
 import mimetypes
 import threading
@@ -37,13 +42,33 @@ PREVIEW_SIZE = (960, 540)
 PREVIEW_FPS = 15
 
 
-def start_server(controller, port: int):
-    """Start in the background. Returns (server, None) or (None, error message)."""
+NOT_PAIRED = """<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>SurplyLive</title></head>
+<body style="background:#0D1926;color:#EAF1F8;font:16px -apple-system,system-ui,sans-serif;display:grid;
+place-items:center;height:100vh;margin:0;text-align:center;padding:24px">
+<div><h1 style="font-size:22px">SurplyLive remote control</h1>
+<p>This device is not connected (yet).<br>On your Mac, open SurplyLive, menu &gt; Remote control,
+and scan the QR code with this device's camera.</p></div></body></html>"""
+
+
+def start_server(controller, port: int, remote: bool = False):
+    """Start in the background. Returns (server, None) or (None, error message).
+    remote=True: the Wi-Fi server for an iPad or phone (needs the secret key)."""
     manager = controller.effects
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
+
+        def _key_ok(self, options):
+            """Remote: the key from the QR code, in the address or (after the first visit) a cookie."""
+            key = controller.remote_key or ""
+            given = options.get("key") or ""
+            for part in (self.headers.get("Cookie") or "").split(";"):
+                name, _, value = part.strip().partition("=")
+                if name == "surplylive_key" and not given:
+                    given = value
+            return bool(key) and hmac.compare_digest(given.encode(), key.encode())
 
         # ---- replies -------------------------------------------------------
         def _reply(self, code, body, kind="application/json"):
@@ -52,6 +77,9 @@ def start_server(controller, port: int):
             self.send_header("Content-Type", kind if kind.startswith("image") else f"{kind}; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
+            if remote and getattr(self, "_set_cookie", False):
+                self.send_header("Set-Cookie", f"surplylive_key={controller.remote_key}; Path=/; "
+                                               "Max-Age=31536000; HttpOnly; SameSite=Strict")
             self.end_headers()
             if self.command != "HEAD":
                 self.wfile.write(data)
@@ -80,16 +108,16 @@ def start_server(controller, port: int):
             try:
                 while controller.engine is not None:
                     frame = controller.engine.preview
-                    if frame is not None:
-                        small = cv2.resize(frame, PREVIEW_SIZE, interpolation=cv2.INTER_AREA)
+                    if frame is not None:                # smaller over Wi-Fi
+                        small = cv2.resize(frame, (640, 360) if remote else PREVIEW_SIZE, interpolation=cv2.INTER_AREA)
                         ok, jpg = cv2.imencode(".jpg", cv2.cvtColor(small, cv2.COLOR_RGB2BGR),
-                                               [cv2.IMWRITE_JPEG_QUALITY, 82])
+                                               [cv2.IMWRITE_JPEG_QUALITY, 70 if remote else 82])
                         if ok:
                             data = jpg.tobytes()
                             self.wfile.write(b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "
                                              + str(len(data)).encode() + b"\r\n\r\n" + data + b"\r\n")
                             self.wfile.flush()
-                    time.sleep(1 / PREVIEW_FPS)
+                    time.sleep(1 / (10 if remote else PREVIEW_FPS))
             except (BrokenPipeError, ConnectionResetError, OSError):
                 pass
 
@@ -104,11 +132,18 @@ def start_server(controller, port: int):
 
         # ---- routes --------------------------------------------------------
         def _handle(self):
-            if self.headers.get("Host", "") not in allowed_hosts:
-                return self._json(403, {"ok": False, "error": "use http://127.0.0.1"})
             url = urlparse(self.path)
             parts = [p for p in url.path.split("/") if p]
             options = dict(parse_qsl(url.query))
+            if remote:
+                if not self._key_ok(options):
+                    return self._reply(403, NOT_PAIRED, "text/html") if not parts else \
+                        self._json(403, {"ok": False, "error": "not connected: scan the QR code again"})
+                self._set_cookie = "key" in options
+                if parts[:2] in (["api", "open"], ["api", "remote"]) or parts[:1] == ["remote"]:
+                    return self._json(403, {"ok": False, "error": "only on the Mac itself"})
+            elif self.headers.get("Host", "") not in allowed_hosts:
+                return self._json(403, {"ok": False, "error": "use http://127.0.0.1"})
 
             if not parts:
                 return self._file("ui", "index.html")
@@ -171,7 +206,14 @@ def start_server(controller, port: int):
 
         def _api(self, parts, options):
             if parts == ["state"]:
-                return self._json(200, controller.snapshot())
+                data = controller.snapshot()
+                data["remoteView"] = remote
+                return self._json(200, data)
+            if parts == ["remote"] and not remote and self.command == "GET":
+                return self._json(200, controller.remote_info())
+            if parts == ["remote", "qr.svg"] and not remote:
+                svg = controller.remote_qr_svg()
+                return self._reply(200, svg, "image/svg+xml") if svg else self._json(404, {"ok": False})
             if parts == ["preview.mjpg"]:
                 return self._preview_stream()
             if parts == ["slides", "thumb"]:
@@ -211,6 +253,8 @@ def start_server(controller, port: int):
                     return self._json(400, {"ok": False, "error": str(exc)})
                 restart = controller.apply_settings(result["changed"])
                 return self._json(200, {"ok": True, "changed": result["changed"], "restart": restart})
+            elif parts == ["remote"]:
+                return self._json(200, controller.set_remote(bool(body.get("on")), bool(body.get("newKey"))))
             elif parts == ["map", "area"]:
                 if not controller.map_area(str(body.get("area"))):
                     return self._json(400, {"ok": False, "error": "unknown map"})
@@ -264,8 +308,10 @@ def start_server(controller, port: int):
             pass  # keep quiet
 
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        server = ThreadingHTTPServer(("0.0.0.0" if remote else "127.0.0.1", port), Handler)
     except OSError as exc:
+        if remote:
+            return None, f"Remote control: port {port} is busy ({exc.strerror})."
         return None, f"Web address port {port} is busy ({exc.strerror}). Is SurplyLive already open?"
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()

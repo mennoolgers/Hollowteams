@@ -104,6 +104,26 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Remote control from an iPad or phone (version 3.7)
+
+Run your show from an iPad or phone next to you: the same SurplyLive window, over the Wi-Fi.
+
+1. On the Mac: menu at the top right → **Remote control (iPad / phone)** → switch it **On**.
+2. Point the camera of the iPad or phone at the QR code and tap the link. That is all.
+3. Tip: in Safari, Share → **Add to Home Screen** gives you a SurplyLive icon that opens it directly.
+4. The first time, macOS may ask whether SurplyLive (or Python) may accept incoming network
+   connections: click **Allow**.
+
+* Everything works from the iPad or phone: Go live, effects, timeline, slides, chat questions,
+  quiz reveal, map, Settings. Opening folders on the Mac is left out there.
+* Safe: the QR code holds a secret key. Devices without it get "not connected". **New code** in the
+  same dialog makes a new key and disconnects every device that had the old one. Switching it
+  **Off** closes the Wi-Fi door completely; your Stream Deck keeps working either way.
+* The iPad or phone must be on the same Wi-Fi as the Mac. It uses port 8766 (`remote_port` under
+  `server:` in `config.yaml` to change it). The preview is a bit smaller over Wi-Fi to keep it smooth.
+* SurplyLive remembers whether remote control was on, and the key, so the Home Screen icon keeps
+  working after a restart.
+
 ## Pre-show camera blur (version 3.6)
 
 How blurred you are behind the pre-show is adjustable, from 0 (sharp) to 100 (very strong);

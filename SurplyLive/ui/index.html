@@ -2,7 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SurplyLive">
+<meta name="theme-color" content="#0B1622">
+<link rel="apple-touch-icon" href="/assets/app-icon.png">
 <title>SurplyLive</title>
 <link rel="stylesheet" href="/ui/style.css">
 </head>
@@ -24,11 +30,12 @@
       </button>
       <div id="menu" class="menu" role="menu" hidden>
         <button role="menuitem" id="openSettings">Settings</button>
-        <button role="menuitem" data-open="slides">Open slides folder</button>
-        <button role="menuitem" data-open="timelines">Open timelines folder</button>
-        <button role="menuitem" data-open="folder">Open SurplyLive folder</button>
-        <button role="menuitem" data-open="log">Show log</button>
-        <button role="menuitem" data-open="config">Open config.yaml (advanced)</button>
+        <button role="menuitem" id="openRemote" class="mac-only">Remote control (iPad / phone)</button>
+        <button role="menuitem" class="mac-only" data-open="slides">Open slides folder</button>
+        <button role="menuitem" class="mac-only" data-open="timelines">Open timelines folder</button>
+        <button role="menuitem" class="mac-only" data-open="folder">Open SurplyLive folder</button>
+        <button role="menuitem" class="mac-only" data-open="log">Show log</button>
+        <button role="menuitem" class="mac-only" data-open="config">Open config.yaml (advanced)</button>
       </div>
     </div>
   </header>
@@ -256,6 +263,26 @@
     <span id="versionFoot" class="foot-item end">SurplyLive</span>
   </footer>
 </div>
+<dialog id="remoteDlg" class="remote-dlg" aria-labelledby="remote-h">
+  <div class="remote-head">
+    <h2 id="remote-h">Remote control</h2>
+    <button id="remoteClose" type="button" class="ghost small" aria-label="Close">Close</button>
+  </div>
+  <p class="remote-intro">Run SurplyLive from your iPad or phone: the same window, on the same Wi-Fi as this Mac.</p>
+  <button id="remoteSwitch" type="button" class="switch remote-switch" role="switch" aria-checked="false">
+    <span class="track"><span class="knob"></span></span><span id="remoteSwitchText">Off</span></button>
+  <div id="remoteOn" hidden>
+    <img id="remoteQr" class="remote-qr" alt="QR code to open SurplyLive on your iPad or phone">
+    <ol class="remote-steps">
+      <li>Point the camera of your iPad or phone at this code and tap the link.</li>
+      <li>Tip: in Safari, Share &gt; <b>Add to Home Screen</b> gives you a SurplyLive icon.</li>
+      <li>If your Mac asks whether SurplyLive (or Python) may accept incoming connections: <b>Allow</b>.</li>
+    </ol>
+    <p class="remote-url">Or type: <code id="remoteUrl"></code></p>
+    <button id="remoteNewKey" type="button" class="ghost small">New code (disconnects other devices)</button>
+  </div>
+  <p id="remoteError" class="remote-error" hidden></p>
+</dialog>
 <dialog id="editor" class="editor" aria-labelledby="ed-h">
   <div class="ed-head">
     <h2 id="ed-h">Edit presentation</h2>
@@ -362,5 +389,6 @@
 </dialog>
 <script src="/ui/app.js"></script>
 <script src="/ui/settings.js"></script>
+<script src="/ui/remote.js"></script>
 </body>
 </html>

@@ -14,7 +14,29 @@ from settings import CONFIG_FILE, HERE, load_config, load_state, save_state
 from timeline import Timelines
 from web import start_server
 
-VERSION = "3.6"
+VERSION = "3.7"
+
+
+def local_ip() -> str:
+    """This Mac's address on the Wi-Fi (no data is sent anywhere to find it)."""
+    import socket
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))
+        ip = s.getsockname()[0]
+    except OSError:
+        ip = ""
+    finally:
+        s.close()
+    return "" if ip.startswith("127.") else ip
+
+
+def qr_available() -> bool:
+    try:
+        import segno  # noqa: F401
+        return True
+    except ImportError:
+        return False
 
 
 class Controller:
@@ -51,6 +73,11 @@ class Controller:
 
         self.port = self.config["server"]["port"]
         self.server, self.server_error = start_server(self, self.port)
+        self.remote_server, self.remote_error = None, None
+        remote = self.state.get("remote") or {}
+        self.remote_key = remote.get("key") or ""
+        if remote.get("on"):
+            self.set_remote(True)
 
         self.chat = None
         chat_cfg = self.config["chat"]
@@ -214,6 +241,46 @@ class Controller:
         countdown = self.effects.effects.get("countdown")
         if countdown is not None and countdown.is_on():       # running: restart with the new time
             self.effects.command("countdown", "on", {"minutes": self.timer_minutes})
+
+    # ---- Remote control: the window on an iPad or phone on the same Wi-Fi --------------
+    @property
+    def remote_port(self):
+        return int(self.config["server"].get("remote_port") or self.port + 1)
+
+    def set_remote(self, on: bool, new_key: bool = False) -> dict:
+        import secrets
+        if new_key or not self.remote_key:
+            self.remote_key = secrets.token_urlsafe(9)   # devices with the old key are out
+        if on and self.remote_server is None:
+            self.remote_server, self.remote_error = start_server(self, self.remote_port, remote=True)
+        elif not on and self.remote_server is not None:
+            self.remote_server.shutdown()
+            self.remote_server.server_close()
+            self.remote_server, self.remote_error = None, None
+        self.state["remote"] = {"on": self.remote_server is not None, "key": self.remote_key}
+        save_state(self.state)
+        return self.remote_info()
+
+    def remote_info(self) -> dict:
+        ip = local_ip()
+        on = self.remote_server is not None
+        url = f"http://{ip}:{self.remote_port}/?key={self.remote_key}" if ip else ""
+        return {"on": on, "url": url if on else "", "ip": ip, "port": self.remote_port,
+                "error": self.remote_error, "qr": on and qr_available()}
+
+    def remote_qr_svg(self):
+        info = self.remote_info()
+        if not info["on"] or not info["url"]:
+            return None
+        try:
+            import io
+            import segno
+            out = io.BytesIO()
+            segno.make(info["url"], error="m").save(out, kind="svg", scale=7, dark="#061E36",
+                                                     light="#FFFFFF", border=2)
+            return out.getvalue()
+        except ImportError:
+            return None
 
     # ---- Settings page --------------------------------------------------------------
     def apply_settings(self, changed: list) -> list:
@@ -391,4 +458,6 @@ class Controller:
             self.chat.stop()
         if self.server is not None:
             self.server.shutdown()
+        if self.remote_server is not None:
+            self.remote_server.shutdown()
         self.engine.shutdown()
