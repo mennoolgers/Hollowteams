@@ -16,7 +16,7 @@ from session import SessionLog
 from timeline import Timelines
 from web import start_server
 
-VERSION = "4.4"
+VERSION = "4.5"
 
 
 def local_ip() -> str:
@@ -90,7 +90,7 @@ class Controller:
 
         self.chat = None
         chat_cfg = self.config["chat"]
-        if any(n in self.effects.effects for n in ("poll", "map", "words", "people", "quiz", "rating", "wheel")) and (chat_cfg.get("zoom", True) or chat_cfg.get("teams", True)):
+        if any(n in self.effects.effects for n in ("poll", "map", "words", "people", "quiz", "rating", "wheel", "guess")) and (chat_cfg.get("zoom", True) or chat_cfg.get("teams", True)):
             self.chat = ChatReaders(self._chat_message,
                                     zoom=chat_cfg.get("zoom", True), teams=chat_cfg.get("teams", True))
             self.chat.start()
@@ -113,7 +113,7 @@ class Controller:
         if history:
             return                          # was already in the chat: never a poll answer
         print(f"chat: {voter or name!r} wrote {text[:60]!r}", flush=True)   # visible in surplylive.log
-        for listener in ("poll", "map", "words", "quiz", "rating"):   # answers for each chat activity
+        for listener in ("poll", "map", "words", "quiz", "rating", "guess"):   # answers for each chat activity
             self.effects.command(listener, "chat", {"name": name, "text": text, "voter": voter or name})
 
     # ---- chat questions on screen -------------------------------------------------
@@ -507,6 +507,8 @@ class Controller:
             data["rating"] = fx["rating"].summary()
         if "people" in fx:
             data["people"] = fx["people"].summary()
+        if "guess" in fx:
+            data["guess"] = fx["guess"].summary()
         if "wheel" in fx:
             data["wheel"] = fx["wheel"].summary()
             data["wheel"]["namesNote"] = self.chat.names_note if self.chat is not None else ""

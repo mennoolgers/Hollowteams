@@ -190,6 +190,25 @@
           <button id="wordsReset" class="ghost grow">Empty the cloud</button>
         </div>
       </section>
+      <section id="guessCard" class="panel" aria-labelledby="guess-h" hidden>
+        <div class="row between">
+          <h2 id="guess-h">Guess the number</h2>
+          <span class="map-count"><strong id="guessCount">0</strong> guesses</span>
+        </div>
+        <p id="guessQ" class="poll-q"></p>
+        <p id="guessSecret" class="guess-secret"></p>
+        <div class="row">
+          <button id="guessNext" class="soft grow">Reveal the number</button>
+          <button id="guessLock" class="ghost">Lock in</button>
+          <button id="guessHide" class="ghost">Hide guesses</button>
+        </div>
+        <div class="row">
+          <button id="guessBack" class="ghost grow">Back to the question</button>
+          <button id="guessRound" class="ghost grow">New round</button>
+        </div>
+        <p id="guessArmed" class="map-empty"></p>
+        <ol id="guessList" class="guess-list" aria-label="Guesses: tap Sit out to leave someone out"></ol>
+      </section>
       <section id="wheelCard" class="panel" aria-labelledby="wheel-h" hidden>
         <div class="row between">
           <h2 id="wheel-h">Spin the wheel</h2>
@@ -430,6 +449,9 @@
       </div>
       <div id="scWords" class="sub" hidden>
         <label class="col grow"><span>Word cloud question</span><input id="scWordsQ" type="text" maxlength="120" placeholder="Empty: keep the current question"></label>
+      </div>
+      <div id="scGuess" class="sub" hidden>
+        <label class="col grow"><span>Guess the number: question</span><select id="scGuessN"></select></label>
       </div>
       <div id="scWheel" class="sub" hidden>
         <label class="col grow"><span>Wheel question</span><input id="scWheelQ" type="text" maxlength="120" placeholder="Empty: keep the current question"></label>

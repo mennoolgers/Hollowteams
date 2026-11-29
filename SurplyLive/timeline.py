@@ -100,6 +100,11 @@ class Timelines:
         except (TypeError, ValueError):
             quiz_n = 0
         out["quiz"] = {"n": quiz_n}
+        try:
+            guess_n = max(0, min(99, int((scene.get("guess") or {}).get("n") or 0)))
+        except (TypeError, ValueError):
+            guess_n = 0
+        out["guess"] = {"n": guess_n}
         rating = scene.get("rating") or {}
         out["rating"] = {"question": str(rating.get("question") or "").strip()[:120], "again": bool(rating.get("again"))}
         out["words"] = {"question": str((scene.get("words") or {}).get("question") or "").strip()[:120]}

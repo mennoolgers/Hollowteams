@@ -612,3 +612,14 @@ body.show-mode .chat-foot #chatNext { flex: 1; height: 46px; font-size: 15px; bo
 .wheel-names .chip.off { opacity: .45; text-decoration: line-through; background: transparent; }
 .wheel-names .chip.won { background: rgba(255, 200, 97, .2); border-color: rgba(255, 200, 97, .6); }
 .wheel-names .chip.left { opacity: .35; cursor: default; background: transparent; }
+
+/* Guess the number: the answer for your eyes only, and the guesses with Sit out */
+.guess-secret { font-size: 12.5px; color: #FFC861; margin: -4px 0 10px; }
+.guess-list { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 4px; max-height: 220px; overflow-y: auto; }
+.guess-list li { display: flex; align-items: center; gap: 10px; font-size: 13px; padding: 5px 8px; border-radius: 8px;
+  background: rgba(111, 168, 220, .08); }
+.guess-list li .who { flex: 1; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guess-list li .what { color: #C9D6E3; font-variant-numeric: tabular-nums; }
+.guess-list li.out { opacity: .45; }
+.guess-list li.out .who { text-decoration: line-through; }
+.guess-list .small { padding: 4px 9px; font-size: 11.5px; }

@@ -20,7 +20,7 @@ SECTIONS = {   # top-level blocks: title, description, needs a restart
 EFFECT_TITLES = {
     "countdown": "Countdown", "logo": "Logo", "brb": "Back in a moment", "slides": "Slides", "poll": "Poll",
     "quiz": "Quiz", "rating": "Rating", "words": "Word cloud", "people": "People in the call",
-    "map": "Live map", "preshow": "Pre-show", "highlight": "Chat question", "wheel": "Spin the wheel",
+    "map": "Live map", "preshow": "Pre-show", "highlight": "Chat question", "wheel": "Spin the wheel", "guess": "Guess the number",
 }
 CHOICES = {
     "corner": ["top-left", "top-right", "bottom-left", "bottom-right"],
@@ -31,7 +31,8 @@ CHOICES = {
     "correct": ["A", "B", "C", "D", "E", "F"],
 }
 # Choices that depend on where the setting is (two effects can use the same word, e.g. "style")
-PATH_CHOICES = {("effects", "poll", "style"): ["tug", "gauge", "jars", "score", "swipe"]}
+PATH_CHOICES = {("effects", "poll", "style"): ["tug", "gauge", "jars", "score", "swipe"],
+                ("effects", "guess", "winner"): ["closest", "no_over"]}
 LABELS = {"fps": "Frames per second", "blur": "Camera blur", "brb": "Back in a moment", "yes_words": "Words that count as yes",
           "no_words": "Words that count as no", "lookback_seconds": "Answers before showing count (seconds)",
           "end_seconds": "End text stays (seconds)", "play_music": "Play music", "pin_colour": "Pin colour",
@@ -46,7 +47,12 @@ LABELS = {"fps": "Frames per second", "blur": "Camera blur", "brb": "Back in a m
           "margin": "Distance from the edge", "wheel": "Spin the wheel", "winner_text": "Text above the winner",
           "from_call": "Everyone in the call", "from_chat": "Everyone who writes in the chat", "names": "Extra names",
           "leave_out": "Never pick", "remove_winners": "Winners leave the wheel", "spin_seconds": "Spin time (seconds)",
-          "max_names": "Most names on the wheel"}
+          "max_names": "Most names on the wheel", "show_guesses": "Show guesses as they come in",
+          "runners_up": "Runners-up", "tape_colour": "Tape colour", "tape_opacity": "Tape opacity (%)",
+          "plate_colour": "Plate colour", "plate_opacity": "Plate opacity (%)", "size": "Size (%)",
+          "guesses_word": "Word for guesses", "answer_word": "Word over the answer", "closest_word": "Word over the winner",
+          "off_by": "Off by ({n} = the difference)", "spot_on": "Spot on", "closed_text": "Guesses closed",
+          "nobody_text": "Nobody guessed", "over_text": "Everyone went over"}
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 RETIRED_BLOCKS = ("keyword", "confetti", "glow")      # effects that were removed from SurplyLive
 # Words that YAML could read as on/off or a number when written without quotes

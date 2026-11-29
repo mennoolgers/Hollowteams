@@ -304,6 +304,36 @@ def main():
             d.line((105 * k, 25 * k, 121 * k, 25 * k), fill=white, width=5 * k)
         label(img, text, white); finish(img, name)
 
+    # Guess the number: a measuring tape with dots for guesses and a coral pin for the answer
+    for name, text in (("guess", "Guess"), ("guess-next", "Reveal"), ("guess-lock", "Lock in"),
+                       ("guess-hide", "Hide"), ("guess-round", "New round")):
+        img = base(c); d = ImageDraw.Draw(img)
+        tape, ink = (255, 200, 97), (40, 30, 10)
+        d.rectangle((14 * k, 66 * k, 130 * k, 92 * k), fill=tape)
+        d.rectangle((9 * k, 62 * k, 15 * k, 96 * k), fill=(150, 120, 60))
+        for i, x in enumerate(range(20, 130, 9)):
+            d.line((x * k, 66 * k, x * k, (66 + (10 if i % 2 == 0 else 5)) * k), fill=ink, width=2 * k)
+        if name != "guess-hide":
+            for x, lv in ((34, 0), (58, 0), (66, 1 if name in ("guess", "guess-next") else 0), (90, 0), (112, 0)):
+                y = 56 - lv * 12
+                d.ellipse(((x - 5) * k, (y - 5) * k, (x + 5) * k, (y + 5) * k), fill=white, outline=rgb(c["deep"]), width=k)
+        if name == "guess":
+            d.text((96 * k, 28 * k), "?", font=font(34, "Bold"), fill=(255, 200, 97), anchor="mm")
+        if name == "guess-next":
+            d.line((78 * k, 24 * k, 78 * k, 92 * k), fill=(242, 103, 94), width=4 * k)
+            d.ellipse((70 * k, 16 * k, 86 * k, 32 * k), fill=(242, 103, 94), outline=white, width=2 * k)
+        if name == "guess-lock":
+            d.rounded_rectangle((60 * k, 22 * k, 84 * k, 42 * k), 3 * k, fill=white)
+            d.arc((63 * k, 8 * k, 81 * k, 32 * k), 180, 360, fill=white, width=4 * k)
+        if name == "guess-hide":
+            d.ellipse((48 * k, 28 * k, 96 * k, 52 * k), outline=white, width=4 * k)
+            d.ellipse((66 * k, 34 * k, 78 * k, 46 * k), fill=white)
+            d.line((50 * k, 56 * k, 94 * k, 24 * k), fill=white, width=4 * k)
+        if name == "guess-round":
+            d.arc((56 * k, 12 * k, 88 * k, 44 * k), 30, 320, fill=white, width=4 * k)
+            d.polygon([(84 * k, 10 * k), (92 * k, 22 * k), (80 * k, 24 * k)], fill=white)
+        label(img, text, white); finish(img, name)
+
     # Live map: a pin on a little map with dots; Reset shows a circular arrow
     for name, text in (("map", "Map"), ("map-reset", "Reset map"), ("map-europe", "Europe"),
                        ("map-world", "World"), ("map-netherlands", "Netherlands")):

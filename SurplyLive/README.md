@@ -104,6 +104,55 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Guess the number (version 4.5)
+
+A guessing game for the whole room, drawn on a measuring tape along the bottom of the picture.
+You ask a question with a number for an answer ("How many keys does a piano have?") and everyone
+types a guess in the Zoom or Teams chat.
+
+1. **The question.** Each guess lands on the tape as a dot, with the first name and the number over
+   it for a moment. The tape draws its own scale from the guesses, so nothing on it gives the answer
+   away; one wild guess does not stretch it but stands past the end, under a small arrow.
+2. **The real number.** Guessing closes and a coral pin runs along the tape, counting, to the answer.
+3. **The closest.** Their initials stand on the tape beside their guess, the stretch between them
+   and the answer is marked ("off by 1 key"), and the panel shows their name, guess and how far off
+   they were, with up to three runners-up. A tie goes to whoever typed first; changing your guess
+   puts you at the back of that line.
+
+**What counts as a guess:** one number, alone or in a short line: `90`, `1,284`, `1 284`, `7.5`,
+`7,5`, `90 keys`, `$500`, `30%`, `2k`, `14 million`, `2 mil`, `about 90`, `90 for me`, `I say 90!`,
+`ik denk 85`. One guess per person; their last one counts.
+Left out: `+1`, two numbers (`8/10`, `10:30`, `80-90`), `2nd`, `5pm`, and words on both sides of
+the number (`back in 5 minutes`). A lone `k` or `m` counts as thousand or million only when the
+real number is big enough (`5k` for a 5 km race stays 5). `1.284` and `1,284` are read the way
+that is nearer the real number.
+
+**In the window** (also on the iPad) the **Guess the number** card shows, for your eyes only, the
+answer and who is closest right now. Buttons: **Reveal the number** / **Show the closest**,
+**Lock in** (stop taking guesses) / **Reopen**, **Hide guesses** (the room sees only the count
+until the reveal), **Back to the question** (guessing opens again, guesses kept), **New round**
+(next question, guesses cleared), and **Sit out** beside every guess (e.g. a co-host who knows the
+answer).
+
+**Settings → Guess the number:** your questions, each with its answer and unit (`88 keys`, `$1,200`,
+`330 m`); who wins: **closest** or **no_over** (closest without going over; if everyone went over,
+nobody wins); show guesses as they come in; runners-up (0 to 3); people who never count; size;
+tape and panel colours with their opacity; and every word on screen, for your own phrasing or Dutch.
+
+**Timeline:** add Guess the number to a scene and choose which question it asks.
+**Session summary:** each round with the answer, the closest and the runners-up.
+
+**Stream Deck** (Website action, "GET request in background" ticked). Keys that cannot be undone
+ask twice: press once, then again within 4 seconds (the window card says when one is waiting).
+
+| Key | Website address | Icon |
+|---|---|---|
+| Show / hide the game | `http://127.0.0.1:8765/effect/guess` | `guess.png` |
+| Reveal the number, then the closest (twice) | `http://127.0.0.1:8765/effect/guess/next` | `guess-next.png` |
+| Lock in / reopen | `http://127.0.0.1:8765/effect/guess/lock` | `guess-lock.png` |
+| Hide / show the guesses | `http://127.0.0.1:8765/effect/guess/hide` | `guess-hide.png` |
+| New round (twice) | `http://127.0.0.1:8765/effect/guess/round` | `guess-round.png` |
+
 ## Names from Teams with one press (version 4.4)
 
 Spin the wheel now gets the names from Teams by itself: see "Who is on the wheel" below.

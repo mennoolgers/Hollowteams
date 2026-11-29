@@ -16,7 +16,7 @@ import cv2
 
 from settings import HERE
 
-ACTIVITIES = ("poll", "quiz", "rating", "words", "map")
+ACTIVITIES = ("poll", "quiz", "rating", "words", "map", "guess")
 
 
 class SessionLog:
@@ -91,6 +91,8 @@ class SessionLog:
             return data.get("words", 0) > 0
         if name == "map":
             return data.get("people", 0) > 0
+        if name == "guess":
+            return data.get("count", 0) > 0
         return False
 
     @staticmethod
@@ -248,4 +250,11 @@ footer {{ color:#8496AB; font-size:12px; text-align:center; padding:0 24px 40px;
             area = {"europe": "Europe", "world": "the world", "netherlands": "the Netherlands"}.get(d.get("area"), "")
             return (f'<span class="kind">Live map · {e(area)}</span><h3>Where everyone joined from</h3>'
                     f'<p>{d.get("people", 0)} people from {d.get("places", 0)} places</p><div class="chips">{chips}</div>')
+        if kind == "guess":
+            won = d.get("winner")
+            lines = (f'<p><b>Closest: {e(won["name"])}</b>, {e(won["guess"])} ({e(won["off"])})</p>' if won else "")
+            lines += "".join(f'<p>{i}. {e(r["name"])}, {e(r["guess"])} ({e(r["off"])})</p>'
+                             for i, r in enumerate(d.get("runners") or [], 2))
+            return (f'<span class="kind">Guess the number</span><h3>{e(d["question"] or "Guess the number")}</h3>'
+                    f'<p>The answer: <b>{e(d["answer"])}</b> · {d.get("count", 0)} guesses</p>' + lines)
         return ""

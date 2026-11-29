@@ -115,6 +115,34 @@ effects:
     lookback_seconds: 120  # words typed this long before you show the cloud also count
     top_colour: "#FFC861"  # the most popular word
 
+  guess:                   # Guess the number: everyone types a number in the chat; it lands on a measuring tape
+    questions:             # "New round" goes to the next one. answer: the number, with its unit if you like
+      - question: "How many keys does a piano have?"
+        answer: "88 keys"
+      - question: "How many bones are in the adult human body?"
+        answer: "206 bones"
+      - question: "How tall is the Eiffel Tower, in metres?"
+        answer: "330 m"
+    winner: closest        # closest, or no_over (closest without going over)
+    show_guesses: true     # false: only the count shows until the real number is revealed
+    runners_up: 2          # 0 to 3, listed beside the winner
+    name: "Guess the number"   # the small line over the question; e.g. "Raad het getal"
+    prompt: "Type your guess in the chat"   # e.g. "Typ je gok in de chat"
+    leave_out: []          # people who know the answer (e.g. your co-host): their guesses never count
+    size: 100              # 70 to 120 (%)
+    tape_colour: "#FFC861"
+    tape_opacity: 100      # %
+    plate_colour: "#061E36"
+    plate_opacity: 88      # %; low: the words stand over your camera with a shadow
+    guesses_word: "guesses"
+    answer_word: "The answer"
+    closest_word: "Closest"
+    off_by: "off by {n}"
+    spot_on: "Spot on!"
+    closed_text: "Guesses are closed"
+    nobody_text: "Nobody guessed"
+    over_text: "Everyone went over"
+
   wheel:                   # Spin the wheel: picks someone from the call; rises from the bottom of the picture
     question: "Who answers the next question?"   # shown top left; e.g. "Wie beantwoordt de volgende vraag?"
     winner_text: "You're up!"   # above the winner's name; e.g. "Jij bent!" or "You win the book!"
