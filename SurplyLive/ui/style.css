@@ -590,3 +590,11 @@ body.show-mode .chat-foot { display: flex; order: 10; }
 body.show-mode #chatPanel { display: flex; flex-direction: column; }
 body.show-mode .chat-foot #chatNext { flex: 1; height: 46px; font-size: 15px; border-radius: 11px; }
 #chat-h { white-space: nowrap; }
+
+/* sound meter on the record buttons */
+.meter { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; margin-left: 4px; }
+.meter i { width: 3px; border-radius: 1px; background: rgba(255,157,160,0.3); }
+.meter i:nth-child(1) { height: 4px; } .meter i:nth-child(2) { height: 6px; } .meter i:nth-child(3) { height: 8px; }
+.meter i:nth-child(4) { height: 11px; } .meter i:nth-child(5) { height: 14px; }
+.meter i.on { background: #4CC38A; }
+.s-chip.no-sound { color: var(--warn); border-color: rgba(233,196,106,0.6); background: rgba(233,196,106,0.1); }

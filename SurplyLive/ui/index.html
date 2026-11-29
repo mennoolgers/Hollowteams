@@ -49,7 +49,7 @@
     <div class="show-bar">
       <div class="brand"><img src="/assets/app-icon.png" alt="" class="show-logo"><span class="wordmark">SurplyLive</span></div>
       <button id="showAir" class="s-chip" title="Go live / stop output"><span class="dot"></span><span id="showAirText">OFF AIR</span></button>
-      <button id="showRec" class="s-chip" title="Start / stop recording"><span class="dot sq"></span><span id="showRecText">Record</span></button>
+      <button id="showRec" class="s-chip" title="Start / stop recording"><span class="dot sq"></span><span id="showRecText">Record</span><span class="meter" id="showMeter" hidden><i></i><i></i><i></i><i></i><i></i></span></button>
       <span id="showPeople" class="s-chip" hidden></span>
       <span id="showChat" class="s-chip"><span class="dot"></span><span id="showChatText">Chat</span></span>
       <span id="showWarn" class="s-chip warn" hidden title=""></span>
@@ -111,7 +111,7 @@
           <span id="liveLabel">Go live</span>
         </button>
         <button id="recBtn" class="rec-btn" title="Record what goes to the meeting, with your voice (MP4 in the recordings folder)">
-          <span class="rec-dot" aria-hidden="true"></span><span id="recLabel">Record</span>
+          <span class="rec-dot" aria-hidden="true"></span><span id="recLabel">Record</span><span class="meter" id="recMeter" hidden><i></i><i></i><i></i><i></i><i></i></span>
         </button>
         <label class="field grow">
           <span>Camera</span>

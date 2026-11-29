@@ -175,6 +175,10 @@ that plays everywhere (QuickTime, a browser, YouTube, Teams, ...).
 * **One-time step for the Mac app:** double-click `make_app_mac.command` once after this update, so
   macOS can ask whether SurplyLive may use the microphone (click **OK**). Until then SurplyLive
   records without sound and says so under the button.
+* While recording, a small **sound meter** on the REC button shows that your voice comes in (green
+  bars). If the microphone gives only silence, REC turns yellow with "no sound" and tells you why
+  (permission, muted, or another microphone is the default). The Prepare checklist also shows
+  whether recordings will get sound (since 4.1.1).
 
 | Stream Deck key | URL | Icon |
 |---|---|---|

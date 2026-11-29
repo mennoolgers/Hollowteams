@@ -63,6 +63,14 @@
   $("showWarn").addEventListener("click", () => setMode("prepare"));
   $("chatOnScreenHide").addEventListener("click", () => SL().post("/api/chat/hide"));
 
+  // five little bars that show how loud the microphone is while recording
+  function meter(el, level) {
+    el.hidden = level === null || level === undefined;
+    if (el.hidden) return;
+    el.querySelectorAll("i").forEach((bar, k) => bar.classList.toggle("on", level > (k + 0.5) / 6));
+  }
+  window.SurplyLiveMeter = meter;
+
   const mmss = (s) => {
     const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
     return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(sec).padStart(2, "0");
@@ -82,8 +90,11 @@
     $("showAir").className = "s-chip " + (live ? "live" : "");
     $("showAirText").textContent = live ? "ON AIR" : S.wantLive ? "Starting..." : "OFF AIR · Go live";
     const rec = S.recording || {};
-    $("showRec").className = "s-chip " + (rec.on ? "rec" : "");
-    $("showRecText").textContent = rec.on ? "REC " + mmss(rec.seconds) : "Record";
+    const noSound = rec.on && !!rec.notice;
+    $("showRec").className = "s-chip " + (rec.on ? "rec" : "") + (noSound ? " no-sound" : "");
+    $("showRecText").textContent = rec.on ? "REC " + mmss(rec.seconds) + (noSound ? " · no sound" : "") : "Record";
+    $("showRec").title = noSound ? rec.notice : rec.on ? "Recording" + (rec.mic ? " with " + rec.mic : "") + " (click to stop)" : "Start recording";
+    meter($("showMeter"), rec.on && !noSound ? rec.level : null);
     const p = S.people;
     const count = p && p.count !== null && p.count !== undefined ? p.count : null;
     $("showPeople").hidden = count === null;
@@ -208,6 +219,14 @@
     const missing = [...new Set(tl.scenes.map((sc) => sc.slides && sc.show.includes("slides") ? sc.slides.deck : "")
       .filter((d) => d && !decks.includes(d)))];
     for (const d of missing) items.push([false, "Slides deck “" + d + "” is not in the slides folder"]);
+    const mic = S.recording && S.recording.micStatus;
+    if (mic) {
+      if (!mic.sound) items.push([true, "Recording without sound (switched off in Settings)"]);
+      else if (!mic.app_ok) items.push([false, "Recordings get no sound yet: double-click make_app_mac.command once"]);
+      else if (mic.permission === "denied") items.push([false, "Microphone not allowed: System Settings > Privacy & Security > Microphone > SurplyLive on"]);
+      else if (mic.permission === "ask") items.push([false, "Microphone: macOS asks the first time you press Record (click OK)"]);
+      else items.push([true, "Microphone for recording: " + (mic.name || "default")]);
+    }
     if (S.recording && S.recording.error) items.push([false, S.recording.error]);
     for (const p of S.problems || []) {
       if (p !== obsProblem && !items.some((it) => it[1] === p)) items.push([false, p]);

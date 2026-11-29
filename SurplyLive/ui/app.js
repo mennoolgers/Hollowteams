@@ -119,6 +119,8 @@
     const mmss = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
     $("recBtn").classList.toggle("is-rec", r.on);
     $("recLabel").textContent = r.on ? "Stop recording · " + mmss(r.seconds) : "Record";
+    if (window.SurplyLiveMeter) window.SurplyLiveMeter($("recMeter"), r.on && !r.notice ? r.level : null);
+    $("recBtn").title = r.on && r.mic ? "Recording with " + r.mic : "Record what goes to the meeting, with your voice";
     if (r.on) $("statusText").textContent += "  ·  ● REC " + mmss(r.seconds);
     const text = r.error || (r.on ? r.notice || "" : r.last ? "Saved: " + r.last : "");
     $("recNote").hidden = !text;

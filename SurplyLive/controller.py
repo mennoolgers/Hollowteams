@@ -16,7 +16,7 @@ from session import SessionLog
 from timeline import Timelines
 from web import start_server
 
-VERSION = "4.1"
+VERSION = "4.1.1"
 
 
 def local_ip() -> str:
@@ -355,9 +355,23 @@ class Controller:
         self._live_since = None
         return None
 
+    def mic_status(self) -> dict:
+        """For the checklist: can recordings get sound? (looked up at most every 5 seconds)"""
+        from recorder import mic_allowed_in_app, mic_name, mic_permission
+        cached = getattr(self, "_mic_cache", None)
+        if cached and time.time() - cached[0] < 5:
+            return cached[1]
+        cfg = self.config.get("recording") or {}
+        info = {"sound": cfg.get("sound", True) is not False, "app_ok": mic_allowed_in_app(),
+                "permission": mic_permission(), "name": mic_name(cfg.get("microphone") or None)}
+        self._mic_cache = (time.time(), info)
+        return info
+
     def recording_info(self) -> dict:
         rec = self.recorder
+        rec.check_sound()
         return {"on": rec.recording, "seconds": int(rec.elapsed()), "error": rec.error, "notice": rec.notice,
+                "level": round(rec.level, 2), "mic": rec.mic, "micStatus": self.mic_status(),
                 "last": self.last_recording, "file": rec.path.name if rec.recording and rec.path else None}
 
     # ---- Settings page --------------------------------------------------------------

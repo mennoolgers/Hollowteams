@@ -35,6 +35,50 @@ def mic_allowed_in_app() -> bool:
         return True
 
 
+def mic_permission() -> str:
+    """'granted', 'denied' or 'ask' (macOS has not asked yet). Always 'granted' off the Mac."""
+    import sys
+    if sys.platform != "darwin":
+        return "granted"
+    try:
+        import AVFoundation
+        status = AVFoundation.AVCaptureDevice.authorizationStatusForMediaType_(AVFoundation.AVMediaTypeAudio)
+        return {0: "ask", 3: "granted"}.get(int(status), "denied")
+    except Exception:  # noqa: BLE001
+        return "granted"                     # cannot check: just try
+
+
+_ask_handler = None
+
+
+def ask_mic_permission():
+    """Let macOS show its 'allow microphone' question (on the main thread, as macOS wants)."""
+    global _ask_handler
+    try:
+        import AVFoundation
+        _ask_handler = lambda granted: None  # noqa: E731 - we read the status again later
+
+        def ask():
+            AVFoundation.AVCaptureDevice.requestAccessForMediaType_completionHandler_(
+                AVFoundation.AVMediaTypeAudio, _ask_handler)
+        try:
+            from PyObjCTools import AppHelper
+            AppHelper.callAfter(ask)
+        except Exception:  # noqa: BLE001
+            ask()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def mic_name(device=None) -> str:
+    try:
+        import sounddevice as sd
+        info = sd.query_devices(device if device else None, "input")
+        return str(info.get("name", "")) if isinstance(info, dict) else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 class Recorder:
     def __init__(self, width, height, fps, cfg=None):
         self.cfg = cfg or {}
@@ -50,6 +94,10 @@ class Recorder:
         self._t0 = None                   # engine time of the first frame
         self._last_pts = -1
         self._dropped = 0
+        self._aq = queue.Queue()          # sound: its own queue, so busy video never pushes it out
+        self.level = 0.0                  # how loud the microphone is now (0..1), for the meter
+        self._loudest = 0.0
+        self.mic = ""                     # name of the microphone in use
 
     @property
     def recording(self):
@@ -69,7 +117,9 @@ class Recorder:
         self.path = self.folder / name
         self.error = self.notice = None
         self._t0, self._last_pts, self._dropped = None, -1, 0
-        self._q = queue.Queue(maxsize=90)
+        self._q = queue.Queue(maxsize=45)
+        self._aq = queue.Queue()
+        self.level, self._loudest, self.mic = 0.0, 0.0, ""
         try:
             self._open()
         except Exception as exc:  # noqa: BLE001
@@ -101,6 +151,18 @@ class Recorder:
     def elapsed(self):
         return 0.0 if self.started is None else time.time() - self.started
 
+    def check_sound(self):
+        """Called every second or so: notice a microphone that only gives silence."""
+        if self.recording and self._mic is not None and self.elapsed() > 4 and self._loudest < 0.0005 and not self.notice:
+            perm = mic_permission()
+            if perm != "granted":
+                self.notice = ("No sound: macOS does not allow SurplyLive to use the microphone. System Settings > "
+                               "Privacy & Security > Microphone: switch on SurplyLive, then restart it.")
+            else:
+                self.notice = (f"No sound from the microphone \"{self.mic or 'default'}\". Is it muted, or is another "
+                               "microphone your Mac's default? Choose one in Settings > Recording > Microphone.")
+        self.level *= 0.6
+
     # ---- feeding --------------------------------------------------------------------------
     def add_frame(self, frame, t):
         """A finished picture (RGB) at engine time t. Called by the video thread."""
@@ -120,14 +182,23 @@ class Recorder:
             self.notice = ("Recording without sound: double-click make_app_mac.command once to update the "
                            "SurplyLive app, so macOS can ask for the microphone.")
             return
+        perm = mic_permission()
+        if perm == "denied":
+            self.notice = ("Recording without sound: macOS does not allow SurplyLive to use the microphone. "
+                           "System Settings > Privacy & Security > Microphone: switch on SurplyLive, then restart it.")
+            return
+        if perm == "ask":
+            ask_mic_permission()          # macOS shows its question; sound starts once you click OK
+        self.mic = mic_name(device)
         try:
             import sounddevice as sd
 
             def callback(indata, _frames, _time, _status):
-                try:
-                    self._q.put_nowait(("a", indata[:, 0].copy(), None))
-                except queue.Full:
-                    pass
+                block = indata[:, 0].copy()
+                peak = float(np.abs(block).max()) if block.size else 0.0
+                self._loudest = max(self._loudest, peak)
+                self.level = max(self.level, min(1.0, peak * 3))
+                self._aq.put(block)
 
             self._mic = sd.InputStream(samplerate=RATE, channels=1, dtype="float32", device=device,
                                        blocksize=AAC_FRAME, callback=callback)
@@ -171,10 +242,20 @@ class Recorder:
         import av
         try:
             while True:
-                item = self._q.get()
+                try:
+                    item = self._q.get(timeout=0.05)
+                except queue.Empty:
+                    item = ("idle", None, None)
+                while True:                       # all the sound that came in meanwhile
+                    try:
+                        self._write_audio(self._aq.get_nowait(), av)
+                    except queue.Empty:
+                        break
                 if item is None:
                     break
                 kind, data, t = item
+                if kind == "idle":
+                    continue
                 if kind == "v":
                     if self._t0 is None:
                         self._t0 = t
