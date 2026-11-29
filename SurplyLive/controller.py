@@ -16,7 +16,7 @@ from session import SessionLog
 from timeline import Timelines
 from web import start_server
 
-VERSION = "4.1.1"
+VERSION = "4.1.2"
 
 
 def local_ip() -> str:
@@ -450,6 +450,9 @@ class Controller:
             for problem in (getattr(fx, "problem", None), getattr(getattr(fx, "player", None), "status", None)):
                 if problem and problem not in found:
                     found.append(problem)
+        if self.chat is not None and self.chat.status.startswith("allow"):
+            found.append("SurplyLive cannot read the chat: macOS does not allow it. " + self.chat.status[0].upper()
+                         + self.chat.status[1:] + ".")
         if self.waiting_for_permission and self.permission == "ask":
             found.append("Waiting for camera permission: click Allow in the macOS question.")
         elif self.waiting_for_permission:

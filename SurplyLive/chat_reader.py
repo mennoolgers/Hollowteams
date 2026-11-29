@@ -22,6 +22,12 @@ _COUNT_AFTER = re.compile(r"(\d{1,5})\s*" + _COUNT_WORDS, re.I)
 _COUNT_BEFORE = re.compile(_COUNT_WORDS + r"\D{0,4}?\(?\s*(\d{1,5})\s*\)?", re.I)
 
 
+NO_ACCESS = ("allow SurplyLive under System Settings > Privacy & Security > Accessibility, then restart "
+             "SurplyLive. Is the switch already on? After the app was rebuilt, macOS forgets it: select "
+             "SurplyLive in that list, remove it with the minus button, add it again with the plus button "
+             "(or run make_app_mac.command once more), then restart SurplyLive")
+
+
 def count_in(text: str):
     """The number of people in a label like '23 participants' or 'People (12)', else None."""
     text = str(text or "")
@@ -182,16 +188,10 @@ class ZoomChatReader(threading.Thread):
         except ImportError:
             self.status = "helper missing: run setup_mac.command"
             return
-        try:   # ask macOS once, so the app appears in the Accessibility list by itself
-            from HIServices import AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt
-            AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: True})
-        except Exception:  # noqa: BLE001
-            pass
         while self._running:
             try:
                 if not self._trusted():
-                    self.status = ("allow SurplyLive (or Terminal) under Privacy & Security > "
-                                   "Accessibility, then restart the app")
+                    self.status = NO_ACCESS
                     time.sleep(2)
                     continue
                 try:
@@ -469,8 +469,7 @@ class TeamsChatReader(threading.Thread):
         while self._running:
             try:
                 if not self._trusted():
-                    self.status = ("allow SurplyLive (or Terminal) under Privacy & Security > "
-                                   "Accessibility, then restart the app")
+                    self.status = NO_ACCESS
                     time.sleep(2)
                     continue
                 sources = self._sources()
@@ -546,6 +545,12 @@ class ChatReaders:
             self.readers.append(("Teams", TeamsChatReader(on_message)))
 
     def start(self):
+        if sys.platform == "darwin" and self.readers:
+            try:   # ask macOS once, so the app appears in the Accessibility list by itself
+                from HIServices import AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt
+                AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: True})
+            except Exception:  # noqa: BLE001
+                pass
         for _name, reader in self.readers:
             reader.start()
 

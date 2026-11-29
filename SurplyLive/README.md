@@ -676,6 +676,7 @@ Nothing leaves your Mac. The line **"Zoom chat:"** at the bottom of the window s
 | open the Chat panel in Zoom | Open Chat in the meeting (popped-out chat window also works). |
 | Zoom is not running | Start or join the meeting. |
 | allow Terminal under ... Accessibility | System Settings → Privacy & Security → Accessibility → switch on Terminal, restart the app. |
+| Chat stopped being read after rebuilding the app (the Accessibility switch looks on) | macOS forgets the permission when SurplyLive.app is rebuilt. System Settings → Privacy & Security → Accessibility: select SurplyLive, remove it with the minus button, add it again with the plus button (it is in your Applications folder), then restart SurplyLive. From 4.1.2, make_app_mac.command clears the old entry itself, so macOS simply asks again. |
 
 Good to know:
 * Only messages sent **while the poll is showing** count. Older chat is ignored.

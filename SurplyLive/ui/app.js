@@ -302,7 +302,7 @@
   function renderChatState() {
     const reading = !!S.chat && S.chat.startsWith("reading");
     $("chatState").className = "chat-state " + (reading ? "ok" : "warn");
-    $("chatText").textContent = reading ? S.chat.charAt(0).toUpperCase() + S.chat.slice(1) : (S.chat ? S.chat : "Chat reader off");
+    $("chatText").textContent = reading ? S.chat.charAt(0).toUpperCase() + S.chat.slice(1) : (S.chat ? (S.chat.startsWith("allow") ? "Chat: macOS permission needed (see the message at the top)" : S.chat) : "Chat reader off");
   }
 
   function renderNowShowing() {

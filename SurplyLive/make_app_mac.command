@@ -80,10 +80,18 @@ codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || echo "(Signing gave a
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP" >/dev/null 2>&1 || true
 touch "$APP"
 
+# 5. macOS ties the Accessibility permission (for reading the Zoom and Teams chat) to the exact
+#    app. A rebuilt app keeps a switch that looks on but no longer works, so clear it: SurplyLive
+#    asks again when it starts.
+tccutil reset Accessibility local.surplylive.app >/dev/null 2>&1 || true
+
 echo
 echo "Done! SurplyLive is in your Applications folder:"
 echo "  $APP"
 echo "Start it from Launchpad or Spotlight (Cmd+Space, type SurplyLive),"
 echo "and drag it to your Dock if you like."
+echo
+echo "When SurplyLive starts, macOS asks for Accessibility again (to read the Zoom and Teams chat):"
+echo "click Open System Settings, switch SurplyLive on, then restart SurplyLive."
 open -R "$APP"
 pause

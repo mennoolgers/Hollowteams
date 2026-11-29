@@ -212,7 +212,7 @@
     okIf(!!S.camera && !!S.cameraSize, "Camera: " + (S.camera || ""), S.camera ? "Camera chosen, no picture yet: " + S.camera : "No camera chosen");
     const obsProblem = (S.problems || []).find((p) => /OBS|virtual camera/i.test(p));
     okIf(!obsProblem, S.live ? "On air through OBS Virtual Camera" : "Output: OBS Virtual Camera (press Go live to test)", obsProblem || "");
-    okIf(chatReading(), "Chat is being read: " + chatSource(), "Chat: " + (S.chat || "off"));
+    okIf(chatReading(), "Chat is being read: " + chatSource(), "Chat: " + (S.chat ? (S.chat.startsWith("allow") ? "macOS permission needed (Accessibility)" : S.chat) : "off"));
     const tl = S.timeline || { scenes: [] };
     okIf(tl.scenes.length > 0, "Timeline: " + tl.name + " · " + tl.scenes.length + " scenes", "No timeline scenes yet");
     const decks = (S.slides && S.slides.decks) || [];
