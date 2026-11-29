@@ -185,6 +185,90 @@ def main():
             d.line((100 * k, 84 * k, 110 * k, 92 * k, 100 * k, 100 * k), fill=white, width=4 * k, joint="curve")
         label(img, text, white); finish(img, name)
 
+    # Poll looks: one key per look (each switches the poll to that look)
+    yes, no, deep = (62, 200, 120), (242, 103, 94), rgb(c["deep"])
+
+    # Tug of war: a green and red bar pushing against each other, with a glowing seam
+    img = glow_spot(base(c), (52, 26, 104, 88), (255, 255, 255), blur=10, alpha=70)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((18 * k, 44 * k, 126 * k, 72 * k), 14 * k, fill=no)
+    d.rounded_rectangle((18 * k, 44 * k, 92 * k, 72 * k), 14 * k, fill=yes)
+    d.rectangle((70 * k, 44 * k, 92 * k, 72 * k), fill=yes)
+    d.rounded_rectangle((89 * k, 36 * k, 95 * k, 80 * k), 3 * k, fill=white)
+    d.text((44 * k, 58 * k), "64%", font=font(13, "Bold"), fill=white, anchor="mm")
+    for i, col in enumerate(((143, 211, 168), (244, 166, 198), (233, 196, 106))):
+        x = 24 + i * 11
+        d.ellipse((x * k, 80 * k, (x + 12) * k, 92 * k), fill=col, outline=white, width=k)
+    d.ellipse((110 * k, 80 * k, 122 * k, 92 * k), fill=(183, 156, 237), outline=white, width=k)
+    label(img, "Tug of war", white); finish(img, "poll-tug")
+
+    # Live gauge: a half circle meter from red to green, with a needle
+    img = base(c); d = ImageDraw.Draw(img)
+    cx, cy, r = 72, 78, 46
+    box = ((cx - r) * k, (cy - r) * k, (cx + r) * k, (cy + r) * k)
+    d.arc(box, 180, 360, fill=deep, width=13 * k)
+    steps = 60
+    for i in range(steps):
+        t = i / (steps - 1)
+        col = tuple(int(a + (b - a) * min(1, t * 2)) for a, b in zip(no, (233, 196, 106))) if t < 0.5 else \
+            tuple(int(a + (b - a) * (t - 0.5) * 2) for a, b in zip((233, 196, 106), yes))
+        d.arc(box, 180 + i * 3, 180 + i * 3 + 4, fill=col, width=13 * k)
+    ang = math.radians(180 + 0.66 * 180)
+    d.line((cx * k, cy * k, (cx + 36 * math.cos(ang)) * k, (cy + 36 * math.sin(ang)) * k), fill=white, width=5 * k)
+    d.ellipse(((cx - 8) * k, (cy - 8) * k, (cx + 8) * k, (cy + 8) * k), fill=white)
+    d.ellipse(((cx - 3) * k, (cy - 3) * k, (cx + 3) * k, (cy + 3) * k), fill=deep)
+    label(img, "Live gauge", white); finish(img, "poll-gauge")
+
+    # Ballot jars: two glass jars with coloured balls, one ball dropping in
+    img = base(c)
+    glass = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    for x0 in (30, 78):
+        ImageDraw.Draw(glass).rounded_rectangle((x0 * k, 30 * k, (x0 + 36) * k, 98 * k), 9 * k, fill=(255, 255, 255, 34))
+    img = Image.alpha_composite(img, glass)
+    d = ImageDraw.Draw(img)
+    for x0, col, rows in ((30, yes, (3, 2, 3, 2)), (78, no, (3, 2))):
+        d.rounded_rectangle((x0 * k, 30 * k, (x0 + 36) * k, 98 * k), 9 * k, outline=(225, 235, 245), width=3 * k)
+        for row, n in enumerate(rows):
+            for i in range(n):
+                bx, by = x0 + 5 + i * 9 + (0 if n == 3 else 4.5), 85 - row * 8
+                d.ellipse((bx * k, by * k, (bx + 9) * k, (by + 9) * k), fill=col)
+    d.ellipse((42 * k, 14 * k, 53 * k, 25 * k), fill=yes, outline=white, width=k)
+    label(img, "Ballot jars", white); finish(img, "poll-jars")
+
+    # Scoreboard: flip digits between a green and a red team block
+    img = base(c); d = ImageDraw.Draw(img)
+    d.text((72 * k, 24 * k), "YES  ·  NO", font=font(11, "Bold"), fill=(255, 200, 97), anchor="mm")
+    d.rounded_rectangle((10 * k, 36 * k, 134 * k, 86 * k), 9 * k, fill=(6, 18, 31))
+    d.rounded_rectangle((10 * k, 36 * k, 24 * k, 86 * k), 6 * k, fill=yes)
+    d.rounded_rectangle((120 * k, 36 * k, 134 * k, 86 * k), 6 * k, fill=no)
+    for x, ch in ((29, "1"), (48, "6"), (81, "0"), (100, "9")):
+        d.rounded_rectangle((x * k, 43 * k, (x + 16) * k, 79 * k), 4 * k, fill=(26, 45, 68))
+        d.text(((x + 8) * k, 61 * k), ch, font=font(21, "Bold"), fill=white, anchor="mm")
+        d.line((x * k, 61 * k, (x + 16) * k, 61 * k), fill=(6, 18, 31), width=2 * k)
+    d.text((72 * k, 59 * k), ":", font=font(22, "Bold"), fill=(255, 200, 97), anchor="mm")
+    label(img, "Scoreboard", white); finish(img, "poll-score")
+
+    # Swipe: two name cards, one flying left (No) and one flying right (Yes)
+    img = base(c)
+    for angle, cx, cy, col, side in ((14, 54, 42, no, "right"), (-14, 90, 70, yes, "left")):
+        card = Image.new("RGBA", (64 * k, 26 * k), (0, 0, 0, 0))
+        cd = ImageDraw.Draw(card)
+        cd.rounded_rectangle((0, 0, 64 * k - 1, 26 * k - 1), 7 * k, fill=(*deep, 255), outline=(255, 255, 255, 90), width=k)
+        ex = 4 if side == "left" else 56
+        cd.rounded_rectangle((ex * k, 5 * k, (ex + 4) * k, 21 * k), 2 * k, fill=col)
+        ax = 18 if side == "left" else 14
+        cd.ellipse(((ax - 7) * k, 6 * k, (ax + 7) * k, 20 * k), fill=(244, 166, 198) if side == "left" else (183, 156, 237))
+        tx = 30 if side == "left" else 25
+        cd.rounded_rectangle((tx * k, 10 * k, (tx + 22) * k, 15 * k), 2 * k, fill=(255, 255, 255, 220))
+        card = card.rotate(angle, resample=Image.BICUBIC, expand=True)
+        img.alpha_composite(card, (int(cx * k - card.width / 2), int(cy * k - card.height / 2)))
+    d = ImageDraw.Draw(img)
+    d.line((22 * k, 16 * k, 16 * k, 22 * k, 22 * k, 28 * k), fill=no, width=4 * k, joint="curve")
+    d.line((122 * k, 86 * k, 128 * k, 92 * k, 122 * k, 98 * k), fill=yes, width=4 * k, joint="curve")
+    d.rounded_rectangle((34 * k, 98 * k, 110 * k, 102 * k), 2 * k, fill=yes)
+    d.rounded_rectangle((34 * k, 98 * k, 62 * k, 102 * k), 2 * k, fill=no)
+    label(img, "Swipe", white); finish(img, "poll-swipe")
+
     # Live map: a pin on a little map with dots; Reset shows a circular arrow
     for name, text in (("map", "Map"), ("map-reset", "Reset map"), ("map-europe", "Europe"),
                        ("map-world", "World"), ("map-netherlands", "Netherlands")):

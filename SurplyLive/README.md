@@ -123,7 +123,18 @@ Where you choose the look:
 * **Per scene in a timeline:** the scene editor has a **Look** choice next to the poll question.
   "As in Settings" uses your standard look.
 * **Your standard look:** Settings → Poll → Style.
-* **Stream Deck:** `http://127.0.0.1:8765/effect/poll/style?style=jars` (or tug, gauge, score, swipe).
+* **Stream Deck:** one key per look, each with its own icon from the `stream-deck-icons` folder:
+
+  | Key | Website address | Icon |
+  |---|---|---|
+  | Tug of war | `http://127.0.0.1:8765/effect/poll/style?style=tug` | `poll-tug.png` |
+  | Live gauge | `http://127.0.0.1:8765/effect/poll/style?style=gauge` | `poll-gauge.png` |
+  | Ballot jars | `http://127.0.0.1:8765/effect/poll/style?style=jars` | `poll-jars.png` |
+  | Scoreboard | `http://127.0.0.1:8765/effect/poll/style?style=score` | `poll-score.png` |
+  | Swipe | `http://127.0.0.1:8765/effect/poll/style?style=swipe` | `poll-swipe.png` |
+
+  Use the Website action with "GET request in background" ticked. A look key changes the look of
+  a running poll (votes stay) and sets the look for the next poll you start.
 
 ## Speaker notes, co-host suggestions and the session summary (version 4.1)
 
