@@ -12,10 +12,11 @@ from chat_reader import ChatReaders
 from engine import Engine
 from settings import CONFIG_FILE, HERE, load_config, load_state, save_state
 from recorder import Recorder
+from session import SessionLog
 from timeline import Timelines
 from web import start_server
 
-VERSION = "4.0"
+VERSION = "4.1"
 
 
 def local_ip() -> str:
@@ -55,8 +56,10 @@ class Controller:
         self.highlighted = None             # id of the message shown on screen
         self._highlighted_at = 0.0
         self.queue = []                     # selected message ids, in the order you chose them
+        self.suggested = {}                 # message id -> "co-host" (from the iPad) or "you"
         self._chat_lock = threading.Lock()
         self.webview = None                 # set by app.py when a native window is used
+        self.session = SessionLog(self)     # results of this session, for the summary page
         self._map_seen = None               # last map (Europe / World / Netherlands) seen
         self.camera_list = []
         self.camera_name = None
@@ -115,10 +118,22 @@ class Controller:
     # You select messages in the Chat panel; they wait in a queue in that order.
     # "Next question" hides the one on screen (and drops it from the queue), then shows
     # the new number 1. "Hide question" hides it and drops it from the queue.
+    def suggest(self, message_id: int, by: str) -> bool:
+        """A co-host (on the iPad) marks a message for the presenter; again: unmark."""
+        if not any(m["id"] == message_id for m in self.feed):
+            return False
+        if message_id in self.suggested:
+            del self.suggested[message_id]
+        else:
+            self.suggested[message_id] = by
+        return True
+
     def highlight(self, message_id: int) -> bool:
         message = next((m for m in self.feed if m["id"] == message_id), None)
         if message is None or "highlight" not in self.effects.effects:
             return False
+        self.suggested.pop(message_id, None)          # it is on screen now: the suggestion is done
+        self.session.shown(message)
         self.highlighted, self._highlighted_at = message_id, time.time()
         self.effects.command("highlight", "show", {"name": message["name"], "text": message["text"]})
         return True
@@ -222,7 +237,14 @@ class Controller:
 
     def _watch(self):
         last_people = (None, None)
+        last_log = 0.0
         while self._running:
+            if time.time() - last_log > 2:      # note the results of what is on screen
+                last_log = time.time()
+                try:
+                    self.session.tick()
+                except Exception as exc:  # noqa: BLE001 - the summary must never stop the show
+                    print("session summary:", exc, flush=True)
             if self.chat is not None and "people" in self.effects.effects:
                 people = self.chat.people              # (number, "Zoom" / "Teams") read by the chat reader
                 if people != last_people:
@@ -288,6 +310,28 @@ class Controller:
         except ImportError:
             return None
 
+    # ---- Session summary --------------------------------------------------------------
+    def save_summary(self) -> str:
+        """Write the summary page to the summaries folder; returns the file name."""
+        from datetime import datetime
+        folder = HERE / "summaries"
+        folder.mkdir(exist_ok=True)
+        name = (self.timelines.summary().get("name") or "Session").replace("/", "-")
+        path = folder / f"{name} · summary {datetime.now().strftime('%Y-%m-%d %H.%M')}.html"
+        path.write_text(self.session.summary_html(), encoding="utf-8")
+        self.last_summary = path
+        return path.name
+
+    def open_summary(self, saved=False) -> bool:
+        """Show the summary in the browser on this Mac (saved file, or the live page)."""
+        import subprocess
+        import sys
+        if sys.platform != "darwin":
+            return False
+        target = str(self.last_summary) if saved and getattr(self, "last_summary", None) else self.url + "summary"
+        subprocess.Popen(["open", target])
+        return True
+
     # ---- Recording ------------------------------------------------------------------
     def record(self, on=None) -> dict:
         """Start or stop recording (on=None: switch)."""
@@ -300,6 +344,7 @@ class Controller:
             path = rec.stop()
             if path is not None and path.exists():
                 self.last_recording = path.name
+                self.session.recorded(path.name)
         return self.recording_info()
 
     def _live_seconds(self):
@@ -418,6 +463,7 @@ class Controller:
             "problems": self.problems(),
             "recording": self.recording_info(),
             "liveSeconds": self._live_seconds(),
+            "session": self.session.info(),
         }
         if "slides" in fx:
             data["slides"] = fx["slides"].summary()
@@ -450,6 +496,7 @@ class Controller:
         data["chatFeed"] = list(self.feed)[-120:]
         data["highlighted"] = self.highlighted
         data["queue"] = list(self.queue)
+        data["suggested"] = {str(k): v for k, v in self.suggested.items()}
         data["nativeWindow"] = self.webview is not None
         return data
 
@@ -480,11 +527,11 @@ class Controller:
         import sys
         targets = {"config": CONFIG_FILE, "slides": HERE / "slides", "folder": HERE,
                    "timelines": HERE / "timelines", "log": HERE / "surplylive.log",
-                   "recordings": HERE / "recordings"}
+                   "recordings": HERE / "recordings", "summaries": HERE / "summaries"}
         path = targets.get(what)
         if path is None or sys.platform != "darwin":
             return False
-        if what in ("slides", "recordings"):
+        if what in ("slides", "recordings", "summaries"):
             path.mkdir(exist_ok=True)
         if not path.exists():
             return False

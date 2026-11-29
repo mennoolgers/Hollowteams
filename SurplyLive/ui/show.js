@@ -16,6 +16,7 @@
     preview: document.querySelector(".app > .body .preview"),
     now: $("nowShowing"),
     chat: $("chatPanel"),
+    next: $("chatNext"),
   };
   const homes = {};
   for (const [k, el] of Object.entries(parts)) {
@@ -28,6 +29,7 @@
       $("showPreviewSlot").insertBefore(parts.preview, $("showOnScreen"));
       $("showNowSlot").appendChild(parts.now);
       $("showRight").appendChild(parts.chat);
+      $("chatFootSlot").appendChild(parts.next);         // a big "Next on screen" under the chat
     } else {
       for (const k of Object.keys(parts)) homes[k].parentNode.insertBefore(parts[k], homes[k].nextSibling);
     }
@@ -130,6 +132,14 @@
     card(i, "showNowName", "showNowInfo", n ? "Not started yet" : "No scenes");
     if (i < 0 && n) $("showNowInfo").textContent = "Next (or your Stream Deck) starts scene 1";
     $("showNext").disabled = !card(i + 1, "showNextName", "showNextInfo", n ? "End of the timeline" : "");
+
+    // speaker notes of this scene (and a peek at the next one)
+    const nowNotes = i >= 0 && i < n ? (tl.scenes[i].notes || "") : "";
+    const nextNotes = i + 1 < n ? (tl.scenes[i + 1].notes || "") : "";
+    $("showNotes").hidden = !nowNotes && !nextNotes;
+    $("showNotesText").textContent = nowNotes || "No notes for this scene.";
+    $("showNotesText").classList.toggle("empty", !nowNotes);
+    $("showNotesNext").textContent = nextNotes ? "Next: " + nextNotes.split("\n")[0] : "";
   }
 
   // the message on screen pinned above the chat, and a clear "next" button
@@ -150,8 +160,42 @@
     }
   }
 
+  // Prepare mode: the session summary card
+  let sumArmed = false;
+  async function summaryPost(path) {
+    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-SurplyLive": "1" }, body: "{}" });
+    return r.json();
+  }
+  $("sumView").addEventListener("click", async () => {
+    let res = { opened: false };
+    try { res = await summaryPost("/api/summary/open"); } catch (e) { /* open it here instead */ }
+    if (!res.opened) window.open("/summary", "_blank");
+  });
+  $("sumSave").addEventListener("click", async () => {
+    const res = await summaryPost("/api/summary/save");
+    $("sumMsg").hidden = false;
+    $("sumMsg").innerHTML = "Saved: <b>" + esc(res.file) + '</b> in the summaries folder. <button class="link-btn mac-only" data-open2="summaries">Open folder</button>';
+    const b = $("sumMsg").querySelector("[data-open2]");
+    if (b) b.addEventListener("click", () => SL().post("/api/open", { what: "summaries" }));
+  });
+  $("sumNew").addEventListener("click", async () => {
+    if (!sumArmed) {
+      sumArmed = true;
+      $("sumNew").textContent = "Sure? Click again";
+      setTimeout(() => { sumArmed = false; $("sumNew").textContent = "New session"; }, 4000);
+      return;
+    }
+    sumArmed = false;
+    $("sumNew").textContent = "New session";
+    await summaryPost("/api/summary/new");
+    $("sumMsg").hidden = false;
+    $("sumMsg").textContent = "Started a new session: results from now on.";
+  });
+
   // Prepare mode: a short checklist instead of warnings during the session
   function renderReady() {
+    const ss = S.session;
+    if (ss) $("sumInfo").textContent = "since " + ss.since + " · " + ss.activities + " activities · " + ss.questions + " questions";
     const items = [];
     const okIf = (ok, good, bad) => items.push([ok, ok ? good : bad]);
     okIf(!!S.camera && !!S.cameraSize, "Camera: " + (S.camera || ""), S.camera ? "Camera chosen, no picture yet: " + S.camera : "No camera chosen");

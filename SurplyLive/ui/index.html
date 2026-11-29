@@ -71,6 +71,11 @@
           <div class="sc now"><span class="k">NOW</span><span class="n" id="showNowName"></span><span class="i" id="showNowInfo"></span></div>
           <button id="showNext" class="sc next" title="Next scene (your Stream Deck does the same)"><span class="k">NEXT</span><span class="n" id="showNextName"></span><span class="i" id="showNextInfo"></span></button>
         </div>
+        <div id="showNotes" class="show-notes" hidden>
+          <span class="s-label">YOUR NOTES</span>
+          <p id="showNotesText"></p>
+          <p id="showNotesNext" class="next-notes"></p>
+        </div>
         <div id="showNowSlot"></div>
       </div>
       <div id="showRight" class="show-right"></div>
@@ -280,6 +285,17 @@
           <button class="soft small go-show" data-mode="show">Go to Show mode</button></div>
         <ul id="readyList" class="ready-list"></ul>
       </section>
+      <section id="summaryCard" class="panel" aria-labelledby="sum-h">
+        <div class="row between"><h2 id="sum-h">Session summary</h2><span id="sumInfo" class="map-count"></span></div>
+        <p class="map-empty">One page with the results of your polls, quizzes, ratings, word clouds and map, the messages
+          you put on screen and the questions from the chat. Ready to share with your audience.</p>
+        <div class="row">
+          <button id="sumView" class="soft grow">View</button>
+          <button id="sumSave" class="soft grow">Save to share</button>
+          <button id="sumNew" class="ghost" title="Forget the results so far and start collecting for a new session">New session</button>
+        </div>
+        <p id="sumMsg" class="map-empty" hidden></p>
+      </section>
       <section class="panel" aria-labelledby="fx-h">
         <div class="row between">
           <h2 id="fx-h">Effects</h2>
@@ -297,7 +313,7 @@
 
       <section id="chatPanel" class="panel chat-panel" aria-labelledby="chat-h">
         <div class="row between">
-          <h2 id="chat-h">Chat</h2>
+          <h2 id="chat-h">Chat <button id="chatSuggested" class="sugg-pill" hidden title="Show only the suggested messages (click again for all)"></button></h2>
           <div class="row tight">
             <button id="chatNext" class="soft small" title="Hide the question on screen and show your next selected one">Next question</button>
             <button id="chatHide" class="danger small" hidden>Hide</button>
@@ -307,6 +323,7 @@
         <div id="chatOnScreen" class="chat-onscreen" hidden><div class="t"><b>ON SCREEN</b><span id="chatOnScreenText"></span></div>
           <button id="chatOnScreenHide" class="ghost small">Hide</button></div>
         <p class="chat-sub"><span id="chatState" class="chat-state"><span class="dot" aria-hidden="true"></span><span id="chatText"></span></span></p>
+        <div id="chatFootSlot" class="chat-foot"></div>
         <ol id="chatList" class="chat-list" aria-live="polite" title="Click messages to select them for the screen, in the order you want. Next question shows them one by one."></ol>
         <p id="chatEmpty" class="empty-chat">No chat messages yet. Open the meeting chat in Teams or Zoom.<br>Click messages to put them on screen, in the order you want; Next question shows them one by one.</p>
       </section>
@@ -358,6 +375,8 @@
     </div>
     <div class="ed-scene" id="edScene">
       <label class="col"><span>Scene name</span><input id="scName" type="text" maxlength="60" autocomplete="off"></label>
+      <label class="col"><span>Speaker notes (only you and your co-host see these, in Show mode)</span>
+        <textarea id="scNotes" rows="3" maxlength="1200" placeholder="e.g. Tell the Lisbon story · Ask Eva about her team"></textarea></label>
       <div class="row">
         <button id="scCapture" class="soft small" title="Fill this scene with what is on screen right now">Use current look</button>
         <button id="scTry" class="soft small" title="Show this scene now, without moving in the timeline">Try it now</button>

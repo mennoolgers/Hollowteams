@@ -131,6 +131,7 @@ class Timelines:
                           "agenda": "\n".join(line.strip()[:44] for line in agenda.splitlines() if line.strip())[:4 * 46]}
         question = str(scene.get("question") or "")
         out["question"] = question if question in ("latest", "next", "hide") else ""
+        out["notes"] = str(scene.get("notes") or "").strip()[:1200]     # speaker notes: only in the window
         return out
 
     # ---- choosing and moving ---------------------------------------------------

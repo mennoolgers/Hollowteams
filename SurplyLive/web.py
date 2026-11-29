@@ -149,6 +149,8 @@ def start_server(controller, port: int, remote: bool = False):
                 return self._file("ui", "index.html")
             if parts[0] in STATIC and len(parts) == 2:
                 return self._file(parts[0], parts[1])
+            if parts == ["summary"]:                       # the session summary page (live)
+                return self._reply(200, controller.session.summary_html(), "text/html")
             if parts == ["status"]:
                 return self._json(200, {"effects": manager.status()})
             if parts == ["clear"]:
@@ -258,6 +260,14 @@ def start_server(controller, port: int, remote: bool = False):
                     return self._json(400, {"ok": False, "error": str(exc)})
                 restart = controller.apply_settings(result["changed"])
                 return self._json(200, {"ok": True, "changed": result["changed"], "restart": restart})
+            elif parts == ["summary", "save"]:
+                name = controller.save_summary()
+                opened = controller.open_summary(saved=True) if not remote else False
+                return self._json(200, {"ok": True, "file": name, "opened": opened})
+            elif parts == ["summary", "open"]:
+                return self._json(200, {"ok": True, "opened": controller.open_summary() if not remote else False})
+            elif parts == ["summary", "new"]:
+                controller.session.reset()
             elif parts == ["record"]:
                 return self._json(200, {"ok": True, **controller.record(body.get("on"))})
             elif parts == ["remote"]:
@@ -282,6 +292,13 @@ def start_server(controller, port: int, remote: bool = False):
             elif parts == ["chat", "highlight"]:
                 try:
                     ok = controller.highlight(int(body.get("id", -1)))
+                except (TypeError, ValueError):
+                    ok = False
+                if not ok:
+                    return self._json(404, {"ok": False, "error": "no such message"})
+            elif parts == ["chat", "suggest"]:
+                try:
+                    ok = controller.suggest(int(body.get("id", -1)), "co-host" if remote else "you")
                 except (TypeError, ValueError):
                     ok = False
                 if not ok:

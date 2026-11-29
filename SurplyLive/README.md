@@ -104,6 +104,31 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Speaker notes, co-host suggestions and the session summary (version 4.1)
+
+### Speaker notes
+Every timeline scene has a **Speaker notes** field (Edit timeline → scene). In Show mode the notes of
+the current scene stand under Before · Now · Next in a calm yellow box, with the first line of the
+next scene's notes below it. Only you and your co-host see them, never the audience.
+
+### Co-host suggestions
+Every chat message has a small ☆. When your co-host taps it on the iPad, the message is marked
+**★ SUGGESTED BY CO-HOST** in your chat (yellow edge), and the chat header shows "★ 2 suggested";
+click that to see only the suggested messages (click again for all). You decide what goes on
+screen: click the message as usual. A suggestion disappears once the message is on screen, or when
+the ☆ is tapped again. You can also star messages yourself, as a reminder.
+In Show mode **Next on screen (name)** is now a big button under the chat.
+
+### Session summary
+While you present, SurplyLive keeps the results of every poll, quiz (with who was right), rating
+(with before and after), word cloud and map, each with a picture of what the audience saw, plus the
+chat messages you put on screen, the questions from the chat, the number of participants and the
+time on air. Prepare mode → **Session summary**:
+* **View**: opens the page in your browser.
+* **Save to share**: saves it as one HTML file in the **summaries** folder (pictures inside), to e-mail
+  or share with your audience. In the browser, File → Print → Save as PDF gives a PDF.
+* **New session**: start collecting again (e.g. before the next session on the same day).
+
 ## Show mode and Prepare mode (version 4.0)
 
 SurplyLive now has two modes, switched with **Show | Prepare** at the top right (or ⌘M):

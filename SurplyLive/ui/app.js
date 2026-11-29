@@ -612,6 +612,7 @@
     $("edScene").hidden = !sc;
     if (!sc) return;
     setVal("scName", sc.name);
+    setVal("scNotes", sc.notes || "");
     buildOptions($("scShow"), S.effects.filter((e) => e.kind === "toggle" && e.scene !== false), sc.show);
     const triggers = S.effects.filter((e) => e.kind === "trigger");
     buildOptions($("scFire"), triggers, sc.fire);
@@ -696,6 +697,7 @@
   });
   $("edName").addEventListener("input", (e) => { ED.timeline.name = e.target.value; });
   $("scName").addEventListener("input", (e) => { cur().name = e.target.value; renderEditor(); });
+  $("scNotes").addEventListener("input", (e) => { cur().notes = e.target.value; });
   $("scDeck").addEventListener("change", (e) => { cur().slides.deck = e.target.value; });
   $("scSlide").addEventListener("input", (e) => { cur().slides.slide = Math.max(1, parseInt(e.target.value, 10) || 1); });
   $("scQuestion").addEventListener("input", (e) => { cur().poll.question = e.target.value; });
@@ -727,6 +729,7 @@
   $("scCapture").addEventListener("click", async () => {
     const look = await captureLook();
     look.name = cur().name;
+    look.notes = cur().notes || "";             // keep your notes
     ED.timeline.scenes[ED.sel] = look;
     renderEditor();
     $("edMsg").textContent = "Filled with what is on screen now.";
@@ -842,7 +845,12 @@
         b.className = "msg" + (m.history ? " old" : "");
         b.dataset.id = m.id;
         b.innerHTML = '<span class="av"></span><span class="body"><span class="top"><span class="who"></span>' +
-                      '<span class="when"></span></span><span class="what"></span></span>';
+                      '<span class="when"></span><span class="star" role="button" tabindex="0" title="Suggest this message ' +
+                      '(the presenter sees it marked)">☆</span></span><span class="what"></span></span>';
+        const star = b.querySelector(".star");
+        const suggest = (e) => { e.stopPropagation(); e.preventDefault(); post("/api/chat/suggest", { id: m.id }); };
+        star.addEventListener("click", suggest);
+        star.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") suggest(e); });
         const av = b.querySelector(".av");
         av.textContent = initialsOf(m.name);
         av.style.background = colourFor(m.name);
@@ -859,8 +867,28 @@
     const queue = S.queue || [];
     $("chatNext").textContent = S.highlighted && queue.length < 2 && queue.includes(S.highlighted)
       ? "Next question (none left)" : "Next question";
+    const sugg = S.suggested || {};
+    const nSugg = Object.keys(sugg).length;
+    $("chatSuggested").hidden = !nSugg;
+    $("chatSuggested").textContent = "★ " + nSugg + " suggested" + (document.body.classList.contains("only-suggested") ? " · show all" : "");
+    if (!nSugg) document.body.classList.remove("only-suggested");
     list.querySelectorAll(".msg").forEach((b) => {
       const id = Number(b.dataset.id);
+      const by = sugg[String(id)];
+      b.classList.toggle("suggested", !!by);
+      b.parentElement.classList.toggle("is-suggested", !!by);
+      const star = b.querySelector(".star");
+      star.textContent = by ? "★" : "☆";
+      star.title = by ? (by === "co-host" ? "Suggested by your co-host (click to remove)" : "Suggested by you (click to remove)")
+        : "Suggest this message (the presenter sees it marked)";
+      let sg = b.querySelector(".sg");
+      if (by && !sg) {
+        sg = document.createElement("span");
+        sg.className = "sg";
+        b.querySelector(".body").insertBefore(sg, b.querySelector(".what"));
+      }
+      if (sg && !by) sg.remove();
+      else if (sg) sg.textContent = by === "co-host" ? "★ SUGGESTED BY CO-HOST" : "★ SUGGESTED";
       const on = id === S.highlighted;
       const pos = queue.indexOf(id);
       b.setAttribute("aria-pressed", on ? "true" : "false");
@@ -881,6 +909,10 @@
     });
   }
   $("chatHide").addEventListener("click", () => post("/api/chat/hide"));
+  $("chatSuggested").addEventListener("click", () => {
+    document.body.classList.toggle("only-suggested");
+    if (S) renderChat();
+  });
   $("chatNext").addEventListener("click", () => post("/api/chat/next"));
   $("chatPop").addEventListener("click", async () => {
     let ok = false;
