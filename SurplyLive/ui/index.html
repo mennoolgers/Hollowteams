@@ -24,6 +24,9 @@
       <span id="statusPill" class="pill off"><span class="dot" aria-hidden="true"></span><span id="statusText">OFF AIR · Preview only</span></span>
     </div>
     <span id="perf" class="perf">– fps</span>
+    <div class="mode-switch prep-switch" role="group" aria-label="Mode">
+      <button data-mode="show" aria-pressed="false">Show</button><button data-mode="prepare" aria-pressed="true">Prepare</button>
+    </div>
     <div class="menu-wrap">
       <button id="menuBtn" class="icon-btn" aria-label="Settings and folders" aria-haspopup="true" aria-expanded="false">
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>
@@ -40,6 +43,39 @@
       </div>
     </div>
   </header>
+
+  <!-- Show mode: the control room during a session (show.js moves the preview, "Now" and the chat in here) -->
+  <div id="showView" class="show-view" hidden>
+    <div class="show-bar">
+      <div class="brand"><img src="/assets/app-icon.png" alt="" class="show-logo"><span class="wordmark">SurplyLive</span></div>
+      <button id="showAir" class="s-chip" title="Go live / stop output"><span class="dot"></span><span id="showAirText">OFF AIR</span></button>
+      <button id="showRec" class="s-chip" title="Start / stop recording"><span class="dot sq"></span><span id="showRecText">Record</span></button>
+      <span id="showPeople" class="s-chip" hidden></span>
+      <span id="showChat" class="s-chip"><span class="dot"></span><span id="showChatText">Chat</span></span>
+      <span id="showWarn" class="s-chip warn" hidden title=""></span>
+      <div class="show-clock"><small id="showClockLabel">TIME</small><span id="showClock">0:00</span></div>
+      <button id="showMe" class="me-btn" title="Back to just you: switches every effect off (like the Me key)">Me</button>
+      <div id="modeSwitch" class="mode-switch" role="group" aria-label="Mode">
+        <button data-mode="show" aria-pressed="true">Show</button><button data-mode="prepare" aria-pressed="false">Prepare</button>
+      </div>
+    </div>
+    <div class="show-main">
+      <div id="showLeft" class="show-left">
+        <div id="showPreviewSlot" class="show-preview">
+          <div id="showOnScreen" class="show-onscreen"></div>
+        </div>
+        <div class="show-tl-head"><span id="showTlLabel" class="s-label">TIMELINE</span></div>
+        <div id="showTrack" class="show-track"></div>
+        <div class="show-scenes">
+          <button id="showPrev" class="sc" title="Previous scene"><span class="k">BEFORE</span><span class="n" id="showPrevName"></span><span class="i" id="showPrevInfo"></span></button>
+          <div class="sc now"><span class="k">NOW</span><span class="n" id="showNowName"></span><span class="i" id="showNowInfo"></span></div>
+          <button id="showNext" class="sc next" title="Next scene (your Stream Deck does the same)"><span class="k">NEXT</span><span class="n" id="showNextName"></span><span class="i" id="showNextInfo"></span></button>
+        </div>
+        <div id="showNowSlot"></div>
+      </div>
+      <div id="showRight" class="show-right"></div>
+    </div>
+  </div>
 
   <div id="banner" class="banner" role="status" hidden></div>
   <div id="offline" class="banner offline" role="status" hidden>Lost contact with SurplyLive. Is the app still running?</div>
@@ -239,6 +275,11 @@
     </main>
 
     <aside class="right">
+      <section id="readyCard" class="panel ready-card" aria-labelledby="ready-h">
+        <div class="row between"><h2 id="ready-h">Ready for the session?</h2>
+          <button class="soft small go-show" data-mode="show">Go to Show mode</button></div>
+        <ul id="readyList" class="ready-list"></ul>
+      </section>
       <section class="panel" aria-labelledby="fx-h">
         <div class="row between">
           <h2 id="fx-h">Effects</h2>
@@ -263,6 +304,8 @@
             <button id="chatPop" class="ghost small" title="Open the chat in its own small window">Pop out</button>
           </div>
         </div>
+        <div id="chatOnScreen" class="chat-onscreen" hidden><div class="t"><b>ON SCREEN</b><span id="chatOnScreenText"></span></div>
+          <button id="chatOnScreenHide" class="ghost small">Hide</button></div>
         <p class="chat-sub"><span id="chatState" class="chat-state"><span class="dot" aria-hidden="true"></span><span id="chatText"></span></span></p>
         <ol id="chatList" class="chat-list" aria-live="polite" title="Click messages to select them for the screen, in the order you want. Next question shows them one by one."></ol>
         <p id="chatEmpty" class="empty-chat">No chat messages yet. Open the meeting chat in Teams or Zoom.<br>Click messages to put them on screen, in the order you want; Next question shows them one by one.</p>
@@ -408,5 +451,6 @@
 <script src="/ui/app.js"></script>
 <script src="/ui/settings.js"></script>
 <script src="/ui/remote.js"></script>
+<script src="/ui/show.js"></script>
 </body>
 </html>

@@ -15,7 +15,7 @@ from recorder import Recorder
 from timeline import Timelines
 from web import start_server
 
-VERSION = "3.9"
+VERSION = "4.0"
 
 
 def local_ip() -> str:
@@ -69,6 +69,7 @@ class Controller:
         self.recorder = Recorder(out["width"], out["height"], out["fps"], self.config.get("recording"))
         self.engine.recorder = self.recorder
         self.last_recording = None
+        self._live_since = None             # when the output went on air (for the session clock)
         self._apply_saved_slide_choices()
         if "map" in self.effects.effects and self.state.get("map_area"):
             self.effects.command("map", "choose", {"name": self.state["map_area"]})
@@ -301,6 +302,14 @@ class Controller:
                 self.last_recording = path.name
         return self.recording_info()
 
+    def _live_seconds(self):
+        if self.engine.output_on:
+            if self._live_since is None:
+                self._live_since = time.time()
+            return int(time.time() - self._live_since)
+        self._live_since = None
+        return None
+
     def recording_info(self) -> dict:
         rec = self.recorder
         return {"on": rec.recording, "seconds": int(rec.elapsed()), "error": rec.error, "notice": rec.notice,
@@ -408,6 +417,7 @@ class Controller:
             "port": self.port,
             "problems": self.problems(),
             "recording": self.recording_info(),
+            "liveSeconds": self._live_seconds(),
         }
         if "slides" in fx:
             data["slides"] = fx["slides"].summary()

@@ -26,6 +26,7 @@
       S = await r.json();
       $("offline").hidden = true;
       render();
+      document.dispatchEvent(new CustomEvent("surplylive-state", { detail: S }));   // Show mode (show.js)
     } catch (e) {
       $("offline").hidden = false;
     } finally {
@@ -490,6 +491,9 @@
   // ---- timeline: the scene strip ---------------------------------------------
   const svgSmall = (name) => svg(name).replace('width="18" height="18"', 'width="14" height="14"');
   const titleOf = (name) => { const f = S.effects.find((e) => e.name === name); return f ? f.title : name; };
+  window.SurplyLive = { press: (u) => press(u), post: (p, b) => post(p, b), describe: (sc) => describe(sc),
+                        titleOf: (n) => titleOf(n) };
+
   function describe(sc) {
     const parts = sc.show.map(titleOf);
     if (sc.fire.length) parts.push("plays " + sc.fire.map(titleOf).join(", "));

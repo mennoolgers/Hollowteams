@@ -104,6 +104,34 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Show mode and Prepare mode (version 4.0)
+
+SurplyLive now has two modes, switched with **Show | Prepare** at the top right (or ⌘M):
+
+### Show mode: your control room during the session
+Only what you need while presenting, big and calm:
+* **Status line:** ON AIR (click to go live or stop), REC with the time (click to start or stop
+  recording), people in the call, whether the chat is being read, a ⚠ when something needs
+  attention (click it for Prepare mode), and the clock: time on air while live, otherwise the time.
+* **Me** (green): back to just you, every effect off, the same as your Me key. Always in the same place.
+* **Preview**, with a red edge while on air, and under it what the audience sees now
+  ("On screen: Quiz · Logo · People count").
+* **Timeline:** progress bar plus **Before · Now · Next**. Your Stream Deck runs it; clicking Next or
+  Before does the same.
+* **Now showing:** only the controls of what is on screen (Reveal, Next question, Ask again ...).
+* **Chat**, the whole right column: every message; the one on screen pinned on top with **Hide**,
+  your selection numbered, and **Next on screen (name)** in yellow.
+
+The iPad or phone (remote control) always shows Show mode, so your colleague sees the same
+overview. On a phone: tabs Control and Chat.
+
+### Prepare mode: before the session
+The full window you know: timeline editor, slides, effects to try out, camera, Settings (menu),
+plus a **Ready for the session?** checklist at the top right: camera, OBS output, chat, timeline,
+slides decks used by your scenes, and anything else that needs attention.
+
+SurplyLive remembers the mode you used last. The pop-out chat window is not affected.
+
 ## Recording, and chat messages during the pre-show (version 3.9)
 
 ### Record button
