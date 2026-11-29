@@ -114,9 +114,13 @@ types a guess in the Zoom or Teams chat.
    it for a moment. The tape draws its own scale from the guesses, so nothing on it gives the answer
    away; one wild guess does not stretch it but stands past the end, under a small arrow.
 2. **The real number.** Guessing closes and a coral pin runs along the tape, counting, to the answer.
-3. **The closest.** Their initials stand on the tape beside their guess, the stretch between them
-   and the answer is marked ("off by 1 key"), and the panel shows their name, guess and how far off
-   they were, with up to three runners-up. A tie goes to whoever typed first; changing your guess
+3. **The closest, revealed.** The panel says "And the closest is…" and the other guesses go out one
+   by one, from the farthest towards the answer: fast at first, slower at the end, with a breath
+   before the last runner-up goes. The last dot left glows, then pops up as the winner's initials
+   with light rays and confetti, and a big name card shows their name, guess and how far off they
+   were. After a few seconds the card settles into the panel, with up to three runners-up (their
+   dots light up gold), and the stretch between the guess and the answer is marked on the tape.
+   Settings → Guess the number → **Big reveal** off: the winner appears straight away. A tie goes to whoever typed first; changing your guess
    puts you at the back of that line.
 
 **What counts as a guess:** one number, alone or in a short line: `90`, `1,284`, `1 284`, `7.5`,

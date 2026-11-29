@@ -142,6 +142,8 @@ effects:
     closed_text: "Guesses are closed"
     nobody_text: "Nobody guessed"
     over_text: "Everyone went over"
+    big_reveal: true       # the closest: the other guesses go out one by one, then confetti and a big name card
+    suspense_text: "And the closest is…"
 
   wheel:                   # Spin the wheel: picks someone from the call; rises from the bottom of the picture
     question: "Who answers the next question?"   # shown top left; e.g. "Wie beantwoordt de volgende vraag?"

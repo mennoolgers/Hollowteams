@@ -52,7 +52,8 @@ LABELS = {"fps": "Frames per second", "blur": "Camera blur", "brb": "Back in a m
           "plate_colour": "Plate colour", "plate_opacity": "Plate opacity (%)", "size": "Size (%)",
           "guesses_word": "Word for guesses", "answer_word": "Word over the answer", "closest_word": "Word over the winner",
           "off_by": "Off by ({n} = the difference)", "spot_on": "Spot on", "closed_text": "Guesses closed",
-          "nobody_text": "Nobody guessed", "over_text": "Everyone went over"}
+          "nobody_text": "Nobody guessed", "over_text": "Everyone went over",
+          "big_reveal": "Big reveal of the closest", "suspense_text": "Text while waiting for the closest"}
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 RETIRED_BLOCKS = ("keyword", "confetti", "glow")      # effects that were removed from SurplyLive
 # Words that YAML could read as on/off or a number when written without quotes

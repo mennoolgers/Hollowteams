@@ -186,7 +186,9 @@ class Guess(Effect):
         self.words = {k: str(self.cfg.get(k, d)) for k, d in (
             ("guesses_word", "guesses"), ("answer_word", "The answer"), ("closest_word", "Closest"),
             ("off_by", "off by {n}"), ("spot_on", "Spot on!"), ("closed_text", "Guesses are closed"),
-            ("nobody_text", "Nobody guessed"), ("over_text", "Everyone went over"))}
+            ("nobody_text", "Nobody guessed"), ("over_text", "Everyone went over"),
+            ("suspense_text", "And the closest is…"))}
+        self.big_card = self.cfg.get("big_reveal", True) is not False
         self.leave_out = {clean_name(n).lower() for n in (self.cfg.get("leave_out") or []) if str(n).strip()}
         self.scale = max(0.7, min(1.2, float(self.cfg.get("size", 100)) / 100))
         self.tape_colour = rgb(self.cfg.get("tape_colour", "#FFC861"))
@@ -240,7 +242,21 @@ class Guess(Effect):
     def set(self, on, now, options=None):
         if on and not self.fade.on:
             self._lo = self._hi = None
+            import threading
+            threading.Thread(target=self._warm, args=(now,), daemon=True).start()
         self.fade.set(on, now)
+
+    def _warm(self, now):
+        """Draw the question panel once off screen, so the first frames are smooth."""
+        try:
+            u = self.u * self.scale
+            dummy = np.zeros((self.H, self.W, 3), np.uint8)
+            self._draw_plate(dummy, int(64 * u), int(self.H - 100 * u), u, 1.0, [], now)
+            self._draw_count(dummy, int(self.W - 64 * u), int(self.H - 100 * u), u, 1.0, 0)
+            for v in range(0, 200, 20):
+                self._text(short(v), 13 * u, (40, 30, 10))
+        except Exception:  # noqa: BLE001 - only a head start
+            pass
 
     def handle(self, action, now, options):
         sure = str(options.get("sure", "")).lower() in ("1", "true", "yes")
@@ -259,6 +275,7 @@ class Guess(Effect):
                 self.step, self.revealed_at, self.closed = "reveal", now, True
             elif self.step == "reveal" and now - (self.revealed_at or now) > 0.3:
                 self.step, self.winner_at = "winner", now
+                self._prepare_reveal()
         elif action == "back":
             self.step, self.closed, self.revealed_at, self.winner_at = "ask", False, None, None
         elif action == "lock":
@@ -284,6 +301,24 @@ class Guess(Effect):
             self._chat(options.get("name", "Guest"), options.get("text", ""), options.get("voter"), now)
         elif action == "add":                              # by hand, for testing: ?name=Ana&value=90
             self._chat(options.get("name", "Guest"), str(options.get("value", "")), None, now)
+
+    def _prepare_reveal(self):
+        """Make the winner's pictures in the background, so the big moment does not stutter."""
+        import threading
+        rank = self.ranking()
+        if not rank:
+            return
+        g = dict(rank[0][1])
+
+        def job():
+            try:
+                u = self.u * self.scale
+                self._big_card(g)
+                self._avatar(g["name"], int(64 * u), GOLD)
+                self._rays(np.zeros((4, 4, 3), np.uint8), -9999, -9999, u, 0.5, 0.0)
+            except Exception:  # noqa: BLE001 - only a head start
+                pass
+        threading.Thread(target=job, daemon=True).start()
 
     def _new_round(self):
         self.guesses.clear()
@@ -561,11 +596,27 @@ class Guess(Effect):
                     levels.append(x)
                 positions[voter] = (x, ty - r - 5 * u - lv * (2 * r + 4 * u), past)
             dot_op = op * min(1.0, (now - (self.revealed_at or now)) / 0.6) if (self.hidden and self.step != "ask") else op
+            plan = self._plan(win_voter, positions) if win_voter else None
             for voter, (x, y, past) in positions.items():
-                if voter == win_voter and now - (self.winner_at or now) > 0.25:
-                    continue
-                col = GOLD if voter in runner_voters else (255, 255, 255)
-                self._dot(frame, x, y, r, col, dot_op)
+                col, a, rr = (255, 255, 255), dot_op, r
+                if plan is not None:
+                    if voter == win_voter:
+                        if now >= plan["win"]:
+                            continue                       # the winner stands there in person
+                        if now >= plan["last"]:            # the last one left: it glows
+                            pulse = 0.5 + 0.5 * math.sin((now - plan["last"]) * 10)
+                            cv2.circle(frame, (int(x), int(y)), int(r + 4 * u + 3 * u * pulse), GOLD, max(1, int(2 * u)),
+                                       cv2.LINE_AA)
+                    elif voter in runner_voters and now >= plan["win"]:
+                        col = GOLD                         # the runners-up light up with the winner
+                    elif voter in plan["out"] and now >= plan["out"][voter]:
+                        k = min(1.0, (now - plan["out"][voter]) / 0.3)
+                        rr = int(r * (1 - 0.35 * k))
+                        a = dot_op * (1 - 0.6 * k)
+                        col = mix((255, 255, 255), (120, 130, 140), k)
+                        if k < 1:                          # a short flash as it goes out
+                            cv2.circle(frame, (int(x), int(y)), int(r + 9 * u * k), (255, 255, 255), 1, cv2.LINE_AA)
+                self._dot(frame, x, y, rr, col, a)
                 if past:
                     self._arrow(frame, x0 - 10 * u if past < 0 else x1 + 10 * u, ty + th / 2, past, u, dot_op)
             # the name and number over a new guess, for a moment
@@ -578,7 +629,16 @@ class Guess(Effect):
                         a = min(1.0, age / 0.2) * min(1.0, (3.5 - age) / 0.5)
                         blend(frame, b, x - b.shape[1] / 2, y - r - 4 * u - b.shape[0], op * a)
 
-        self._draw_plate(frame, x0, ty, u, op, rank, now)
+        plan = self._plan(win_voter, positions) if (win_voter and win_voter in positions) else None
+        if plan is not None and now < plan["win"]:
+            left = 1 + sum(1 for v, t in plan["out"].items() if now < t)
+            self._draw_plate(frame, x0, ty, u, op, rank, now, suspense=left)
+        elif plan is not None:
+            fade_in = min(1.0, max(0.0, (now - plan["win"] - (3.9 if self.big_card else 0.3)) / 0.5))
+            if fade_in > 0:
+                self._draw_plate(frame, x0, ty, u, op * fade_in, rank, now)
+        else:
+            self._draw_plate(frame, x0, ty, u, op, rank, now)
         # the real number: a pin running along the tape, counting
         if self.step in ("reveal", "winner") and self.revealed_at is not None:
             t = min(1.0, (now - self.revealed_at - 0.4) / 2.6)
@@ -590,20 +650,138 @@ class Guess(Effect):
             px = X(value)
             self._pin(frame, px, ty, th, u, op, value if t < 1 else ans, t >= 1, now)
         # the closest: their picture on the tape, the stretch to the real number, the plate
-        if self.step == "winner" and win_voter is not None and win_voter in positions:
-            t = min(1.0, (now - self.winner_at) / 0.6)
+        if plan is not None and now >= plan["win"]:
+            tw = now - plan["win"]
+            t = min(1.0, tw / 0.55)
             gx = positions[win_voter][0]
             ax = X(self.answer)
-            if abs(gx - ax) > 2:
-                self._stretch(frame, min(gx, ax), max(gx, ax), ty, th, u, op * t, self.off_text(rank[0][1]["value"]))
-            size = int(58 * u)
+            size = int(64 * u)
+            cy = ty - 6 * u - size / 2
+            self._rays(frame, gx, cy, u, op * min(1.0, tw / 0.4) * max(0.0, min(1.0, (5.5 - tw) / 1.5)), now, ty)
+            self._confetti(frame, gx, cy, tw, u, op)
+            if abs(gx - ax) > 2 and tw > 0.5:
+                self._stretch(frame, min(gx, ax), max(gx, ax), ty, th, u, op * min(1.0, (tw - 0.5) / 0.4),
+                              self.off_text(rank[0][1]["value"]))
             av = self._avatar(rank[0][1]["name"], size, GOLD)
-            s = 0.5 + 0.5 * ease_out_back(t)
-            if s != 1:
-                av = cv2.resize(av, (max(2, int(size * s)), max(2, int(size * s))), interpolation=cv2.INTER_LINEAR)
-            blend(frame, av, gx - av.shape[1] / 2, ty - 6 * u - av.shape[0], op * min(1.0, t * 2))
+            sc = max(0.05, ease_out_back(t, 2.2))
+            if sc != 1:
+                av = cv2.resize(av, (max(2, int(size * sc)), max(2, int(size * sc))), interpolation=cv2.INTER_LINEAR)
+            blend(frame, av, gx - av.shape[1] / 2, cy - av.shape[0] / 2, op * min(1.0, t * 3))
+            if self.big_card and tw < 4.4:
+                card = self._big_card(rank[0][1])
+                pop = ease_out_back(min(1.0, max(0.0, (tw - 0.35) / 0.5)), 1.6)
+                fade = min(1.0, max(0.0, (4.4 - tw) / 0.5))
+                if pop > 0.02:
+                    if pop != 1:
+                        card = cv2.resize(card, (max(2, int(card.shape[1] * pop)), max(2, int(card.shape[0] * pop))),
+                                          interpolation=cv2.INTER_LINEAR)
+                    blend(frame, card, W / 2 - card.shape[1] / 2, H * 0.52 - card.shape[0] / 2, op * fade * min(1.0, pop))
+        elif self.step == "winner" and win_voter is None and rank == []:
+            pass
         self._draw_count(frame, x1, ty, u, op, len(playing))
         return frame
+
+    # ---- the reveal of the closest ----------------------------------------------------------------------
+    def _plan(self, win_voter, positions):
+        """When each other guess goes out (farthest first, faster at the start, slower at the end),
+        and when the winner appears. Starts once the pin has landed."""
+        key = (win_voter, self.winner_at, self._version)
+        if getattr(self, "_plan_key", None) == key:
+            return self._plan_cache
+        ans = self.answer
+        start = max(self.winner_at or 0.0, (self.revealed_at or 0.0) + 3.1) + 0.4
+        others = sorted((v for v in positions if v != win_voter),
+                        key=lambda v: -abs(self.guesses[v]["value"] - ans) - (1e12 if self.no_over and self.guesses[v]["value"] > ans else 0))
+        n = len(others)
+        out, last = {}, start
+        if n:
+            total = min(3.4, 0.9 + 0.24 * n)
+            for i, v in enumerate(others):
+                t = start + total * ((i + 1) / n) ** 1.8
+                if i == n - 1:
+                    t += 0.6                                    # a breath before the last one goes
+                out[v] = t
+                last = t
+        plan = {"out": out, "last": last, "win": last + 0.9 if n else start + 0.6}
+        self._plan_key, self._plan_cache = key, plan
+        return plan
+
+    def _rays(self, frame, x, y, u, op, now, bottom=None):
+        if op <= 0.01:
+            return
+        size = int(330 * u) // 2 * 2
+
+        def make():
+            img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+            d = ImageDraw.Draw(img)
+            c = size / 2
+            for i in range(18):
+                a0 = math.radians(i * 20)
+                a1 = math.radians(i * 20 + 8)
+                d.polygon([(c, c), (c + c * math.cos(a0), c + c * math.sin(a0)), (c + c * math.cos(a1), c + c * math.sin(a1))],
+                          fill=(*GOLD, 120))
+            mask = Image.new("L", img.size, 0)
+            for k in range(30):                               # soft towards the edge
+                rr = c * (1 - k / 30)
+                ImageDraw.Draw(mask).ellipse((c - rr, c - rr, c + rr, c + rr), fill=int(255 * (k / 30) ** 0.7))
+            img.putalpha(Image.fromarray(np.minimum(np.asarray(img.getchannel("A")), np.asarray(mask))))
+            return to_array(img)
+        rays = self._cache(("rays", size), make)
+        M = cv2.getRotationMatrix2D((size / 2, size / 2), -now * 12, 1.0)
+        turned = cv2.warpAffine(rays, M, (size, size), flags=cv2.INTER_LINEAR, borderValue=(0, 0, 0, 0))
+        if bottom is not None:                                # only above the tape
+            keep = int(bottom - (y - size / 2))
+            turned = turned[:max(1, min(size, keep))]
+        blend(frame, turned, x - size / 2, y - size / 2, op)
+
+    def _confetti(self, frame, x, y, tw, u, op):
+        if tw > 3.2 or op <= 0.01:
+            return
+        if getattr(self, "_conf_key", None) != self.winner_at:
+            rnd = np.random.default_rng(int((self.winner_at or 0) * 1000) % 100000)
+            n = 70
+            self._conf = {"vx": rnd.uniform(-420, 420, n), "vy": rnd.uniform(-700, -260, n), "w": rnd.uniform(-9, 9, n),
+                          "c": rnd.integers(0, 5, n), "s": rnd.uniform(0.7, 1.3, n)}
+            self._conf_key = self.winner_at
+        c = self._conf
+        cols = [GOLD, (111, 168, 220), (143, 211, 200), CORAL, (255, 255, 255)]
+        g = 900
+        for i in range(len(c["vx"])):
+            px = x + c["vx"][i] * u * tw
+            py = y + (c["vy"][i] * tw + 0.5 * g * tw * tw) * u
+            if py > self.H or px < 0 or px > self.W:
+                continue
+            a = c["w"][i] * tw
+            w, h = 5 * u * c["s"][i], 9 * u * c["s"][i]
+            ca, sa = math.cos(a), math.sin(a)
+            pts = np.array([[px + dx * ca - dy * sa, py + dx * sa + dy * ca] for dx, dy in
+                            ((-w, -h), (w, -h), (w, h), (-w, h))], np.int32)
+            cv2.fillPoly(frame, [pts], cols[int(c["c"][i])], cv2.LINE_AA)
+
+    def _big_card(self, g):
+        u = self.u * self.scale
+        name, line = g["name"], f"{self.with_unit(g['value'])}  ·  {self.off_text(g['value'])}"
+
+        def make():
+            fs, fn, fl = font(int(16 * u), "bold"), dfont(int(48 * u), 700), font(int(22 * u), "semibold")
+            label = self.words["closest_word"].upper()
+            tw = max(fn.getlength(name), fl.getlength(line), fs.getlength(label)) + 90 * u
+            w, h, m, s = int(tw), int(170 * u), int(30 * u), 2
+            img = Image.new("RGBA", ((w + 2 * m) * s, (h + 2 * m) * s), (0, 0, 0, 0))
+            glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            ImageDraw.Draw(glow).rounded_rectangle((m * s, m * s, (m + w) * s, (m + h) * s), int(26 * u * s), fill=(*GOLD, 140))
+            img = Image.alpha_composite(img, glow.filter(ImageFilter.GaussianBlur(18 * u * s)))
+            ImageDraw.Draw(img).rounded_rectangle((m * s, m * s, (m + w) * s, (m + h) * s), int(26 * u * s),
+                                                  fill=(*self.colours.get("deep", (6, 30, 54)), 245), outline=(*GOLD, 255),
+                                                  width=int(3 * s))
+            img = img.resize((w + 2 * m, h + 2 * m), Image.LANCZOS)
+            d = ImageDraw.Draw(img)
+            cx = (w + 2 * m) / 2
+            d.text((cx, m + 34 * u), label, font=fs, fill=(*GOLD, 255), anchor="mm")
+            d.text((cx, m + 84 * u), name, font=fn, fill=(255, 255, 255, 255), anchor="mm")
+            d.text((cx, m + 134 * u), line, font=fl, fill=(201, 214, 227, 255), anchor="mm")
+            return to_array(img)
+        return self._cache(("bigcard", name, line, round(u, 3)), make)
 
     def _draw_tape(self, frame, x0, x1, ty, th, lo, hi, op, u, bare=False):
         y0, y1 = max(0, int(ty - 2)), min(self.H, int(ty + th + 3))
@@ -686,10 +864,14 @@ class Guess(Effect):
         lab = self._pill(text, 12 * u, (255, 255, 255), self.colours.get("deep", (6, 30, 54)), 235)
         blend(frame, lab, (xa + xb) / 2 - lab.shape[1] / 2, ty + th + 5 * u, op)
 
-    def _draw_plate(self, frame, x0, ty, u, op, rank, now):
+    def _draw_plate(self, frame, x0, ty, u, op, rank, now, suspense=None):
         white, soft = (255, 255, 255), (201, 214, 227)
         max_w = min(self.W * 0.62, 760 * u)
-        if self.step == "winner":
+        if suspense is not None:
+            lines = [(self.game.upper(), 13 * u, GOLD, "bold", False),
+                     (self.words["suspense_text"], 27 * u, white, "bold", True),
+                     (f"{suspense} left", 15 * u, soft, "semibold", False)]
+        elif self.step == "winner":
             if rank:
                 v, g = rank[0]
                 lines = [(self.words["closest_word"].upper(), 13 * u, GOLD, "bold", False),
@@ -713,8 +895,6 @@ class Guess(Effect):
         plate, m = self._plate(lines, max_w)
         y = ty - 64 * u - plate.shape[0] + m
         a = op
-        if self.step == "winner":
-            a *= min(1.0, (now - self.winner_at) / 0.4)
         blend(frame, plate, x0 - m - 8 * u, y, a)
 
     def _draw_count(self, frame, x1, ty, u, op, n):
