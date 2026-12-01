@@ -104,6 +104,18 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Names from Teams by themselves (version 4.5.4)
+
+Teams only shows names in its People panel. SurplyLive now gets them by itself when it helps:
+* when people join the call (it waits 20 seconds for a group to settle, then reads once);
+* a few seconds after you go live;
+* at most once every 2 minutes, and never when it already knows as many names as there are people.
+
+Each time, People opens for 2 to 3 seconds on your screen and Chat comes back by itself; the
+audience sees nothing of it (they see SurplyLive's picture). Messages sent in the meantime still
+come in. Settings → Chat reading → **Get names from Teams by itself**: when_people_join (standard),
+every 5 min, every 10 min, or off. "Get names from Teams" in the wheel card still works any time.
+
 ## Only this meeting's chat and people (version 4.5.2 and 4.5.3)
 
 * **Never a private or group chat:** SurplyLive only reads the chat of a running Teams meeting:

@@ -4,6 +4,7 @@ The window itself is a web page (ui/), shown by app.py. It talks to this control
 through the small local web server in web.py.
 """
 import threading
+import re
 import time
 from collections import deque
 
@@ -16,7 +17,7 @@ from session import SessionLog
 from timeline import Timelines
 from web import start_server
 
-VERSION = "4.5.3"
+VERSION = "4.5.4"
 
 
 def local_ip() -> str:
@@ -253,11 +254,18 @@ class Controller:
                 wheel.want_names = False
                 if self.chat is not None:
                     self.chat.grab_names()
+                    if hasattr(self, "_auto"):
+                        self._auto["last"] = time.time()     # counts for the automatic rhythm too
             if self.chat is not None and "wheel" in self.effects.effects:
                 names = self.chat.names                # names seen in the Participants / People panel
                 if len(names) != last_names:
                     last_names = len(names)
                     self.effects.command("wheel", "people", {"names": sorted(names)})
+            if self.chat is not None:
+                try:
+                    self._auto_names()
+                except Exception as exc:  # noqa: BLE001 - a bonus, never in the way
+                    print("auto names:", exc, flush=True)
             if self.chat is not None and "people" in self.effects.effects:
                 people = self.chat.people              # (number, "Zoom" / "Teams") read by the chat reader
                 if people != last_people:
@@ -270,6 +278,44 @@ class Controller:
                     name, self.camera_name = self.camera_name, None
                     self.choose_camera(name)
             time.sleep(0.5)
+
+    def _auto_names(self):
+        """Teams only shows names in its People panel, so getting them opens that panel for a
+        moment on your screen (never in the picture). Done by itself only when it helps: when
+        people joined (after they settled for 20 s), when you go live, or every few minutes if you
+        chose that; at most once every 2 minutes, and not when every name is known already."""
+        mode = str((self.config.get("chat") or {}).get("auto_names", "when_people_join")).strip().lower()
+        if mode in ("off", "false", "no", "0", ""):
+            return
+        a = self.__dict__.setdefault("_auto", {"last": 0.0, "prev": None, "rise": None, "live": False, "go": None})
+        now = time.time()
+        n, where = self.chat.people
+        if "teams" not in str(where or "").lower():
+            return                                   # Zoom reads the names while its panel is open
+        live = bool(self.engine.want_output)
+        if live and not a["live"]:
+            a["go"] = now + 3                        # just went live
+        a["live"] = live
+        if n is not None:
+            if a["prev"] is not None and n > a["prev"]:
+                a["rise"] = now                      # someone joined: wait until it settles
+            a["prev"] = n
+        due = False
+        if a["go"] is not None and now >= a["go"]:
+            due, a["go"] = True, None
+        if a["rise"] is not None and now - a["rise"] > 20:
+            due, a["rise"] = True, None
+        minutes = re.match(r"(?:every\s*)?(\d+)", mode)
+        if minutes and now - a["last"] > int(minutes.group(1)) * 60:
+            due = True
+        if not due or now - a["last"] < 120:
+            if due and a["rise"] is None:
+                a["rise"] = now - 20 + max(1.0, 120 - (now - a["last"]))   # try again once allowed
+            return
+        if n is not None and len(self.chat.names) >= n:
+            return                                   # every name is known already
+        a["last"] = now
+        self.chat.grab_names()
 
     # ---- output, timer, slide choices -------------------------------------
     def set_live(self, on: bool):

@@ -32,14 +32,15 @@ CHOICES = {
 }
 # Choices that depend on where the setting is (two effects can use the same word, e.g. "style")
 PATH_CHOICES = {("effects", "poll", "style"): ["tug", "gauge", "jars", "score", "swipe"],
-                ("effects", "guess", "winner"): ["closest", "no_over"]}
+                ("effects", "guess", "winner"): ["closest", "no_over"],
+                ("chat", "auto_names"): ["when_people_join", "every 5 min", "every 10 min", "off"]}
 LABELS = {"fps": "Frames per second", "blur": "Camera blur", "brb": "Back in a moment", "yes_words": "Words that count as yes",
           "no_words": "Words that count as no", "lookback_seconds": "Answers before showing count (seconds)",
           "end_seconds": "End text stays (seconds)", "play_music": "Play music", "pin_colour": "Pin colour",
           "top_colour": "Colour of the top word", "min": "Lowest number", "max": "Highest number",
           "camera_shift": "Move you aside", "blur_camera": "Blur the camera", "tint_camera": "Tint the camera",
           "tilt": "3D tilt", "prompt_netherlands": "Prompt on the Netherlands map", "right_label": "Label for right answers",
-          "correct": "Right answer", "zoom": "Read the Zoom chat", "teams": "Read the Teams chat",
+          "correct": "Right answer", "zoom": "Read the Zoom chat", "teams": "Read the Teams chat", "auto_names": "Get names from Teams by itself",
           "primary": "Main colour", "deep": "Dark colour", "accent": "Highlight colour", "text": "Text colour",
           "time_slot": "Time slot", "end_text": "End text", "low_label": "Word at the low end",
           "high_label": "Word at the high end", "yes_label": "Yes label", "no_label": "No label",
