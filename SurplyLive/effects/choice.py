@@ -255,6 +255,13 @@ class Choice(Effect):
         finally:
             self._busy = False
 
+    def shift_px(self, now):
+        """The card sits beside you: how far the camera picture moves aside (done by the effects
+        manager before anything is drawn, so the logo and other overlays stay where they are)."""
+        level = self.fade.value(now)
+        card_left = self.W - int(56 * self.u) - self._geometry()[0]
+        return int(max(0.0, self.W / 2 - card_left / 2) * self.camera_shift * ease_out_cubic(level))
+
     # ---- drawing -------------------------------------------------------------------------------------
     def active(self, now):
         return self.fade.visible(now)
@@ -275,14 +282,7 @@ class Choice(Effect):
             return frame
         _k, card, m, pills, h = self._card
         w = self._geometry()[0]
-        # beside you: the camera picture moves aside
         card_left = W - int(56 * u) - w
-        shift = int(max(0.0, W / 2 - card_left / 2) * self.camera_shift * ease_out_cubic(level))
-        if shift > 0:
-            moved = np.empty_like(frame)
-            moved[:, :W - shift] = frame[:, shift:]
-            moved[:, W - shift:] = frame[:, W - 1:W]
-            frame[:] = moved
         op = min(1.0, level * 1.3)
         x = card_left + (1 - ease_out_cubic(level)) * 80 * u - m
         y = (H - h) / 2 - m

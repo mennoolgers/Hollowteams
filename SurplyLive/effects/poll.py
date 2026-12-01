@@ -307,17 +307,18 @@ class Poll(Effect):
         total = len(yes) + len(no)
         target = len(yes) / total if total else 0.5
         self.ratio += (target - self.ratio) * (1 - math.exp(-6 * dt)) if dt else 0
-        if self.style in ("gauge", "jars"):            # beside you: move the camera picture aside
-            card_left = self.W - int(53 * self.u) - int(520 * self.u)
-            shift = int(max(0.0, self.W / 2 - card_left / 2) * self.camera_shift * ease_out_cubic(level))
-            if shift > 0:
-                moved = np.empty_like(frame)
-                moved[:, :self.W - shift] = frame[:, shift:]
-                moved[:, self.W - shift:] = frame[:, self.W - 1:self.W]
-                frame[:] = moved
         draw = {"tug": self._tug, "gauge": self._gauge, "jars": self._jars, "score": self._score, "swipe": self._swipe}
         draw[self.style](frame, now, min(1.0, level * 1.3), ease_out_cubic(level), yes, no)
         return frame
+
+    def shift_px(self, now):
+        """Gauge and jars sit beside you: how far the camera picture moves aside (done by the
+        effects manager before anything is drawn, so the logo and other overlays stay put)."""
+        if self.style not in ("gauge", "jars"):
+            return 0
+        level = self.fade.value(now)
+        card_left = self.W - int(53 * self.u) - int(520 * self.u)
+        return int(max(0.0, self.W / 2 - card_left / 2) * self.camera_shift * ease_out_cubic(level))
 
     def _pct(self, n, total):
         return round(100 * n / total) if total else 0

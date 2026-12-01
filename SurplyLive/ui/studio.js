@@ -193,6 +193,9 @@
     $("outText").textContent = "Output: " + (live ? "Live" : "Off air");
     const feed = (S.chatFeed || []).filter((m) => !m.history);
     $("chatBtnText").textContent = "Chat · " + feed.length;
+    const reading = (S.chat || "").startsWith("reading");
+    $("chatBtnDot").className = "dot " + (reading ? "ok" : "warn");
+    $("chatBtn").title = reading ? S.chat : "Chat not connected: " + (S.chat || "the chat reader is off");
     $("healthText").textContent = "System · " + (problems.length ? problems.length + " to check" : "Healthy");
     $("healthDot").className = "dot " + (problems.length ? "warn" : "ok");
     const pb = $("problemBanner");
@@ -748,7 +751,8 @@
     const all = (S.chatFeed || []).slice().reverse();
     onScreenBox($("chatOnScreen"));
     fillMsgs($("chatList"), all, { q: true, star: true }, "No chat messages yet.");
-    $("chatDot").hidden = !(S.chat || "").startsWith("reading");
+    $("chatDot").className = "dot " + ((S.chat || "").startsWith("reading") ? "ok" : "warn");
+    $("chatDot").title = S.chat || "Chat reader off";
   }
   function renderDrawer() {
     if ($("chatDrawer").hidden) return;

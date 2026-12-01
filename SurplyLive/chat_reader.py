@@ -443,38 +443,38 @@ class TeamsChatReader(threading.Thread):
 
     def _find_list(self, root, browser=False):
         """The chat of the running meeting, and nothing else: never a private or group chat in
-        Teams, also not before the meeting started or while you look at another chat during a call.
-        A chat counts only in a window with the meeting buttons (microphone, People, Leave): the
-        chat right after its "Meeting chat" heading, or, without such a heading, the only chat in
-        a window whose title says it is the meeting."""
+        Teams. A chat counts only in a window with the meeting buttons (microphone, People,
+        Share). In that window: its only chat, or, when there are several, the one next to the
+        "Meeting chat" heading."""
         windows = self._teams_windows(root) if browser else (self._get(root, "AXWindows") or [])
         for window in windows:
-            stack, seen, lists, meeting, after_heading = [(window, 0)], 0, [], False, None
-            heading_seen = False
+            stack, seen, lists, meeting = [(window, 0)], 0, [], False
+            heading_at, after_heading, before_heading = None, None, None
             while stack and seen < 20000:                      # in screen order
                 el, depth = stack.pop()
                 seen += 1
                 ident = str(self._get(el, "AXDOMIdentifier") or "")
                 if ident == "chat-pane-list":
                     lists.append(el)
-                    if heading_seen and after_heading is None:
+                    if heading_at is not None and after_heading is None:
                         after_heading = el
                     continue                                   # no need to look inside the messages
                 if ident in self.MEETING_IDS:
                     meeting = True
-                if self._get(el, "AXRole") == "AXHeading" and \
+                if heading_at is None and self._get(el, "AXRole") == "AXHeading" and \
                         MEETING_CHAT.match(str(self._get(el, "AXTitle") or "").strip()):
-                    heading_seen = True
+                    heading_at = len(lists)
+                    before_heading = lists[-1] if lists else None
                 if depth < 80:
                     stack.extend((c, depth + 1) for c in reversed(self._children(el)))
             if not (lists and meeting):
                 continue
+            if len(lists) == 1:
+                return lists[0]
             if after_heading is not None:
                 return after_heading
-            title = str(self._get(window, "AXTitle") or "")
-            if not heading_seen and len(lists) == 1 and \
-                    re.search(r"meeting|meet now|vergadering|call|gesprek|besprechung", title, re.I):
-                return lists[0]
+            if before_heading is not None:
+                return before_heading
         return None
 
     def _find_ident(self, windows, ident, limit=20000):

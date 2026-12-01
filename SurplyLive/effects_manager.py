@@ -227,6 +227,20 @@ class EffectsManager:
         return any(e.active(now) for e in self.effects.values())
 
     def render(self, frame, now: float):
+        # Cards beside you (the poll card, poll gauge / jars) move only the camera picture aside:
+        # first, before the logo and other overlays are drawn, so those stay where they are.
+        shift = 0
+        for effect in self.effects.values():
+            if hasattr(effect, "shift_px") and effect.active(now):
+                try:
+                    shift = max(shift, int(effect.shift_px(now)))
+                except Exception:  # noqa: BLE001
+                    pass
+        if 0 < shift < frame.shape[1]:
+            moved = frame.copy()
+            moved[:, :-shift] = frame[:, shift:]
+            moved[:, -shift:] = frame[:, -1:]
+            frame = moved
         for name in self.order:
             effect = self.effects[name]
             if effect.active(now):

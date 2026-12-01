@@ -104,6 +104,16 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Fixes (version 5.0.1)
+
+* **The logo stays put:** the poll card (and the poll's Gauge and Jars looks) move only your camera
+  picture aside; the logo and other overlays stay where they are.
+* **Teams meeting chat found again:** SurplyLive takes the chat in the window with the meeting
+  buttons (its only chat, or the one at the "Meeting chat" heading), whatever the window is called.
+  It still never reads a private or group chat.
+* The **Chat** button at the top has a dot: green when the chat is read, amber when not (point at
+  it for the reason).
+
 ## The new window: Edit and Show (version 5.0)
 
 SurplyLive has a new window with two screens; switch with **Edit | Show** at the top.
