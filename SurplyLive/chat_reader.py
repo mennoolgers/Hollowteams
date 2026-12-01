@@ -385,6 +385,8 @@ class TeamsChatReader(threading.Thread):
         self._names_at = 0.0
         self._missing_since = None       # since when no meeting chat was found
         self.diag = ""                   # what the last search saw (shown in the window when not reading)
+        self._mw, self._mw_at = None, 0.0  # the meeting windows, and when they were looked up
+        self._found_window = None
         self._since = None               # when this reader first saw the meeting chat
         self._meeting_started = None
         self.want_names = False          # Spin the wheel asked for the names
@@ -442,40 +444,62 @@ class TeamsChatReader(threading.Thread):
     MEETING_IDS = ("microphone-button", "hangup-button", "roster-button", "callingButtons-showMoreBtn",
                    "video-button", "share-button")
 
-    def _find_list(self, root, browser=False):
-        """The chat of the running meeting, and nothing else: never a private or group chat in
-        Teams. A chat counts only in a window with the meeting buttons (microphone, People,
-        Share). In that window: its only chat, or, when there are several, the one next to the
-        "Meeting chat" heading."""
-        windows = self._teams_windows(root) if browser else (self._get(root, "AXWindows") or [])
-        seen_windows = []
-        self.diag = f"{len(windows)} Teams window(s)"
+    def _walk(self, windows, limit=8000, budget=1.5, skip_chat=True):
+        """The elements under these windows in screen order, as (element, depth, DOM id). Never the
+        inside of a chat history (thousands of messages), and never longer than 'budget' seconds:
+        Teams can be slow to answer, and the chat must keep coming in."""
+        end = time.time() + budget
+        stack = [(w, 0) for w in reversed(list(windows))]
+        seen = 0
+        while stack and seen < limit and time.time() < end:
+            el, depth = stack.pop()
+            seen += 1
+            ident = str(self._get(el, "AXDOMIdentifier") or "")
+            yield el, depth, ident
+            if skip_chat and ident == "chat-pane-list":
+                continue
+            if depth < 80:
+                stack.extend((c, depth + 1) for c in reversed(self._children(el)))
+
+    def _meeting_windows(self, sources):
+        """The windows of a running Teams meeting (with the microphone, People and Share buttons),
+        as (kind, pid, window). Looked up again every 10 seconds; other windows (your chats, the
+        calendar) are not searched after that."""
+        now = time.time()
+        if self._mw is not None and now - self._mw_at < 10:
+            alive = {pid for _k, pid in sources}
+            if all(pid in alive for _k, pid, _w in self._mw):
+                return self._mw
+        found, notes = [], []
+        for kind, pid in sources:
+            root = self._roots.get(pid)
+            if root is None:
+                continue
+            windows = self._teams_windows(root) if kind == "edge" else (self._get(root, "AXWindows") or [])
+            for w in windows:
+                title = str(self._get(w, "AXTitle") or "untitled")[:40]
+                hit = any(ident in self.MEETING_IDS for _e, _d, ident in self._walk([w], limit=7000, budget=2.0))
+                notes.append(f"'{title}': {'meeting' if hit else 'no meeting'}")
+                if hit:
+                    found.append((kind, pid, w))
+        self._mw, self._mw_at = found, now
+        self.diag = f"{len(notes)} Teams window(s): " + ("; ".join(notes) or "none readable")
+        return found
+
+    def _find_list(self, windows):
+        """The meeting chat in a meeting window: its only chat list, or, when there are several,
+        the one next to the "Meeting chat" heading. Never a private or group chat."""
         for window in windows:
-            stack, seen, lists, meeting = [(window, 0)], 0, [], False
-            heading_at, after_heading, before_heading = None, None, None
-            while stack and seen < 20000:                      # in screen order
-                el, depth = stack.pop()
-                seen += 1
-                ident = str(self._get(el, "AXDOMIdentifier") or "")
+            lists, heading_at, after_heading, before_heading = [], None, None, None
+            for el, _depth, ident in self._walk([window], limit=8000, budget=2.0):
                 if ident == "chat-pane-list":
                     lists.append(el)
                     if heading_at is not None and after_heading is None:
                         after_heading = el
-                    continue                                   # no need to look inside the messages
-                if ident in self.MEETING_IDS:
-                    meeting = True
-                if heading_at is None and self._get(el, "AXRole") == "AXHeading" and \
+                elif heading_at is None and self._get(el, "AXRole") == "AXHeading" and \
                         MEETING_CHAT.match(str(self._get(el, "AXTitle") or "").strip()):
                     heading_at = len(lists)
                     before_heading = lists[-1] if lists else None
-                if depth < 80:
-                    stack.extend((c, depth + 1) for c in reversed(self._children(el)))
-            title = str(self._get(window, "AXTitle") or "untitled")[:40]
-            seen_windows.append(f"'{title}': {'meeting buttons' if meeting else 'no meeting buttons'}, "
-                                f"{len(lists)} chat list(s){', Meeting chat heading' if heading_at is not None else ''}")
-            self.diag = f"{len(windows)} Teams window(s): " + "; ".join(seen_windows)
-            if not (lists and meeting):
-                continue
             if len(lists) == 1:
                 return lists[0]
             if after_heading is not None:
@@ -484,38 +508,24 @@ class TeamsChatReader(threading.Thread):
                 return before_heading
         return None
 
-    def _find_ident(self, windows, ident, limit=20000):
-        stack, seen = [(w, 0) for w in windows], 0
-        while stack and seen < limit:
-            el, depth = stack.pop()
-            seen += 1
-            if str(self._get(el, "AXDOMIdentifier") or "") == ident:
+    def _find_ident(self, windows, ident, limit=8000):
+        for el, _depth, found in self._walk(windows, limit=limit, budget=1.5):
+            if found == ident:
                 return el
-            if depth < 80:
-                stack.extend((c, depth + 1) for c in self._children(el))
         return None
 
     def _roster_names(self, windows):
         """Names in the open People panel, only from sections like "In this meeting" (not from
         "Others invited" or the lobby). An empty set when the panel is closed."""
-        names, ok, seen = set(), True, 0
-        stack = [(w, 0) for w in reversed(list(windows))]
-        while stack and seen < 25000:
-            el, depth = stack.pop()
-            seen += 1
-            ident = str(self._get(el, "AXDOMIdentifier") or "")
+        names, ok = set(), True
+        for el, _depth, ident in self._walk(windows, limit=9000, budget=1.5):
             if ident.startswith("roster-title-section"):
                 title = str(self._get(el, "AXTitle") or self._get(el, "AXDescription") or "")
                 ok = not LEFT_OUT_SECTION.search(title)
-                continue
-            if ident.startswith("calling-roster-item-"):
-                if ok:
-                    name = self._roster_item_name(el)
-                    if name:
-                        names.add(name)
-                continue
-            if depth < 80:
-                stack.extend((c, depth + 1) for c in reversed(self._children(el)))
+            elif ident.startswith("calling-roster-item-") and ok:
+                name = self._roster_item_name(el)
+                if name:
+                    names.add(name)
         return names
 
     def _roster_item_name(self, el):
@@ -538,24 +548,20 @@ class TeamsChatReader(threading.Thread):
         """Asked by Spin the wheel: open People for a moment, take the names, go back to Chat."""
         self.want_names = True
 
-    def _grab(self, sources):
+    def _grab(self, mwins):
         found, note = set(), "Teams: no meeting found"
-        for kind, pid in sources:
-            root = self._roots.get(pid)
-            if root is None:
-                continue
-            windows = self._teams_windows(root) if kind == "edge" else (self._get(root, "AXWindows") or [])
-            people = self._find_ident(windows, "roster-button")
+        for _kind, _pid, window in mwins:
+            people = self._find_ident([window], "roster-button")
             if people is None:
                 continue
-            chat = self._find_ident(windows, "chat-button")
-            was_open = bool(self._roster_names(windows))
+            chat = self._find_ident([window], "chat-button")
+            was_open = bool(self._roster_names([window]))
             if not was_open:
                 self._press(people)
             end, last = time.time() + 4.5, set()
             while time.time() < end:
                 time.sleep(0.6)
-                got = self._roster_names(windows)
+                got = self._roster_names([window])
                 if got and got == last:
                     break
                 last = got
@@ -588,50 +594,21 @@ class TeamsChatReader(threading.Thread):
             self._texts(child, depth + 1, out)
         return out
 
-    def _count_people(self, sources):
-        """Teams shows the number as a small badge on its People button, and in the People
-        panel's heading ('In this meeting (12)'). Checked every few seconds."""
-        if time.time() - self._people_at < 3:
-            return
-        self._people_at = time.time()
+    def _count_people(self, mwins):
+        """Teams shows the number on its People button ('People, 12 participants' or a badge)."""
         n = None
         if self._roster is not None and self._get(self._roster, "AXRole") is not None:
             n = self._roster_count(self._roster)
         else:
             self._roster = None
-        if n is None:
-            for kind, pid in sources:
-                root = self._roots.get(pid)
-                if root is None:
-                    continue
-                windows = self._teams_windows(root) if kind == "edge" else (self._get(root, "AXWindows") or [])
-                windows = [w for w in windows if self._find_ident([w], "roster-button", 8000) is not None]
-                stack, seen, heading = [(w, 0) for w in windows], 0, None
-                while stack and seen < 20000:
-                    el, depth = stack.pop()
-                    seen += 1
-                    ident = str(self._get(el, "AXDOMIdentifier") or "")
-                    if ident == "roster-button":
-                        self._roster = el
-                        n = self._roster_count(el)
-                        if n is not None:
-                            break
-                        continue
-                    if heading is None and self._get(el, "AXRole") in ("AXHeading", "AXStaticText", "AXButton",
-                                                                       "AXDisclosureTriangle", "AXGroup"):
-                        label = " ".join(str(self._get(el, a) or "") for a in ("AXTitle", "AXDescription", "AXValue"))
-                        if len(label) < 80 and re.search(r"in this meeting|in the meeting|in deze vergadering|"
-                                                         r"participants|deelnemers", label, re.I):
-                            heading = count_in(label) if count_in(label) is not None else \
-                                next((int(t) for t in re.findall(r"\((\d{1,5})\)", label)), None)
-                    if depth < 80:
-                        stack.extend((c, depth + 1) for c in self._children(el))
-                if n is None:
-                    n = heading
-                if n is not None:
+            for _kind, _pid, window in mwins:
+                button = self._find_ident([window], "roster-button")
+                if button is not None:
+                    self._roster = button
+                    n = self._roster_count(button)
                     break
-            if n is None:
-                self._people_at = time.time() + 12      # not shown right now: look again in 15 s
+        if n is None and self.names:
+            n = None                          # unknown: the window then shows the names it has
         self.people = n
 
     def _roster_count(self, button):
@@ -756,6 +733,7 @@ class TeamsChatReader(threading.Thread):
         except ImportError:
             self.status = "helper missing: run setup_mac.command"
             return
+        self.status = "looking for Teams"
         while self._running:
             try:
                 if not self._trusted():
@@ -764,66 +742,48 @@ class TeamsChatReader(threading.Thread):
                     continue
                 sources = self._sources()
                 if not sources:
-                    self.status, self._list, self.people = "Teams is not running", None, None
+                    self.status, self._list, self.people, self._mw = "Teams is not running", None, None, None
                     time.sleep(2)
                     continue
-                try:
-                    self._count_people(sources)
-                except Exception:  # noqa: BLE001 - the count is a bonus; the chat matters more
-                    self.people = None
-                if self.want_names:
-                    self.want_names = False
-                    try:
-                        self._grab(sources)
-                    except Exception as exc:  # noqa: BLE001
-                        self.names_note = f"Teams: could not read the names ({exc})"
-                if time.time() - self._names_at > 5:
-                    self._names_at = time.time()
-                    try:
-                        for kind, pid in sources:
-                            root = self._roots.get(pid)
-                            if root is not None:
-                                windows = self._teams_windows(root) if kind == "edge" else (self._get(root, "AXWindows") or [])
-                                self.names |= self._roster_names(windows)
-                    except Exception:  # noqa: BLE001 - names are a bonus too
-                        pass
+                if self.status in ("starting", "looking for Teams"):
+                    self.status = "looking for the meeting in Teams"
+                t0 = time.time()
+                mwins = self._meeting_windows(sources)
+                if not mwins:
+                    self.status, self._list, self.people = "join a meeting in Teams (no meeting window found)", None, None
+                    time.sleep(2)
+                    continue
                 if self._list is None:
                     if time.time() - self._last_search < 2:
                         time.sleep(self.interval)
                         continue
                     self._last_search = time.time()
-                    teams_open = False
-                    for kind, pid in sources:
-                        root = self._roots[pid]
-                        if kind == "edge":
-                            self._wake(root)          # so its tabs' web addresses can be read
-                            if not self._teams_windows(root):
-                                continue              # Edge without a Teams tab: nothing to read
-                        teams_open = True
-                        self._wake(root)
-                        found = self._find_list(root, browser=(kind == "edge"))
+                    for kind, pid, window in mwins:
+                        found = self._find_list([window])
                         if found is not None:
                             if self._found_in != (kind, pid):   # a new place: its chat so far is old
                                 self._found_in, self._primed = (kind, pid), False
-                            self._list = found
+                            self._list, self._found_window = found, window
                             self._last_check = time.time()
                             self.where = "Teams (Edge)" if kind == "edge" else "Teams"
                             break
                     if self._list is None:
-                        self.status = "open the meeting chat in Teams" if teams_open else "Teams is not running"
+                        took = time.time() - t0
+                        self.status = "open the meeting chat in Teams"
+                        self.diag = (self.diag.split(" · ")[0] + f" · searched in {took:.1f} s")
                         if self._missing_since is None:
                             self._missing_since = time.time()
-                        elif time.time() - self._missing_since > 12:
+                        elif time.time() - self._missing_since > 15:
                             self._roots.clear()       # connect to Teams afresh, as a restart of SurplyLive would
+                            self._mw = None
                             self._missing_since = None
+                        self._extras(mwins)
                         continue
                     self._missing_since = None
-                if time.time() - self._last_check > 5 and self._found_in in [tuple(s) for s in sources]:
-                    # Teams may rebuild its chat (e.g. after rejoining) without the old list
-                    # disappearing: look again, and switch to the new list if there is one.
+                if time.time() - self._last_check > 5 and self._found_window is not None:
+                    # Teams may rebuild its chat (e.g. after rejoining): look again in the same window
                     self._last_check = time.time()
-                    kind, pid = self._found_in
-                    fresh = self._find_list(self._roots[pid], browser=(kind == "edge"))
+                    fresh = self._find_list([self._found_window])
                     if fresh is None:
                         self._list = None
                         continue
@@ -837,10 +797,34 @@ class TeamsChatReader(threading.Thread):
                 for number, name, text, history in self.new_messages(messages):
                     self.on_message(teams_name(name), text, "teams:" + name, history=history,
                                     key=f"teams:{number}")
+                self._extras(mwins)
             except Exception as exc:  # noqa: BLE001 - keep reading, report the problem
                 self.status = f"problem: {exc}"
                 self._list = None
             time.sleep(self.interval)
+
+    def _extras(self, mwins):
+        """After the chat: the people count (every 6 s), names asked for by the wheel, and the
+        names in the People panel when it is open (every 10 s)."""
+        now = time.time()
+        if now - self._people_at > 6:
+            self._people_at = now
+            try:
+                self._count_people(mwins)
+            except Exception:  # noqa: BLE001 - the count is a bonus; the chat matters more
+                self.people = None
+        if self.want_names:
+            self.want_names = False
+            try:
+                self._grab(mwins)
+            except Exception as exc:  # noqa: BLE001
+                self.names_note = f"Teams: could not read the names ({exc})"
+        if now - self._names_at > 10:
+            self._names_at = now
+            try:
+                self.names |= self._roster_names([w for _k, _p, w in mwins])
+            except Exception:  # noqa: BLE001 - names are a bonus too
+                pass
 
 
 # ---------------------------------------------------------------------------

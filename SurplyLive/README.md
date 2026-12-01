@@ -104,6 +104,15 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Teams chat reading, faster (version 5.0.3)
+
+The Teams reader could get stuck at "starting": Teams makes every chat and conversation readable,
+and SurplyLive searched all of it several times per round. Now it finds the meeting window first
+(the one with the microphone and People buttons) and only looks there, never inside long chat
+histories, reads the chat first and the people count and names after it, and never searches for
+longer than a moment per step. System shows what it is doing ("looking for the meeting in Teams",
+"join a meeting in Teams", "open the meeting chat in Teams") and which windows it saw.
+
 ## Fixes (version 5.0.2)
 
 * The chat status shows **Teams first**; Zoom's message only when Teams is not running.
