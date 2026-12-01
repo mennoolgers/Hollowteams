@@ -210,7 +210,10 @@ class ZoomChatReader(threading.Thread):
         if not apps:
             return None, "Zoom is not running"
         root = self._app_el(apps[0].processIdentifier())
-        stack = [(w, 0) for w in self._get(root, "AXWindows") or []]
+        windows = [w for w in self._get(root, "AXWindows") or []
+                   if re.search(r"meeting|vergadering", str(self._get(w, "AXTitle") or ""), re.I) or
+                   not re.search(r"team chat|workplace|^zoom$", str(self._get(w, "AXTitle") or "").strip(), re.I)]
+        stack = [(w, 0) for w in windows]
         while stack:
             el, depth = stack.pop()
             if self._get(el, "AXRole") == "AXTable":
@@ -340,6 +343,8 @@ TEAMS_STATUS = re.compile(r"^(available|away|busy|offline|do not disturb|be righ
                           r"bezet|niet storen|zo terug|in een gesprek|in een vergadering|presenteert|geen reactie|"
                           r"gedempt|organisator|presentator|deelnemer|gast|extern|onbekend|camera on|camera off|"
                           r"video on|video off|speaking|hand raised)$", re.I)
+MEETING_CHAT = re.compile(r"^(meeting chat|vergaderchat|chat in (de )?vergadering|besprechungschat|"
+                          r"conversation de la réunion|chat della riunione|chat de la reunión)$", re.I)
 MEETING_STARTED = re.compile(r"meeting started|vergadering (is )?gestart|besprechung gestartet|réunion a commencé", re.I)
 EDGE_BUNDLES = ("com.microsoft.edgemac", "com.microsoft.edgemac.Beta",
                 "com.microsoft.edgemac.Dev", "com.microsoft.edgemac.Canary")
@@ -437,29 +442,40 @@ class TeamsChatReader(threading.Thread):
                    "video-button", "share-button")
 
     def _find_list(self, root, browser=False):
-        """The meeting chat. Teams can show other chats too (e.g. in its main window): the one in
-        the window with the meeting buttons (microphone, People, Leave) comes first."""
+        """The chat of the running meeting, and nothing else: never a private or group chat in
+        Teams, also not before the meeting started or while you look at another chat during a call.
+        A chat counts only in a window with the meeting buttons (microphone, People, Leave): the
+        chat right after its "Meeting chat" heading, or, without such a heading, the only chat in
+        a window whose title says it is the meeting."""
         windows = self._teams_windows(root) if browser else (self._get(root, "AXWindows") or [])
-        other, any_meeting = None, False
         for window in windows:
-            stack, seen, lists, meeting = [(window, 0)], 0, [], False
-            while stack and seen < 20000:
+            stack, seen, lists, meeting, after_heading = [(window, 0)], 0, [], False, None
+            heading_seen = False
+            while stack and seen < 20000:                      # in screen order
                 el, depth = stack.pop()
                 seen += 1
                 ident = str(self._get(el, "AXDOMIdentifier") or "")
                 if ident == "chat-pane-list":
                     lists.append(el)
+                    if heading_seen and after_heading is None:
+                        after_heading = el
                     continue                                   # no need to look inside the messages
                 if ident in self.MEETING_IDS:
                     meeting = True
+                if self._get(el, "AXRole") == "AXHeading" and \
+                        MEETING_CHAT.match(str(self._get(el, "AXTitle") or "").strip()):
+                    heading_seen = True
                 if depth < 80:
-                    stack.extend((c, depth + 1) for c in self._children(el))
-            if lists and meeting:
-                return lists[-1]
-            if lists and other is None:
-                other = lists[-1]
-            any_meeting = any_meeting or meeting
-        return None if any_meeting else other         # in a meeting: never another (private) chat
+                    stack.extend((c, depth + 1) for c in reversed(self._children(el)))
+            if not (lists and meeting):
+                continue
+            if after_heading is not None:
+                return after_heading
+            title = str(self._get(window, "AXTitle") or "")
+            if not heading_seen and len(lists) == 1 and \
+                    re.search(r"meeting|meet now|vergadering|call|gesprek|besprechung", title, re.I):
+                return lists[0]
+        return None
 
     def _find_ident(self, windows, ident, limit=20000):
         stack, seen = [(w, 0) for w in windows], 0
@@ -582,6 +598,7 @@ class TeamsChatReader(threading.Thread):
                 if root is None:
                     continue
                 windows = self._teams_windows(root) if kind == "edge" else (self._get(root, "AXWindows") or [])
+                windows = [w for w in windows if self._find_ident([w], "roster-button", 8000) is not None]
                 stack, seen, heading = [(w, 0) for w in windows], 0, None
                 while stack and seen < 20000:
                     el, depth = stack.pop()

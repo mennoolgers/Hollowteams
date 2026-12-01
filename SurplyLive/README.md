@@ -104,7 +104,13 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
-## Only this meeting's chat and people (version 4.5.2)
+## Only this meeting's chat and people (version 4.5.2 and 4.5.3)
+
+* **Never a private or group chat:** SurplyLive only reads the chat of a running Teams meeting:
+  the chat under the "Meeting chat" heading, in the window with the meeting buttons (microphone,
+  People). Chatting with a colleague before or during your session no longer ends up in
+  SurplyLive, on the wheel or in the people count. Before the meeting starts, the chat line says
+  "open the meeting chat in Teams". The same goes for Zoom: never its Team Chat.
 
 * **Recurring Teams meetings** keep one chat for all their sessions. SurplyLive now only reads the
   messages since the latest "Meeting started" in that chat, so messages and names from earlier

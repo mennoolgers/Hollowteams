@@ -16,7 +16,7 @@ from session import SessionLog
 from timeline import Timelines
 from web import start_server
 
-VERSION = "4.5.2"
+VERSION = "4.5.3"
 
 
 def local_ip() -> str:
