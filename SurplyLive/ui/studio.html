@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SurplyLive">
+<meta name="theme-color" content="#0A0F16">
+<link rel="apple-touch-icon" href="/assets/app-icon.png">
+<title>SurplyLive</title>
+<link rel="stylesheet" href="/ui/studio.css">
+</head>
+<body class="mode-edit">
+
+<!-- ======================================================================= top bar -->
+<header class="top titlebar">
+  <a class="brand" href="#" aria-label="SurplyLive">
+    <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M6 3.5v17l14-8.5z" fill="var(--amber)"/></svg>
+    <span>SurplyLive</span>
+  </a>
+  <span class="vsep"></span>
+
+  <!-- Show: live status and clock -->
+  <button id="airBtn" class="air show-only" title="Go live / stop output"><span class="dot"></span><span id="airText">OFF AIR</span></button>
+  <span id="elapsed" class="elapsed show-only">0:00 elapsed</span>
+
+  <div class="session">
+    <button id="sessionBtn" class="session-btn" aria-haspopup="true" aria-expanded="false">
+      <span id="sessionName">Session</span>
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <div id="sessionMenu" class="menu" role="menu" hidden></div>
+  </div>
+  <span id="saved" class="saved edit-only"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 12l5 5L20 7"/></svg><span id="savedText">Saved</span></span>
+
+  <div class="seg mode-seg" role="group" aria-label="Mode">
+    <button data-mode="edit" aria-pressed="true">Edit</button><button data-mode="show" aria-pressed="false">Show</button>
+  </div>
+  <span class="grow"></span>
+
+  <span id="audChip" class="chip show-only" title="People in the call"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.8 14.2c2.3.1 4 1.6 4.6 4.3"/></svg><span id="audText">Audience: –</span></span>
+  <span id="camChip" class="chip show-only"><span class="dot"></span><span id="camText">Camera</span></span>
+  <span id="outChip" class="chip show-only"><span class="dot"></span><span id="outText">Output</span></span>
+
+  <button id="chatBtn" class="chip btn edit-only" aria-expanded="false"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v11H9l-5 4z"/></svg><span id="chatBtnText">Chat</span></button>
+  <button id="healthBtn" class="chip btn edit-only" aria-expanded="false"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg><span id="healthText">System</span><span id="healthDot" class="dot"></span></button>
+  <button id="toShow" class="cta edit-only">Show <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 6l6 6-6 6"/></svg></button>
+  <button id="endBtn" class="end show-only"><span class="sq"></span>End Session</button>
+</header>
+
+<div id="offline" class="banner" role="status" hidden>Lost contact with SurplyLive. Is the app still running?</div>
+<div id="problemBanner" class="banner warn" role="status" hidden></div>
+
+<!-- ======================================================================= EDIT -->
+<main id="editView" class="edit">
+  <nav class="rail" aria-label="Tools">
+    <button class="rail-btn" data-panel="library" title="Your sessions"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg><span>Library</span></button>
+    <button class="rail-btn" data-panel="assets" title="Slides and logo"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg><span>Assets</span></button>
+    <button class="rail-btn add" data-panel="add" title="Add interaction" aria-label="Add interaction"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="rail-btn" data-panel="notes" title="Notes for the selected cue"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>Notes</span></button>
+    <span class="grow"></span>
+    <button id="openSettings" class="rail-btn" title="Settings"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg></button>
+  </nav>
+
+  <section class="stage" aria-label="Preview">
+    <img id="preview" class="preview" alt="Preview of what your audience sees" src="/api/preview.mjpg">
+    <span id="stageTag" class="stage-tag">Preview</span>
+
+    <div id="sidePanel" class="float side" hidden>
+      <div class="float-head"><h2 id="sideTitle">Add interaction</h2><button class="x" data-close="side" aria-label="Close">×</button></div>
+      <div id="sideBody" class="float-body"></div>
+    </div>
+
+    <aside id="inspector" class="float inspector" hidden aria-label="Selected cue">
+      <div class="float-head">
+        <span id="inIcon" class="in-icon"></span><h2 id="inTitle">Cue</h2>
+        <span class="tag">Selected cue</span>
+        <button class="x" data-close="inspector" aria-label="Close">×</button>
+      </div>
+      <div id="inBody" class="float-body"></div>
+      <div class="in-foot">
+        <button id="inTest" class="btn2">Test interaction</button>
+        <button id="inPreview" class="btn2 primary">Preview scene</button>
+      </div>
+    </aside>
+  </section>
+
+  <section class="cues" aria-label="Timeline">
+    <div class="cues-head">
+      <b>Timeline</b>
+      <span id="budget" class="budget"></span>
+      <span class="grow"></span>
+      <span id="cueTotal" class="muted">0:00 / 0:00</span>
+      <div class="zoom" role="group" aria-label="Zoom">
+        <button id="zoomOut" aria-label="Zoom out">−</button><input id="zoom" type="range" min="10" max="90" value="44" aria-label="Zoom"><button id="zoomIn" aria-label="Zoom in">+</button>
+      </div>
+    </div>
+    <div id="cueScroll" class="cue-scroll">
+      <div id="ruler" class="ruler"></div>
+      <div id="track" class="track"></div>
+    </div>
+  </section>
+</main>
+
+<!-- ======================================================================= SHOW -->
+<main id="showView" class="show" hidden>
+  <div class="show-left">
+    <div class="nextbar">
+      <span class="label">NEXT CUE</span>
+      <span id="nextIcon" class="nb-icon"></span>
+      <b id="nextName">–</b>
+      <span class="grow"></span>
+      <span id="paceChip" class="pace"></span>
+      <span class="vsep"></span>
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/></svg>
+      <span class="muted st-label">Stage timer</span>
+      <span class="st-group"><b id="stageTimer" class="stage-timer">0:00</b> <span id="stagePlan" class="muted st-plan"></span></span>
+    </div>
+
+    <div class="program">
+      <img id="programImg" alt="What your audience sees" src="/api/preview.mjpg">
+      <span class="prog-tag"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>PROGRAM — AUDIENCE VIEW</span>
+      <span id="liveTo" class="live-to"><span class="dot"></span><span id="liveToText">OFF AIR</span></span>
+      <span id="holdTag" class="hold-tag" hidden>ON HOLD</span>
+    </div>
+
+    <div class="controls">
+      <button id="prevBtn" class="ctl"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/></svg>Previous</button>
+      <button id="holdBtn" class="ctl hold"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg><span id="holdText">Hold</span></button>
+      <button id="meBtn" class="ctl me" title="Back to just you: everything off (like the Me key)">Me</button>
+      <button id="nextBtn" class="ctl next"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5v14l8-7zM12 5v14l8-7z"/></svg>Next</button>
+    </div>
+
+    <div class="livestrip">
+      <div class="ls-head"><span class="label">CUE STRIP</span><span class="label soft">LIVE RUN</span></div>
+      <div id="liveCues" class="live-cues"></div>
+      <div id="miniLine" class="mini-line"></div>
+    </div>
+  </div>
+
+  <aside class="show-right">
+    <div class="tabs seg big" role="tablist">
+      <button role="tab" data-tab="eng" aria-selected="true"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>Engagement</button>
+      <button role="tab" data-tab="chat" aria-selected="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat<span id="chatDot" class="dot"></span></button>
+    </div>
+    <div id="tabEng" class="tab-body">
+      <section id="partCard" class="card part"></section>
+      <section id="momentCard" class="card moment"></section>
+      <section class="card qs">
+        <div class="card-head"><b>Incoming questions &amp; messages</b><span class="muted">Live feed</span></div>
+        <div id="qList" class="msgs"></div>
+      </section>
+    </div>
+    <div id="tabChat" class="tab-body" hidden>
+      <section class="card">
+        <div class="card-head"><b>Meeting chat</b><span id="chatState" class="muted"></span></div>
+        <div id="chatOnScreen" class="onscreen" hidden></div>
+        <div id="chatList" class="msgs"></div>
+      </section>
+    </div>
+  </aside>
+</main>
+
+<!-- ======================================================================= bottom bar (Edit) -->
+<footer class="bottom edit-only">
+  <button id="liveBtn" class="golive"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/></svg><span id="liveText">Go Live</span></button>
+  <button id="recBtn" class="rec"><span class="rdot"></span><span id="recText">Record</span></button>
+  <span class="vsep"></span>
+  <label class="dev"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3"/></svg>Camera: <select id="camSel" aria-label="Camera"></select></label>
+  <span class="dev"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Output: <b id="outName">OBS Virtual Camera</b></span>
+  <span class="vsep"></span>
+  <span class="mic" title="Microphone (while recording)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="micBars" class="bars"></span></span>
+  <span class="grow"></span>
+  <span class="total"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="totalText">0:00 total</span></span>
+</footer>
+
+<!-- ======================================================================= drawers and dialogs -->
+<aside id="chatDrawer" class="drawer" hidden aria-label="Chat">
+  <div class="float-head"><h2>Chat</h2><span id="drawerState" class="muted"></span><button class="x" data-close="chatDrawer" aria-label="Close">×</button></div>
+  <div id="drawerOnScreen" class="onscreen" hidden></div>
+  <div id="drawerList" class="msgs"></div>
+</aside>
+
+<div id="healthPop" class="pop" hidden>
+  <h3>System</h3>
+  <ul id="healthList" class="checks"></ul>
+  <div class="pop-actions">
+    <button id="openRemote" class="btn2 mac-only">iPad / phone…</button>
+    <button class="btn2" data-open="log">Show log</button>
+    <a class="btn2 link" href="/classic">Classic window</a>
+  </div>
+</div>
+
+<dialog id="newDlg" class="dlg">
+  <h2 id="newTitle">New session</h2>
+  <p class="muted">SurplyLive plans your cues in this time and shows how much is left while you build.</p>
+  <label class="fld"><span>Name</span><input id="newName" type="text" maxlength="60" placeholder="e.g. Team update"></label>
+  <span class="fld-label">How long is your session?</span>
+  <div id="newLen" class="seg opts">
+    <button data-len="30">30 min</button><button data-len="45" aria-pressed="true">45 min</button><button data-len="60">60 min</button><button data-len="90">90 min</button>
+    <input id="newLenOther" type="number" min="5" max="600" placeholder="Other" aria-label="Other length in minutes">
+  </div>
+  <label class="fld small"><span>Starts at (optional)</span><input id="newStart" type="time"></label>
+  <p class="muted small">With a start time, the timeline shows clock times and the pre-show counts down to it.</p>
+  <p id="newErr" class="err" hidden></p>
+  <div class="dlg-actions"><button id="newCancel" class="btn2">Cancel</button><button id="newOk" class="btn2 primary">Create session</button></div>
+</dialog>
+
+<dialog id="endDlg" class="dlg">
+  <h2>End the session?</h2>
+  <p class="muted">SurplyLive goes off air, stops the recording (if one runs), saves the session summary and sets the session clock back to zero.</p>
+  <div class="dlg-actions"><button id="endCancel" class="btn2">Keep going</button><button id="endOk" class="btn2 danger">End Session</button></div>
+</dialog>
+
+<dialog id="confirmDlg" class="dlg">
+  <h2 id="confirmTitle">Are you sure?</h2>
+  <p id="confirmText" class="muted"></p>
+  <div class="dlg-actions"><button id="confirmCancel" class="btn2">Cancel</button><button id="confirmOk" class="btn2 danger">OK</button></div>
+</dialog>
+
+<!-- Settings (the same page as in the classic window) -->
+<div id="settingsView" class="settings-view" role="region" aria-labelledby="settings-h" hidden>
+  <div class="set-head">
+    <h1 id="settings-h">Settings</h1>
+    <span id="setStatus" class="set-status" role="status"></span>
+    <button id="setClose" type="button" class="ghost">Close</button>
+    <button id="setSave" type="button" class="set-save" disabled>Save</button>
+  </div>
+  <div class="set-body">
+    <nav id="setNav" class="set-nav" aria-label="Settings sections"></nav>
+    <div id="setForm" class="set-form"></div>
+  </div>
+</div>
+
+<dialog id="remoteDlg" class="remote-dlg dlg" aria-labelledby="remote-h">
+  <div class="remote-head">
+    <h2 id="remote-h">Remote control</h2>
+    <button id="remoteClose" type="button" class="ghost small" aria-label="Close">Close</button>
+  </div>
+  <p class="remote-intro">Run SurplyLive from your iPad or phone: the same window, on the same Wi-Fi as this Mac.</p>
+  <button id="remoteSwitch" type="button" class="switch remote-switch" role="switch" aria-checked="false">
+    <span class="track"><span class="knob"></span></span><span id="remoteSwitchText">Off</span></button>
+  <div id="remoteOn" hidden>
+    <img id="remoteQr" class="remote-qr" alt="QR code to open SurplyLive on your iPad or phone">
+    <ol class="remote-steps">
+      <li>Point the camera of your iPad or phone at this code and tap the link.</li>
+      <li>Tip: in Safari, Share &gt; <b>Add to Home Screen</b> gives you a SurplyLive icon.</li>
+      <li>If your Mac asks whether SurplyLive (or Python) may accept incoming connections: <b>Allow</b>.</li>
+    </ol>
+    <p class="remote-url">Or type: <code id="remoteUrl"></code></p>
+    <button id="remoteNewKey" type="button" class="ghost small">New code (disconnects other devices)</button>
+  </div>
+  <p id="remoteError" class="remote-error" hidden></p>
+</dialog>
+
+<script src="/ui/studio.js"></script>
+<script src="/ui/settings.js"></script>
+<script src="/ui/remote.js"></script>
+</body>
+</html>

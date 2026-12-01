@@ -153,6 +153,25 @@ class SessionLog:
         q_html = "".join(f'<li><b>{e(m["name"])}</b> {e(m["text"])}</li>' for m in questions) or "<li>No questions in the chat.</li>"
         s_html = "".join(f'<li><b>{e(m["name"])}</b> {e(m["text"])}</li>' for m in shown) or "<li>No chat messages were put on screen.</li>"
         rec_html = "".join(f"<li>{e(r)}</li>" for r in recordings)
+        t_html = ""
+        clock = getattr(self.c, "clock", None)
+        if clock is not None and clock.started is not None:
+            info = clock.info()
+            actual = dict(clock.actual)
+            if 0 <= info["index"] < len(tl.get("scenes") or []) and clock.scene_started is not None:
+                actual[info["index"]] = actual.get(info["index"], 0) + clock._stage(time.time())
+            rows = []
+            for i, sc in enumerate(tl.get("scenes") or []):
+                planned = float(sc.get("minutes") or 0) * 60
+                took = actual.get(i)
+                if took is None:
+                    continue
+                diff = took - planned
+                note = "on time" if abs(diff) < 30 else (f"{round(diff / 60, 1)} min longer" if diff > 0 else f"{round(-diff / 60, 1)} min shorter")
+                rows.append(f"<li><b>{i + 1}. {e(sc.get('name') or '')}</b> planned {int(planned // 60)}:{int(planned % 60):02d}, "
+                            f"took {int(took // 60)}:{int(took % 60):02d} · {note}</li>")
+            if rows:
+                t_html = "".join(rows)
         wheel = self.c.effects.effects.get("wheel")
         winners = list(getattr(wheel, "winners", []) or [])
         w_html = "".join(f"<li><b>Spin {i}</b> {e(n)}</li>" for i, n in enumerate(winners, 1))
@@ -202,6 +221,7 @@ footer {{ color:#8496AB; font-size:12px; text-align:center; padding:0 24px 40px;
 {('<h2>What we did together</h2>' + ''.join(sections)) if sections else ''}
 <h2>Messages on screen</h2><ul class="msgs">{s_html}</ul>
 <h2>Questions from the chat</h2><ul class="msgs">{q_html}</ul>
+{('<h2>Timing</h2><ul class="msgs">' + t_html + '</ul>') if t_html else ''}
 {('<h2>Picked by the wheel</h2><ul class="msgs">' + w_html + '</ul>') if w_html else ''}
 {('<h2>Recording</h2><ul class="msgs">' + rec_html + '</ul>') if rec_html else ''}
 </main>

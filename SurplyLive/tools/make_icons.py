@@ -334,6 +334,26 @@ def main():
             d.polygon([(84 * k, 10 * k), (92 * k, 22 * k), (80 * k, 24 * k)], fill=white)
         label(img, text, white); finish(img, name)
 
+    # Hold: pause the stage timer (pause bars over a small clock)
+    img = base(c); d = ImageDraw.Draw(img)
+    d.ellipse((40 * k, 18 * k, 104 * k, 82 * k), outline=(247, 201, 149), width=5 * k)
+    d.rounded_rectangle((60 * k, 34 * k, 68 * k, 66 * k), 3 * k, fill=white)
+    d.rounded_rectangle((76 * k, 34 * k, 84 * k, 66 * k), 3 * k, fill=white)
+    label(img, "Hold", white); finish(img, "hold")
+
+    # Poll with answer options: option pills with the leading one filled
+    for name, text in (("choice", "Poll"), ("choice-close", "Close poll")):
+        img = base(c); d = ImageDraw.Draw(img)
+        teal = (63, 224, 208)
+        for i, w in enumerate((70, 34, 22)):
+            y = 22 + i * 24
+            d.rounded_rectangle((24 * k, y * k, 120 * k, (y + 18) * k), 9 * k, outline=(255, 255, 255), width=2 * k)
+            d.rounded_rectangle((24 * k, y * k, (24 + w) * k, (y + 18) * k), 9 * k, fill=(*teal, 255) if i == 0 else (40, 120, 120))
+        if name == "choice-close":
+            d.rounded_rectangle((96 * k, 4 * k, 128 * k, 30 * k), 5 * k, fill=(247, 201, 149))
+            d.rectangle((105 * k, 13 * k, 119 * k, 21 * k), fill=(26, 18, 6))
+        label(img, text, white); finish(img, name)
+
     # Live map: a pin on a little map with dots; Reset shows a circular arrow
     for name, text in (("map", "Map"), ("map-reset", "Reset map"), ("map-europe", "Europe"),
                        ("map-world", "World"), ("map-netherlands", "Netherlands")):

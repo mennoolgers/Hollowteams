@@ -13,11 +13,12 @@ from chat_reader import ChatReaders
 from engine import Engine
 from settings import CONFIG_FILE, HERE, load_config, load_state, save_state
 from recorder import Recorder
+from runclock import RunClock
 from session import SessionLog
 from timeline import Timelines
 from web import start_server
 
-VERSION = "4.5.4"
+VERSION = "5.0"
 
 
 def local_ip() -> str:
@@ -78,6 +79,9 @@ class Controller:
         if "map" in self.effects.effects and self.state.get("map_area"):
             self.effects.command("map", "choose", {"name": self.state["map_area"]})
         self.timelines = Timelines(self.effects, self.state)
+        self.clock = RunClock(self)          # the session clock: plan against the real time
+        self.answered = set()               # chat questions you marked as answered
+        self._people_hist = []              # (time, people in the call), for the trend line
         self.timelines.on_question = self.scene_question
         self.refresh_cameras(select=self.state.get("camera_name"))
 
@@ -121,6 +125,43 @@ class Controller:
     # You select messages in the Chat panel; they wait in a queue in that order.
     # "Next question" hides the one on screen (and drops it from the queue), then shows
     # the new number 1. "Hide question" hides it and drops it from the queue.
+    def mark_answered(self, message_id: int) -> bool:
+        """A question from the chat you dealt with: marked (or unmarked) in the window."""
+        if not any(m["id"] == message_id for m in self.feed):
+            return False
+        self.answered.symmetric_difference_update({message_id})
+        return True
+
+    def participants(self) -> dict:
+        """The Call participants card: now, change, trend, peak, joined, took part."""
+        now = time.time()
+        n = self.chat.people[0] if self.chat is not None else None
+        hist = [(t, k) for t, k in self._people_hist if now - t <= 10 * 60]
+        before = next((k for t, k in self._people_hist if now - t <= 5 * 60), None)
+        peak = max([k for _t, k in self._people_hist] + [n or 0, self.session.people_max or 0]) or None
+        live = [m for m in list(self.feed) if not m.get("history")]
+        took_part = {m["name"] for m in live}
+        names = set(self.chat.names) if self.chat is not None else set()
+        joined = len(names | took_part) if (names or took_part) else None
+        exact = bool(names) and peak is not None and len(names) >= peak
+        return {"now": n, "change": (n - before) if (n is not None and before is not None) else None,
+                "trend": [k for _t, k in hist], "peak": peak, "joined": joined, "joinedExact": exact,
+                "tookPart": len(took_part), "pct": round(100 * len(took_part) / peak) if peak else None}
+
+    def end_session(self) -> dict:
+        """End Session: off air, recording saved, summary saved, session clock back to zero."""
+        self.set_live(False)
+        recording = None
+        if self.recorder.recording:
+            recording = self.record(False).get("last")
+        summary = None
+        try:
+            summary = self.save_summary()
+        except Exception as exc:  # noqa: BLE001
+            print("summary:", exc, flush=True)
+        self.clock.reset()
+        return {"summary": summary, "recording": recording}
+
     def suggest(self, message_id: int, by: str) -> bool:
         """A co-host (on the iPad) marks a message for the presenter; again: unmark."""
         if not any(m["id"] == message_id for m in self.feed):
@@ -249,6 +290,15 @@ class Controller:
                     self.session.tick()
                 except Exception as exc:  # noqa: BLE001 - the summary must never stop the show
                     print("session summary:", exc, flush=True)
+            try:
+                self.clock.tick()
+            except Exception as exc:  # noqa: BLE001 - the clock must never stop the show
+                print("session clock:", exc, flush=True)
+            if self.chat is not None:
+                n = self.chat.people[0]
+                if n is not None and (not self._people_hist or time.time() - self._people_hist[-1][0] >= 15):
+                    self._people_hist.append((time.time(), n))
+                    self._people_hist = [p for p in self._people_hist if time.time() - p[0] < 20 * 60]
             wheel = self.effects.effects.get("wheel")
             if wheel is not None and getattr(wheel, "want_names", False):
                 wheel.want_names = False
@@ -580,6 +630,9 @@ class Controller:
         data["highlighted"] = self.highlighted
         data["queue"] = list(self.queue)
         data["suggested"] = {str(k): v for k, v in self.suggested.items()}
+        data["answered"] = sorted(self.answered)
+        data["run"] = self.clock.info()
+        data["participants"] = self.participants()
         data["nativeWindow"] = self.webview is not None
         return data
 

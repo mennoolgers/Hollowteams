@@ -146,6 +146,8 @@ def start_server(controller, port: int, remote: bool = False):
                 return self._json(403, {"ok": False, "error": "use http://127.0.0.1"})
 
             if not parts:
+                return self._file("ui", "studio.html")
+            if parts == ["classic"]:                       # the previous window, as a fallback
                 return self._file("ui", "index.html")
             if parts[0] in STATIC and len(parts) == 2:
                 return self._file(parts[0], parts[1])
@@ -191,6 +193,9 @@ def start_server(controller, port: int, remote: bool = False):
 
         def _timeline(self, action, options):
             tl = controller.timelines
+            if action == "hold":                          # Stream Deck: pause / continue the stage timer
+                held = controller.clock.hold()
+                return self._json(200, {"ok": True, "held": held})
             if action == "next":
                 ok = tl.next()
             elif action in ("prev", "previous", "back"):
@@ -310,6 +315,17 @@ def start_server(controller, port: int, remote: bool = False):
                     ok = False
                 if not ok:
                     return self._json(404, {"ok": False, "error": "no such message"})
+            elif parts == ["chat", "answered"]:
+                try:
+                    ok = controller.mark_answered(int(body.get("id", -1)))
+                except (TypeError, ValueError):
+                    ok = False
+                if not ok:
+                    return self._json(404, {"ok": False, "error": "no such message"})
+            elif parts == ["run", "hold"]:
+                return self._json(200, {"ok": True, "held": controller.clock.hold(body.get("on"))})
+            elif parts == ["session", "end"]:
+                return self._json(200, {"ok": True, **controller.end_session()})
             elif parts == ["chat", "next"]:
                 controller.next_question()
             elif parts == ["chat", "hide"]:

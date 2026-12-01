@@ -104,6 +104,67 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## The new window: Edit and Show (version 5.0)
+
+SurplyLive has a new window with two screens; switch with **Edit | Show** at the top.
+(The previous window is still there as a fallback: System → Classic window, or
+`http://127.0.0.1:8765/classic`.)
+
+### Edit: build your session
+* **Your session** (top left): switch sessions, make a new one, set its length and start time,
+  rename or delete it. A new session asks **how long it is** (30, 45, 60, 90 minutes or your own)
+  and, if you like, **when it starts**: the timeline then shows clock times (14:00, 14:10, …).
+* **Add interaction** (the + on the left): Poll, Yes / No, Quiz, Rating, Map, Word cloud, Guess
+  the number, Spin wheel, and scenes: Slides, Pre-show, Just me, Back soon, Break. A new cue lands
+  after the selected one. **On top of the selected cue**: Logo, People count, Countdown.
+* **The timeline** at the bottom: every cue is a card as wide as its time, with its step number,
+  start time and length. Drag a card to move it. The budget says how your plan fits:
+  "Planned 25 min of 30 min · 5 min to spare" (or "over").
+* **The panel on the right** shows the selected cue: its name, **time** (− and +; the cues after it
+  move along), **trigger timing** (on cue: it stays until you press Next; or automatically when its
+  time is up), its own settings (question, look, answer options, deck, map …), what is also on
+  screen, the chat question, and your **notes**. **Test interaction** fills it with made-up
+  answers; **Preview scene** shows it in the preview. Selecting a cue shows it in the preview too
+  (not while you are live).
+* Everything saves by itself ("Saved" at the top).
+* **Library** (your sessions), **Assets** (slide decks, the slides folder) and **Notes** on the left;
+  **Chat** and **System** (health check, iPad / phone, log) at the top; at the bottom **Go Live**,
+  **Record**, the camera, the output, the microphone meter (while recording) and the total time.
+
+### Show: run it
+* At the top: **LIVE**, the time since you started, your session, **Audience**, camera and output,
+  and **End Session** (asks first; then off air, recording saved, summary saved, clock back to 0).
+* **Next cue** with the **stage timer** of the current cue (time spent / planned; red when over) and
+  your **pace**: "2 min behind · ends 14:47" against your plan (hover for the session's own end).
+* The **program view**: exactly what your audience sees.
+* **Previous**, **Hold** (pauses the stage timer; time on hold does not count against you, and an
+  automatic cue waits), **Me** (back to just you) and the big **Next**. Arrow keys work too.
+* The **cue strip**: current, next and after, with the whole session as a line and a red "now".
+* **Engagement**: **Call participants** (now, change, the last 10 minutes, peak, joined, how many
+  took part), the **live results** of what is on screen with its buttons (close the poll, reveal
+  the quiz, spin the wheel, the guessing game's steps …) and **incoming questions & messages**:
+  questions first, with **Show on screen** and **Mark answered**. **Chat**: every message.
+* On the **iPad** the same screen stacks: program and buttons on top, Engagement below.
+
+### Poll with answer options
+A new poll beside you as a glass card: your question with 2 to 8 options ("Zeer goed, Goed,
+Neutraal, Kan beter"). People type the number (`2`), the letter (`B`) or the option itself
+(`goed`); **multiple choice** allows `1 3`. Each option fills with its share and the leader glows;
+**Close poll** freezes the result (the winner turns gold). Set it per cue in Edit, or in
+Settings → Poll with answer options. (The Yes / No poll with its five looks is still there.)
+
+### Timing in the session summary
+The summary lists every cue with its planned and its real time ("took 4:20 · 1.3 min longer").
+
+### Stream Deck
+| Key | Website address | Icon |
+|---|---|---|
+| Next cue | `http://127.0.0.1:8765/timeline/next` | `scene-next.png` |
+| Previous cue | `http://127.0.0.1:8765/timeline/prev` | `scene-prev.png` |
+| Hold / continue | `http://127.0.0.1:8765/timeline/hold` | `hold.png` |
+| Poll with options: show / hide | `http://127.0.0.1:8765/effect/choice` | `choice.png` |
+| Close the poll / open again | `http://127.0.0.1:8765/effect/choice/close` | `choice-close.png` |
+
 ## Names from Teams by themselves (version 4.5.4)
 
 Teams only shows names in its People panel. SurplyLive now gets them by itself when it helps:

@@ -57,8 +57,8 @@ def show_error(message):
 
 def run_window(webview, controller):
     controller.webview = webview
-    main = webview.create_window(TITLE, controller.url, width=1320, height=900, min_size=(960, 680),
-                                 background_color="#0D1926", text_select=False)
+    main = webview.create_window(TITLE, controller.url, width=1500, height=920, min_size=(1040, 700),
+                                 background_color="#0A0F16", text_select=False)
 
     def close_the_rest():               # closing the main window closes the chat window too
         for window in list(webview.windows):
