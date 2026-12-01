@@ -22,6 +22,21 @@ from settings import HERE, save_state
 FOLDER = HERE / "timelines"
 
 
+# How long a scene takes when you have not set it yourself (minutes), by what it shows.
+DEFAULT_MINUTES = {"preshow": 5, "slides": 10, "brb": 5, "poll": 3, "choice": 3, "quiz": 4, "rating": 3, "map": 3,
+                   "words": 3, "guess": 4, "wheel": 2, "countdown": 5}
+OVERLAYS = ("logo", "people", "countdown")
+
+
+def main_effect(scene: dict) -> str:
+    """What a scene is about: its first effect that is not an overlay (logo, people count)."""
+    show = list(scene.get("show") or [])
+    for name in show:
+        if name not in OVERLAYS:
+            return name
+    return show[0] if show else ""
+
+
 def slug(name: str) -> str:
     text = re.sub(r"[^A-Za-z0-9 _-]+", "", name).strip()
     return re.sub(r"\s+", " ", text)[:60] or "Presentation"
@@ -51,6 +66,7 @@ class Timelines:
             if isinstance(data, dict):
                 data.setdefault("name", path.stem)
                 data["scenes"] = [self.clean_scene(s) for s in data.get("scenes") or []]
+                data.update(self.clean_meta(data))
                 return data
         except (OSError, ValueError):
             pass
@@ -141,7 +157,30 @@ class Timelines:
         question = str(scene.get("question") or "")
         out["question"] = question if question in ("latest", "next", "hide") else ""
         out["notes"] = str(scene.get("notes") or "").strip()[:1200]     # speaker notes: only in the window
+        choice = scene.get("choice") or {}
+        options = [str(o).strip()[:60] for o in (choice.get("options") or []) if str(o).strip()][:8]
+        out["choice"] = {"question": str(choice.get("question") or "").strip()[:200], "options": options,
+                         "multi": bool(choice.get("multi"))}
+        # timing: planned minutes, and whether the scene moves on by itself when its time is up
+        main = main_effect(out)
+        default = out["countdown"]["minutes"] if main == "countdown" else DEFAULT_MINUTES.get(main, 3)
+        try:
+            minutes = float(scene.get("minutes")) if scene.get("minutes") not in (None, "") else float(default)
+        except (TypeError, ValueError):
+            minutes = float(default)
+        out["minutes"] = round(max(0.25, min(240.0, minutes)) * 4) / 4      # quarter minutes
+        out["auto"] = bool(scene.get("auto"))
         return out
+
+    @staticmethod
+    def clean_meta(timeline: dict) -> dict:
+        """The session's length (minutes) and start time ('14:00' or '')."""
+        try:
+            length = max(0.0, min(600.0, float(timeline.get("length") or 0)))
+        except (TypeError, ValueError):
+            length = 0.0
+        start = str(timeline.get("start") or "").strip().replace(".", ":")[:5]
+        return {"length": length, "start": start if re.fullmatch(r"\d{1,2}:\d{2}", start) else ""}
 
     # ---- choosing and moving ---------------------------------------------------
     def select(self, name: str) -> bool:
@@ -191,7 +230,8 @@ class Timelines:
         name = str(timeline.get("name") or "").strip()[:60]
         if not name:
             return False, "Give the presentation a name."
-        clean = {"name": name, "scenes": [self.clean_scene(s) for s in timeline.get("scenes") or []][:200]}
+        clean = {"name": name, "scenes": [self.clean_scene(s) for s in timeline.get("scenes") or []][:200],
+                 **self.clean_meta(timeline)}
         existing = self._path_of(name)
         old_path = self._path_of(old_name) if old_name else None
         if existing is not None and existing != old_path:
@@ -228,10 +268,11 @@ class Timelines:
         with self.lock:
             current = self.current or {"name": "", "scenes": []}
             return {"names": self.names(), "name": current["name"], "index": self.index,
-                    "scenes": current["scenes"]}
+                    "scenes": current["scenes"], "length": current.get("length", 0),
+                    "start": current.get("start", "")}
 
     def _example(self) -> dict:
-        return {"name": "My first presentation", "scenes": [
+        return {"name": "My first presentation", "length": 30, "start": "", "scenes": [
             {"name": "Welcome", "show": ["brb", "logo"]},
             {"name": "Just me", "show": ["logo"]},
             {"name": "First poll", "show": ["poll"], "poll": {"question": "Is this your first time here?"}},

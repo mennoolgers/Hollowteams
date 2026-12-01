@@ -18,9 +18,9 @@ SECTIONS = {   # top-level blocks: title, description, needs a restart
     "chat": ("Chat reading", "Which meeting chats SurplyLive reads (needs Accessibility permission).", True),
 }
 EFFECT_TITLES = {
-    "countdown": "Countdown", "logo": "Logo", "brb": "Back in a moment", "slides": "Slides", "poll": "Poll",
+    "countdown": "Countdown", "logo": "Logo", "brb": "Back in a moment", "slides": "Slides", "poll": "Yes / No poll",
     "quiz": "Quiz", "rating": "Rating", "words": "Word cloud", "people": "People in the call",
-    "map": "Live map", "preshow": "Pre-show", "highlight": "Chat question", "wheel": "Spin the wheel", "guess": "Guess the number",
+    "map": "Live map", "preshow": "Pre-show", "highlight": "Chat question", "wheel": "Spin the wheel", "guess": "Guess the number", "choice": "Poll with answer options",
 }
 CHOICES = {
     "corner": ["top-left", "top-right", "bottom-left", "bottom-right"],

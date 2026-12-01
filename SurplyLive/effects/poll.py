@@ -77,7 +77,7 @@ def style_name(value, default="tug"):
 class Poll(Effect):
     # what carries over when the Settings page changes this effect's settings
     keep_on_reload = ("q_index", "question", "votes", "style", "ratio")
-    title = "Poll"
+    title = "Yes / No poll"
     kind = "toggle"
     layer = 70
 

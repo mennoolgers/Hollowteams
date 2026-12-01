@@ -84,6 +84,18 @@ effects:
     yes_colour: "#3E9E64"
     no_colour: "#D64C45"
 
+  choice:                  # Poll with answer options: people type the number, the letter or the option itself
+    questions:             # "Next question" goes to the next one; in a timeline each scene can have its own
+      - question: "Hoe vond je de presentatie?"
+        options: ["Zeer goed", "Goed", "Neutraal", "Kan beter"]
+        multi: false       # true: people may pick more than one ("1 3")
+      - question: "How do you use AI today?"
+        options: ["Content creation", "Research & learning", "Automation / productivity"]
+        multi: true
+    prompt: "Type the number of your answer in the chat"   # e.g. "Typ het nummer van je antwoord in de chat"
+    label: "Poll"
+    accent_colour: "#3FE0D0"
+
   quiz:                    # Quiz: people type A, B, C or D; press "reveal" for the right answer
     prompt: "Type A, B, C or D in the chat"   # e.g. "Typ A, B, C of D in de chat"
     right_label: "Right"   # e.g. "Goed"
