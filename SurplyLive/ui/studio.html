@@ -150,13 +150,14 @@
       <section id="momentCard" class="card moment"></section>
       <section class="card qs">
         <div class="card-head"><b>Incoming questions &amp; messages</b><span class="muted">Live feed</span></div>
+        <div id="qQueue" class="queue"></div>
         <div id="qList" class="msgs"></div>
       </section>
     </div>
     <div id="tabChat" class="tab-body" hidden>
       <section class="card">
         <div class="card-head"><b>Meeting chat</b><span id="chatState" class="muted"></span></div>
-        <div id="chatOnScreen" class="onscreen" hidden></div>
+        <div id="chatQueue" class="queue"></div>
         <div id="chatList" class="msgs"></div>
       </section>
     </div>
@@ -179,7 +180,7 @@
 <!-- ======================================================================= drawers and dialogs -->
 <aside id="chatDrawer" class="drawer" hidden aria-label="Chat">
   <div class="float-head"><h2>Chat</h2><span id="drawerState" class="muted"></span><button class="x" data-close="chatDrawer" aria-label="Close">×</button></div>
-  <div id="drawerOnScreen" class="onscreen" hidden></div>
+  <div id="drawerQueue" class="queue in-drawer"></div>
   <div id="drawerList" class="msgs"></div>
 </aside>
 

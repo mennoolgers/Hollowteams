@@ -104,6 +104,18 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Queue, older chat, participants (version 5.0.4)
+
+* **The queue is back** in the new window: **+ Queue** on any message lines it up (#1, #2 …). At the
+  top of the Chat tab, the Chat drawer and the questions list: what is **on screen** (Hide), what
+  is **next**, and **Show next ▶** (the same as the Stream Deck key `/chat/next`).
+* **Older chat is left out:** when your call comes from an existing Teams chat or is a recurring
+  meeting, messages from more than 15 minutes before SurplyLive started reading no longer appear.
+  Messages from those 15 minutes show as "before" (the pre-show chat).
+* **Participants now and Peak:** the number is also read from the badge next to Teams' People
+  button, and from the People panel ("In this meeting (4)"). When Teams does not show it on the
+  button, SurplyLive refreshes it from the People panel at most every 5 minutes while you are live.
+
 ## Teams chat reading, faster (version 5.0.3)
 
 The Teams reader could get stuck at "starting": Teams makes every chat and conversation readable,

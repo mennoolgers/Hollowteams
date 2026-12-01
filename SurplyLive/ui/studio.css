@@ -335,7 +335,8 @@ body.mode-edit .show-only, body.mode-show .edit-only { display: none !important;
 .msg.on { border-color: var(--teal); }
 .msg.done { opacity: .5; }
 .msg.old { opacity: .55; }
-.msg .ic { color: var(--soft); padding-top: 2px; }
+.msg .ic { color: var(--soft); padding-top: 2px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.msg .ic .star { width: 28px; height: 28px; font-size: 17px; }
 .msg.q .ic { color: #CDB8FF; }
 .msg .who { font: 700 14px Inter; }
 .msg .who small { font: 500 12px Inter; color: var(--muted); margin-left: 6px; }
@@ -349,6 +350,18 @@ body.mode-edit .show-only, body.mode-show .edit-only { display: none !important;
 .onscreen { margin: 0 14px 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--teal); background: rgba(63, 224, 208, .08); display: flex; gap: 10px; align-items: center; font-size: 13.5px; }
 .onscreen span { flex: 1; min-width: 0; }
 .empty { color: var(--muted); font-size: 13.5px; padding: 10px 4px; }
+.queue { border: 1px solid rgba(63, 224, 208, .45); background: rgba(63, 224, 208, .06); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; }
+.queue.in-drawer { margin: 0 14px 10px; }
+.queue .qrow { display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
+.queue .qrow + .qrow { margin-top: 8px; }
+.queue .qrow span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); }
+.queue .qrow b { color: var(--text); }
+.queue .lab { font: 700 11px Inter; letter-spacing: .12em; color: var(--teal); flex: none !important; }
+.queue .lab.on { color: var(--red); }
+.queue ol { margin: 6px 0 0; padding-left: 22px; color: var(--soft); font-size: 13px; }
+.queue ol li { margin: 3px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.btn2.next-q { background: var(--teal); border-color: var(--teal); color: #032A27; }
+.qn { font: 700 11px Inter; color: var(--teal); }
 
 /* ---------------------------------------------------------------- Settings page and remote dialog (shared with the classic window) */
 .switch { display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--soft); font-size: 13px; padding: 0; }

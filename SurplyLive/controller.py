@@ -18,7 +18,7 @@ from session import SessionLog
 from timeline import Timelines
 from web import start_server
 
-VERSION = "5.0.3"
+VERSION = "5.0.4"
 
 
 def local_ip() -> str:
@@ -339,8 +339,9 @@ class Controller:
             return
         a = self.__dict__.setdefault("_auto", {"last": 0.0, "prev": None, "rise": None, "live": False, "go": None})
         now = time.time()
-        n, where = self.chat.people
-        if "teams" not in str(where or "").lower():
+        n, _where = self.chat.people
+        teams = any(name == "Teams" and r.status == "reading the chat" for name, r in self.chat.readers)
+        if not teams:
             return                                   # Zoom reads the names while its panel is open
         live = bool(self.engine.want_output)
         if live and not a["live"]:
@@ -355,6 +356,8 @@ class Controller:
             due, a["go"] = True, None
         if a["rise"] is not None and now - a["rise"] > 20:
             due, a["rise"] = True, None
+        if n is None and live and now - a["last"] > 300:
+            due = True                               # the number is not on the People button: refresh it
         minutes = re.match(r"(?:every\s*)?(\d+)", mode)
         if minutes and now - a["last"] > int(minutes.group(1)) * 60:
             due = True

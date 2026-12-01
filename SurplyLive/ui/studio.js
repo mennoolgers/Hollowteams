@@ -711,21 +711,26 @@
     const answered = (S.answered || []).includes(m.id);
     const starred = (S.suggested || {})[String(m.id)];
     const cls = "msg" + (isQ && opts.q ? " q" : "") + (onScreen ? " on" : "") + (answered ? " done" : "") + (m.history ? " old" : "");
+    const qpos = (S.queue || []).indexOf(m.id);
+    const star = opts.star ? '<button class="star' + (starred ? " on" : "") + '" data-star="' + m.id + '" title="Mark for the presenter">☆</button>' : "";
     return '<div class="' + cls + '" data-id="' + m.id + '"><span class="ic">' + (isQ ? svg("quiz", 22) : '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v11H9l-5 4z"/></svg>') +
-      '</span><div><div class="who">' + esc(m.name) + "<small>" + (isQ ? "Question · " : "") + esc(m.time || "") + (m.history ? " · before" : "") + (starred ? " · ☆ " + esc(starred) : "") + "</small></div>" +
+      star + '</span><div><div class="who">' + esc(m.name) + "<small>" + (isQ ? "Question · " : "") + esc(m.time || "") + (m.history ? " · before" : "") + (starred ? " · ☆ " + esc(starred) : "") + "</small></div>" +
       '<div class="txt">' + esc(m.text) + '</div></div><div class="acts">' +
       (onScreen ? '<button class="btn2 small" data-hide="1">Hide</button>' : '<button class="btn2 small show-on" data-show="' + m.id + '">Show on screen</button>') +
+      '<button class="btn2 small" data-queue="' + m.id + '" title="Line it up: Show next shows the queue one by one">' + (qpos >= 0 ? '<span class="qn">#' + (qpos + 1) + "</span> Queued" : "+ Queue") + "</button>" +
       (isQ ? '<button class="btn2 small" data-ans="' + m.id + '">' + (answered ? "✓ Answered" : "Mark answered") + "</button>" : "") +
-      (opts.star ? '<button class="star' + (starred ? " on" : "") + '" data-star="' + m.id + '" title="Mark for the presenter">☆</button>' : "") + "</div></div>";
+      "</div></div>";
   }
   function bindMsgs(box) {
     box.querySelectorAll("[data-show]").forEach((b) => b.addEventListener("click", () => post("/api/chat/highlight", { id: +b.dataset.show })));
     box.querySelectorAll("[data-hide]").forEach((b) => b.addEventListener("click", () => post("/api/chat/hide", {})));
+    box.querySelectorAll("[data-queue]").forEach((b) => b.addEventListener("click", () => post("/api/chat/select", { id: +b.dataset.queue })));
+    box.querySelectorAll("[data-next]").forEach((b) => b.addEventListener("click", () => post("/api/chat/next", {})));
     box.querySelectorAll("[data-ans]").forEach((b) => b.addEventListener("click", () => post("/api/chat/answered", { id: +b.dataset.ans })));
     box.querySelectorAll("[data-star]").forEach((b) => b.addEventListener("click", () => post("/api/chat/suggest", { id: +b.dataset.star })));
   }
   function fillMsgs(box, list, opts, emptyText) {
-    const key = JSON.stringify([list.map((m) => m.id), S.highlighted, S.answered, S.suggested]);
+    const key = JSON.stringify([list.map((m) => m.id), S.highlighted, S.answered, S.suggested, S.queue]);
     if (box.dataset.key === key) return;
     box.dataset.key = key;
     box.innerHTML = list.length ? list.map((m) => msgHtml(m, opts)).join("") : '<p class="empty">' + esc(emptyText) + "</p>";
@@ -736,20 +741,36 @@
     const qs = live.filter((m) => m.text.includes("?") && !(S.answered || []).includes(m.id));
     const rest = live.filter((m) => !qs.includes(m)).slice(-6);
     const list = qs.reverse().concat(rest.reverse()).slice(0, 14);
+    renderQueue($("qQueue"));
     fillMsgs($("qList"), list, { q: true }, "Questions and messages from the chat appear here. Questions come first.");
   }
-  function onScreenBox(box) {
-    const m = (S.chatFeed || []).find((x) => x.id === S.highlighted);
-    box.hidden = !m;
-    if (m) {
-      const html = "<span><b>On screen:</b> " + esc(m.name) + ": " + esc(m.text) + '</span><button class="btn2 small" data-hide="1">Hide</button>';
-      if (box.dataset.id !== String(m.id)) { box.dataset.id = String(m.id); box.innerHTML = html; bindMsgs(box); }
-    } else box.dataset.id = "";
+  // the queue: what is on screen, what comes next, and Show next (also the Stream Deck's /chat/next)
+  function renderQueue(box) {
+    const feed = S.chatFeed || [];
+    const byId = (id) => feed.find((x) => x.id === id);
+    const on = byId(S.highlighted);
+    const waiting = (S.queue || []).filter((id) => id !== S.highlighted).map(byId).filter(Boolean);
+    const key = JSON.stringify([S.highlighted, S.queue]);
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    let h = "";
+    if (on) h += '<div class="qrow"><span class="lab on">ON SCREEN</span><span><b>' + esc(on.name) + ":</b> " + esc(on.text) + '</span><button class="btn2 small" data-hide="1">Hide</button></div>';
+    if (waiting.length) {
+      h += '<div class="qrow"><span class="lab">QUEUE · ' + waiting.length + '</span><span><b>Next:</b> ' + esc(waiting[0].name) + ": " + esc(waiting[0].text) +
+        '</span><button class="btn2 small next-q" data-next="1">Show next ▶</button></div>';
+      if (waiting.length > 1) h += "<ol start=\"2\">" + waiting.slice(1, 6).map((m) => "<li>" + esc(m.name) + ": " + esc(m.text) + "</li>").join("") + "</ol>";
+    } else if (on) {
+      h += '<div class="qrow"><span class="lab">QUEUE</span><span>Nothing lined up. Show next hides this one.</span><button class="btn2 small" data-next="1">Show next ▶</button></div>';
+    } else {
+      h += '<div class="qrow"><span class="lab">QUEUE</span><span>Press + Queue on messages to line them up; Show next shows them one by one.</span></div>';
+    }
+    box.innerHTML = h;
+    bindMsgs(box);
   }
   function renderChatTab() {
     $("chatState").textContent = S.chat || "Chat reader off";
     const all = (S.chatFeed || []).slice().reverse();
-    onScreenBox($("chatOnScreen"));
+    renderQueue($("chatQueue"));
     fillMsgs($("chatList"), all, { q: true, star: true }, "No chat messages yet.");
     $("chatDot").className = "dot " + ((S.chat || "").startsWith("reading") ? "ok" : "warn");
     $("chatDot").title = S.chat || "Chat reader off";
@@ -757,7 +778,7 @@
   function renderDrawer() {
     if ($("chatDrawer").hidden) return;
     $("drawerState").textContent = S.chat || "Chat reader off";
-    onScreenBox($("drawerOnScreen"));
+    renderQueue($("drawerQueue"));
     fillMsgs($("drawerList"), (S.chatFeed || []).slice().reverse(), { q: true, star: true }, "No chat messages yet.");
   }
   $("chatBtn").addEventListener("click", () => { $("chatDrawer").hidden = !$("chatDrawer").hidden; $("healthPop").hidden = true; renderDrawer(); });

@@ -39,6 +39,9 @@ def clean_name(name: str) -> str:
     return _NAME_SUFFIX.sub("", " ".join(str(name).split())).strip() or "Guest"
 
 
+KEEP_BEFORE = 15 * 60       # chat from up to 15 minutes before SurplyLive started reading is kept (shown as old)
+
+
 def before(clock: str, since: float) -> bool:
     """True when a chat time such as '21:02' or '9:02 PM' is earlier (today) than 'since'."""
     m = re.search(r"(\d{1,2}):(\d{2})\s*([ap]\.?m\.?)?", str(clock or ""), re.I)
@@ -269,8 +272,10 @@ class ZoomChatReader(threading.Thread):
         self._primed = True
         if self._since is None:
             self._since = time.time()
-        # a message from before SurplyLive started reading (e.g. loaded by scrolling up) is old too
-        return [(m, n, history or before(m[1], self._since)) for m, n in fresh]
+        # a message from before SurplyLive started reading (e.g. loaded by scrolling up) is old too;
+        # one from long before is left out
+        return [(m, n, history or before(m[1], self._since)) for m, n in fresh
+                if not before(m[1], self._since - KEEP_BEFORE)]
 
     def run(self):
         if sys.platform != "darwin":
@@ -386,6 +391,7 @@ class TeamsChatReader(threading.Thread):
         self._missing_since = None       # since when no meeting chat was found
         self.diag = ""                   # what the last search saw (shown in the window when not reading)
         self._mw, self._mw_at = None, 0.0  # the meeting windows, and when they were looked up
+        self._panel_count, self._panel_at = None, 0.0   # "In this meeting (N)" from the People panel
         self._found_window = None
         self._since = None               # when this reader first saw the meeting chat
         self._meeting_started = None
@@ -522,6 +528,10 @@ class TeamsChatReader(threading.Thread):
             if ident.startswith("roster-title-section"):
                 title = str(self._get(el, "AXTitle") or self._get(el, "AXDescription") or "")
                 ok = not LEFT_OUT_SECTION.search(title)
+                if ok and re.search(r"in this meeting|in deze vergadering|in the meeting", title, re.I):
+                    m = re.search(r"(\d{1,5})", title)       # "In this meeting, 4 total": the number now
+                    if m:
+                        self._panel_count, self._panel_at = int(m.group(1)), time.time()
             elif ident.startswith("calling-roster-item-") and ok:
                 name = self._roster_item_name(el)
                 if name:
@@ -607,8 +617,8 @@ class TeamsChatReader(threading.Thread):
                     self._roster = button
                     n = self._roster_count(button)
                     break
-        if n is None and self.names:
-            n = None                          # unknown: the window then shows the names it has
+        if n is None and self._panel_count is not None and time.time() - self._panel_at < 30 * 60:
+            n = self._panel_count             # from the People panel, the last time it was read
         self.people = n
 
     def _roster_count(self, button):
@@ -621,6 +631,11 @@ class TeamsChatReader(threading.Thread):
         if n is None:
             found = re.search(r"\((\d{1,5})\)|\b(\d{1,5})\b", label)
             n = int(found.group(1) or found.group(2)) if found else None
+        if n is None:                          # the badge can sit next to the button
+            parent = self._get(button, "AXParent")
+            if parent is not None:
+                digits = [t for t in self._texts(parent) if t.strip().isdigit()]
+                n = int(digits[0]) if digits else None
         return n
 
     # ---- reading the list ------------------------------------------------------
@@ -676,10 +691,16 @@ class TeamsChatReader(threading.Thread):
         if self._since is None:
             self._since = time.time()
 
-        def old(number):                      # Teams numbers its messages with the time they were sent
-            return number.isdigit() and len(number) == 13 and int(number) / 1000 < self._since - 20
+        def sent(number):                     # Teams numbers its messages with the time they were sent
+            return int(number) / 1000 if number.isdigit() and len(number) == 13 else None
 
-        return [(number, name, text, history or old(number)) for number, name, text in fresh]
+        out = []
+        for number, name, text in fresh:
+            t = sent(number)
+            if t is not None and t < self._since - KEEP_BEFORE:
+                continue                      # older chat (e.g. from before this call): left out
+            out.append((number, name, text, history or (t is not None and t < self._since - 20)))
+        return out
 
     def _sources(self):
         """Running Teams apps and Edge browsers, as (kind, pid); new ones are woken up."""
