@@ -16,7 +16,7 @@ from session import SessionLog
 from timeline import Timelines
 from web import start_server
 
-VERSION = "4.5.1"
+VERSION = "4.5.2"
 
 
 def local_ip() -> str:
@@ -108,10 +108,10 @@ class Controller:
         source = (voter or "").split(":", 1)[0]
         self.feed.append({"id": self._feed_next, "name": name, "text": text, "source": source,
                           "time": time.strftime("%H:%M"), "history": history})
-        if "wheel" in self.effects.effects:   # whoever writes in the chat is on the wheel
-            self.effects.command("wheel", "chat", {"name": name})
         if history:
             return                          # was already in the chat: never a poll answer
+        if "wheel" in self.effects.effects:   # whoever writes in the chat during the session is on the wheel
+            self.effects.command("wheel", "chat", {"name": name})
         print(f"chat: {voter or name!r} wrote {text[:60]!r}", flush=True)   # visible in surplylive.log
         for listener in ("poll", "map", "words", "quiz", "rating", "guess"):   # answers for each chat activity
             self.effects.command(listener, "chat", {"name": name, "text": text, "voter": voter or name})

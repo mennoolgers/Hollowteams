@@ -39,6 +39,18 @@ def clean_name(name: str) -> str:
     return _NAME_SUFFIX.sub("", " ".join(str(name).split())).strip() or "Guest"
 
 
+def before(clock: str, since: float) -> bool:
+    """True when a chat time such as '21:02' or '9:02 PM' is earlier (today) than 'since'."""
+    m = re.search(r"(\d{1,2}):(\d{2})\s*([ap]\.?m\.?)?", str(clock or ""), re.I)
+    if not m or since is None:
+        return False
+    h, mi = int(m.group(1)), int(m.group(2))
+    if m.group(3):
+        h = h % 12 + (12 if m.group(3).lower().startswith("p") else 0)
+    t = time.localtime(since)
+    return h * 60 + mi < t.tm_hour * 60 + t.tm_min - 1
+
+
 def parse_rows(rows: list) -> list:
     """Turn row snapshots into (sender, group time, text).
 
@@ -144,6 +156,7 @@ class ZoomChatReader(threading.Thread):
         self.people = None               # people in the meeting (from the Participants button)
         self.names = set()               # names seen in the Participants panel
         self._names_at = 0.0
+        self._since = None               # when this reader first saw the chat
         self._people_el = None
         self._people_at = 0.0
 
@@ -251,7 +264,10 @@ class ZoomChatReader(threading.Thread):
         self._seen.update(keys)
         history = not self._primed          # first look: everything already there is old
         self._primed = True
-        return [(m, n, history) for m, n in fresh]
+        if self._since is None:
+            self._since = time.time()
+        # a message from before SurplyLive started reading (e.g. loaded by scrolling up) is old too
+        return [(m, n, history or before(m[1], self._since)) for m, n in fresh]
 
     def run(self):
         if sys.platform != "darwin":
@@ -279,7 +295,10 @@ class ZoomChatReader(threading.Thread):
                                 if str(a.bundleIdentifier() or "") == "us.zoom.xos"]
                         if apps:
                             root = self._app_el(apps[0].processIdentifier())
-                            self.names |= read_roster(self._get, self._get(root, "AXWindows") or [])
+                            windows = [w for w in self._get(root, "AXWindows") or []
+                                       if re.search(r"meeting|participant|vergadering|deelnemer",
+                                                    str(self._get(w, "AXTitle") or ""), re.I)]
+                            self.names |= read_roster(self._get, windows)
                     except Exception:  # noqa: BLE001 - names are a bonus too
                         pass
                 if self._table is None:
@@ -321,6 +340,7 @@ TEAMS_STATUS = re.compile(r"^(available|away|busy|offline|do not disturb|be righ
                           r"bezet|niet storen|zo terug|in een gesprek|in een vergadering|presenteert|geen reactie|"
                           r"gedempt|organisator|presentator|deelnemer|gast|extern|onbekend|camera on|camera off|"
                           r"video on|video off|speaking|hand raised)$", re.I)
+MEETING_STARTED = re.compile(r"meeting started|vergadering (is )?gestart|besprechung gestartet|réunion a commencé", re.I)
 EDGE_BUNDLES = ("com.microsoft.edgemac", "com.microsoft.edgemac.Beta",
                 "com.microsoft.edgemac.Dev", "com.microsoft.edgemac.Canary")
 _LAST_FIRST = re.compile(r"^\s*([^,]+),\s*([^,]+?)\s*$")
@@ -359,6 +379,8 @@ class TeamsChatReader(threading.Thread):
         self.names = set()               # names seen in the People panel
         self._names_at = 0.0
         self._missing_since = None       # since when no meeting chat was found
+        self._since = None               # when this reader first saw the meeting chat
+        self._meeting_started = None
         self.want_names = False          # Spin the wheel asked for the names
         self.names_note = ""
         self._roster = None
@@ -606,10 +628,17 @@ class TeamsChatReader(threading.Thread):
         if self._get(chat_list, "AXRole") is None:
             return None
         authors, contents = {}, []
-        state = {"heading": None, "author": None}
+        state = {"heading": None, "author": None, "started": None}
 
         def walk(el, depth):
             ident = str(self._get(el, "AXDOMIdentifier") or "")
+            if ident.startswith("control-message-"):           # "Meeting started at 18:21"
+                title = str(self._get(el, "AXTitle") or " ".join(self._texts(el)))
+                if MEETING_STARTED.search(title):
+                    number = ident[len("control-message-"):]
+                    if number.isdigit() and (state["started"] is None or int(number) > state["started"]):
+                        state["started"] = int(number)
+                return
             if ident.startswith("author-"):
                 texts = self._texts(el)
                 if texts:
@@ -627,8 +656,11 @@ class TeamsChatReader(threading.Thread):
                     walk(child, depth + 1)
 
         walk(chat_list, 0)
+        self._meeting_started = state["started"]
         messages = []
         for number, text, heading_name, last_author in contents:
+            if state["started"] and number.isdigit() and int(number) < state["started"]:
+                continue                    # from an earlier session of this (recurring) meeting
             name = authors.get(number) or heading_name or last_author
             if name and text.strip():
                 messages.append((number, " ".join(str(name).split()), text.strip()))
@@ -640,7 +672,13 @@ class TeamsChatReader(threading.Thread):
         self._seen.update(number for number, _n, _t in messages)
         history = not self._primed            # first look: what is already there is old
         self._primed = True
-        return [(number, name, text, history) for number, name, text in fresh]
+        if self._since is None:
+            self._since = time.time()
+
+        def old(number):                      # Teams numbers its messages with the time they were sent
+            return number.isdigit() and len(number) == 13 and int(number) / 1000 < self._since - 20
+
+        return [(number, name, text, history or old(number)) for number, name, text in fresh]
 
     def _sources(self):
         """Running Teams apps and Edge browsers, as (kind, pid); new ones are woken up."""

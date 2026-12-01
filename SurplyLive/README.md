@@ -104,6 +104,17 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Only this meeting's chat and people (version 4.5.2)
+
+* **Recurring Teams meetings** keep one chat for all their sessions. SurplyLive now only reads the
+  messages since the latest "Meeting started" in that chat, so messages and names from earlier
+  sessions no longer appear.
+* **Scrolling up** in the chat loads older messages. Those now count as old (shown in grey, never a
+  poll answer, guess or new name on the wheel), in Teams and in Zoom.
+* **Spin the wheel** only adds people who write in the chat during the session.
+* **Zoom:** participant names are only read from the meeting's own windows (meeting and
+  Participants), never from Zoom Team Chat or your contacts.
+
 ## Guess the number (version 4.5)
 
 A guessing game for the whole room, drawn on a measuring tape along the bottom of the picture.
