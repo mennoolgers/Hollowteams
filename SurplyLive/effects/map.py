@@ -24,6 +24,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+from effects._glass import accent_of, draw_label, glass_frame
 from effects.preshow import dfont, tracked
 from fx import (HERE, Effect, blend, blend_card, ease_in_out_cubic, ease_out_back, ease_out_cubic,
                 font, mix, rgb, to_array)
@@ -112,6 +113,7 @@ class Map(Effect):
         self.camera_shift = float(self.cfg.get("camera_shift", 0.7))
         self.labels = int(self.cfg.get("labels", 8))            # place names written on the map
         self.pin_colour = rgb(self.cfg.get("pin_colour", "#FFC861"))
+        self.glass = accent_of(self.cfg)               # the glass look (poll card) accent
         self.land = rgb(self.cfg.get("land_colour", "#1F4772"))
         self.sea = rgb(self.cfg.get("sea_colour", "#081C33"))
 
@@ -160,19 +162,18 @@ class Map(Effect):
     def _build_card(self, a):
         """The card: header with the question, the map below. Drawn once per map."""
         w, h, header, u, m = a.w, a.h, a.header, a.u, a.m
-        radius = int(26 * u)
+        ug = self.H / 720                              # the glass look of the poll card
+        radius = int(24 * ug)
+        glass, gm = glass_frame(w, h, ug, self.colours["deep"], self.glass, wave=False)
         img = Image.new("RGBA", (w + 2 * m, h + 2 * m), (0, 0, 0, 0))
-        shadow = Image.new("RGBA", img.size, (0, 0, 0, 0))
-        ImageDraw.Draw(shadow).rounded_rectangle((m, m + m // 4, m + w, m + h + m // 4), radius,
-                                                 fill=(0, 0, 0, 140))
-        img = Image.alpha_composite(img, shadow.filter(ImageFilter.GaussianBlur(m // 2)))
+        img.alpha_composite(glass, (m - gm, m - gm)) if gm <= m else img.alpha_composite(glass.crop((gm - m, gm - m, gm - m + img.width, gm - m + img.height)))
 
-        card = Image.new("RGBA", (w, h), (*self.colours["deep"], 255))
+        card = Image.new("RGBA", (w, h), (*mix(self.colours["deep"], self.glass, 0.1), 255))
         card.paste(self._draw_map(a), (0, header))
         d = ImageDraw.Draw(card)
         fade = Image.new("L", (1, int(46 * u)))         # soft fade from the header into the map
         fade.putdata([int(255 * (1 - i / fade.height) ** 1.6) for i in range(fade.height)])
-        band = Image.new("RGBA", (w, fade.height), (*self.colours["deep"], 255))
+        band = Image.new("RGBA", (w, fade.height), (*mix(self.colours["deep"], self.glass, 0.1), 255))
         band.putalpha(fade.resize((w, fade.height)))
         card.alpha_composite(band, (0, header))
 
@@ -191,8 +192,7 @@ class Map(Effect):
         psize = 20
         while psize > 14 and font(int(psize * u), "medium").getlength(prompt) > room:
             psize -= 1
-        tracked(d, (pad, int(34 * u)), self.label, font(int(15 * u), "bold"), (*self.pin_colour, 255), 3 * u, "l")
-        d.ellipse((left, int(30 * u), left + int(8 * u), int(38 * u)), fill=(*self.pin_colour, 255))
+        draw_label(d, left, int(34 * u), self.label, ug, self.glass)
         d.text((left, int(74 * u)), heading, font=dfont(int(size * u), 700),
                fill=(*self.colours["text"], 255), anchor="lm")
         d.text((left, int(116 * u)), prompt, font=font(int(psize * u), "medium"),
@@ -205,7 +205,7 @@ class Map(Effect):
         ImageDraw.Draw(mask).rounded_rectangle((0, 0, w - 1, h - 1), radius, fill=255)
         img.paste(card, (m, m), mask)
         ImageDraw.Draw(img).rounded_rectangle((m, m, m + w - 1, m + h - 1), radius,
-                                              outline=(*self.colours["accent"], 60), width=max(1, int(1.5 * u)))
+                                              outline=(*self.glass, 235), width=max(2, int(2.2 * ug)))
         return to_array(img), (m + radius, m + radius, m + w - radius, m + h - radius)
 
     def _draw_map(self, a):

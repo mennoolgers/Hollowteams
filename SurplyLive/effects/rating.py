@@ -224,8 +224,7 @@ class Rating(SidePanel):
             if not count:
                 continue
             bh = int((count / most) * 230 * u)
-            bar = self.rounded(max(4, int(col_w * 0.5)), max(4, bh), mix(self.colours["text"], self.colours["accent"], 0.4),
-                               70, radius=4 * u)
+            bar = self.rounded(max(4, int(col_w * 0.5)), max(4, bh), self.glass, 120, radius=4 * u)
             value = self.low + i
             blend(frame, bar, x_of(value) - bar.shape[1] / 2, track_y - int(24 * u) - bar.shape[0], opacity)
             num = self.text(str(count), 13 * u, "semibold", mix(self.colours["text"], self.colours["accent"], 0.5))
@@ -244,7 +243,7 @@ class Rating(SidePanel):
         # "Before" marker from the round before
         if self.before:
             bx = x_of(self.before["avg"])
-            ghost = self._knob(int(26 * u), self.colours["accent"], hollow=True)
+            ghost = self._knob(int(26 * u), self.glass, hollow=True)
             blend(frame, ghost, bx - ghost.shape[1] / 2, track_y + track_h / 2 - ghost.shape[0] / 2, opacity * 0.9)
             tag = self.text(f"Before {self.before['avg']:.1f}", 13 * u, "bold",
                             mix(self.colours["text"], self.colours["accent"], 0.45))

@@ -104,6 +104,24 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## One look for every moment (version 5.1)
+
+The quiz, rating, live map, guessing game and spin wheel now share the look of the new poll card:
+a dark see-through glass card with a glowing teal border, a small label with the bar icon, the
+question in the display font, answers as pills, and teal fill bars (the right quiz answer and the
+wheel's winner still light up in green and gold).
+
+* **Quiz** and **Rating**: the glass card beside you; quiz answers as pills with round letter badges.
+* **Live map**: the map in a glass frame with the label.
+* **Guess the number**: the question panel, the counter and the name bubbles in glass; the winner's
+  big card too. The measuring tape stays.
+* **Spin the wheel**: a teal rim and pointer, the label as a glass pill (now top right, clear of
+  your logo) and a glass card for the winner.
+* The accent colour can be changed per moment in Settings (`accent_colour`).
+
+**Spin from the Stream Deck with an empty wheel:** the wheel now gets the names from Teams by
+itself and spins as soon as they are in (it says "waiting for names" meanwhile).
+
 ## Queue, older chat, participants (version 5.0.4)
 
 * **The queue is back** in the new window: **+ Queue** on any message lines it up (#1, #2 …). At the

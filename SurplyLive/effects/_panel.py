@@ -10,6 +10,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+from effects._glass import accent_of, draw_label, glass_frame
 from effects.preshow import dfont, tracked
 from fx import Effect, blend, blend_card, ease_out_cubic, font, mix, rgb, to_array
 
@@ -24,12 +25,13 @@ class SidePanel(Effect):
         super().__init__(ctx, cfg)
         self.fade.seconds_in = self.cfg.get("fade_in", 0.7)
         self.fade.seconds_out = self.cfg.get("fade_out", 0.55)
-        self.shade = float(self.cfg.get("shade", 0.75))
+        self.shade = float(self.cfg.get("shade", 0.4))
+        self.glass = accent_of(self.cfg)               # the glass look's accent (teal)
         self.camera_shift = float(self.cfg.get("camera_shift", 0.7))
         self.highlight = rgb(self.cfg.get("label_colour", "#FFC861"))
         self.u = self.H * 0.88 / 950
-        self.w = int(self.W * float(self.cfg.get("width", 0.5)))
-        self.h = int(self.H * 0.88)
+        self.w = int(self.W * float(self.cfg.get("width", 0.44)))
+        self.h = int(self.H * 0.8)
         self.header = int(152 * self.u)
         self.m = int(self.H * 0.05)
         self._card = None
@@ -93,40 +95,22 @@ class SidePanel(Effect):
             self._card_busy = False
 
     def _build_card(self, key):
+        """The glass card: label, question and prompt at the top (drawn once per question)."""
         label, question, prompt = key
-        w, h, u, m, header = self.w, self.h, self.u, self.m, self.header
-        radius = int(26 * u)
-        img = Image.new("RGBA", (w + 2 * m, h + 2 * m), (0, 0, 0, 0))
-        shadow = Image.new("RGBA", img.size, (0, 0, 0, 0))
-        ImageDraw.Draw(shadow).rounded_rectangle((m, m + m // 4, m + w, m + h + m // 4), radius, fill=(0, 0, 0, 140))
-        img = Image.alpha_composite(img, shadow.filter(ImageFilter.GaussianBlur(m // 2)))
-        card = Image.new("RGBA", (w, h), (*self.colours["deep"], 255))
-        glow = Image.new("L", (64, 64), 0)
-        ImageDraw.Draw(glow).ellipse((6, 10, 58, 60), fill=70)
-        glow = glow.filter(ImageFilter.GaussianBlur(9)).resize((w, h - header))
-        tint = Image.new("RGBA", (w, h - header), (*mix(self.colours["deep"], self.colours["accent"], 0.25), 255))
-        card.paste(tint, (0, header), glow)
-        d = ImageDraw.Draw(card)
-        left = int(18 * u)
-        room = w - left - int(30 * u) - int(150 * u)
-        size = 36
-        while size > 20 and dfont(int(size * u), 700).getlength(question) > room:
+        w, h, u, header = self.w, self.h, self.u, self.header
+        ug = self.H / 720                              # the poll card's scale: same border, glow and label
+        img, m = glass_frame(w, h, ug, self.colours["deep"], self.glass)
+        d = ImageDraw.Draw(img)
+        left = m + int(34 * u)
+        room = w - int(34 * u) * 2 - int(150 * u)
+        size = 46
+        while size > 24 and dfont(int(size * u), 700).getlength(question) > room:
             size -= 2
-        tracked(d, (left + int(16 * u), int(34 * u)), label.upper(), font(int(15 * u), "bold"),
-                (*self.highlight, 255), 3 * u, "l")
-        d.ellipse((left, int(30 * u), left + int(8 * u), int(38 * u)), fill=(*self.highlight, 255))
-        d.text((left, int(74 * u)), question, font=dfont(int(size * u), 700),
-               fill=(*self.colours["text"], 255), anchor="lm")
-        d.text((left, int(116 * u)), prompt, font=font(int(20 * u), "medium"),
-               fill=(*mix(self.colours["text"], self.colours["accent"], 0.45), 255), anchor="lm")
-        d.line((left, header - 1, w - left, header - 1),
-               fill=(*mix(self.colours["deep"], self.colours["accent"], 0.3), 255), width=max(1, int(u)))
-        mask = Image.new("L", (w, h), 0)
-        ImageDraw.Draw(mask).rounded_rectangle((0, 0, w - 1, h - 1), radius, fill=255)
-        img.paste(card, (m, m), mask)
-        ImageDraw.Draw(img).rounded_rectangle((m, m, m + w - 1, m + h - 1), radius,
-                                              outline=(*self.colours["accent"], 60), width=max(1, int(1.5 * u)))
-        self._card = (to_array(img), (m + radius, m + radius, m + w - radius, m + h - radius))
+        draw_label(d, left, m + int(30 * u), label, ug, self.glass)
+        d.text((left, m + int(72 * u)), question, font=dfont(int(size * u), 700), fill=(255, 255, 255, 255), anchor="lm")
+        d.text((left, m + int(114 * u)), prompt, font=font(int(22 * u), "semibold"), fill=(201, 214, 227, 235), anchor="lm")
+        d.line((left, m + header - 1, m + w - int(30 * u), m + header - 1), fill=(*self.glass, 60), width=max(1, int(u)))
+        self._card = (to_array(img), m)
         self._card_key = key
 
     def _counter(self):
@@ -180,11 +164,8 @@ class SidePanel(Effect):
         offset = (1 - ease_out_cubic(level)) * (self.w * 0.45 + 80)
         opacity = min(1.0, level * 1.5)
         x0, y0 = card_left + offset, (self.H - self.h) // 2
-        sprite, solid = self._card
-        if opacity >= 0.998:
-            blend_card(frame, sprite, x0 - self.m, y0 - self.m, solid)
-        else:
-            blend(frame, sprite, x0 - self.m, y0 - self.m, opacity)
+        sprite, m = self._card
+        blend(frame, sprite, x0 - m, y0 - m, opacity)
         counter = self._counter()
         if counter is not None:
             blend(frame, counter, x0 + self.w - int(30 * self.u) - counter.shape[1], y0 + int(24 * self.u), opacity)

@@ -145,7 +145,7 @@ class Quiz(SidePanel):
         row_h = min(int(96 * u), (bottom - top) // len(answers) - int(14 * u))
         gap = int(14 * u)
         row_w = w - 2 * pad
-        accent = self.colours["accent"]
+        accent = self.glass
         k = 1 - pow(2.718, -8 * dt) if dt else 1.0
         for i, answer in enumerate(answers):
             y = y0 + top + i * (row_h + gap)
@@ -153,7 +153,7 @@ class Quiz(SidePanel):
             is_right = reveal > 0 and i == correct
             dim = 1 - 0.55 * reveal if reveal > 0 and correct is not None and i != correct else 1.0
             # row background
-            bg = self.rounded(row_w, row_h, mix(self.colours["deep"], accent, 0.16), 255, radius=row_h * 0.28)
+            bg = self.rounded(row_w, row_h, self.colours["deep"], 150, radius=row_h / 2, outline=(110, 130, 150))
             blend(frame, bg, x, y, opacity * dim)
             # the bar
             target = counts[i] / total if sum(counts) else 0.0
@@ -162,15 +162,14 @@ class Quiz(SidePanel):
             self.bars[i] = shown
             bar_w = int(row_w * shown)
             if bar_w > row_h * 0.6:
-                colour = mix(mix(accent, self.colours["primary"], 0.15), GREEN, reveal) if i == correct else \
-                    mix(accent, self.colours["primary"], 0.15)
-                bar = self.rounded(bar_w // 4 * 4, row_h, colour, 235, radius=row_h * 0.28)
+                colour = mix(accent, GREEN, reveal) if i == correct else accent
+                bar = self.rounded(bar_w // 4 * 4, row_h, colour, 120, radius=row_h / 2)
                 blend(frame, bar, x, y, opacity * dim)
             # letter badge, answer, count
             badge_size = int(row_h * 0.62)
             badge_colour = GREEN if is_right else self.colours["deep"]
-            badge = self.rounded(badge_size, badge_size, badge_colour, 255, radius=badge_size * 0.3,
-                                 outline=mix(accent, self.colours["text"], 0.3) if not is_right else None)
+            badge = self.rounded(badge_size, badge_size, badge_colour, 255 if is_right else 120, radius=badge_size / 2,
+                                 outline=(225, 235, 245) if not is_right else None)
             bx, by = x + int(row_h * 0.19), y + (row_h - badge_size) / 2
             if is_right:                         # a little pop when it is revealed
                 pop = ease_out_back(min(1.0, (now - self.revealed_at) / 0.5), 2.5)
@@ -182,8 +181,7 @@ class Quiz(SidePanel):
             label = self.text(answer, row_h * 0.3, "semibold", self.colours["text"])
             blend(frame, label, bx + badge_size + int(16 * u), y + (row_h - label.shape[0]) / 2, opacity * dim)
             pct = round(100 * counts[i] / total) if sum(counts) else 0
-            num = self.text(f"{counts[i]} · {pct}%", row_h * 0.26, "semibold",
-                            mix(self.colours["text"], accent, 0.25))
+            num = self.text(f"{pct}%", row_h * 0.3, "bold", self.colours["text"])
             blend(frame, num, x + row_w - int(18 * u) - num.shape[1], y + (row_h - num.shape[0]) / 2, opacity * dim)
 
         # who got it right

@@ -25,6 +25,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+from effects._glass import accent_of, draw_label, glass_frame, glass_pill
 from effects.preshow import dfont
 from fx import Effect, blend, ease_out_back, ease_out_cubic, font, mix, rgb, to_array
 
@@ -69,6 +70,7 @@ class Wheel(Effect):
         self.fade.seconds_in = self.cfg.get("fade_in", 0.7)
         self.fade.seconds_out = self.cfg.get("fade_out", 0.5)
         self.u = self.H / 720
+        self.glass = accent_of(self.cfg)               # the glass look (poll card) accent
         self.question = str(self.cfg.get("question", "Who answers the next question?"))
         self.winner_text = str(self.cfg.get("winner_text", "You're up!"))
         self.spin_seconds = float(self.cfg.get("spin_seconds", 7))
@@ -96,6 +98,7 @@ class Wheel(Effect):
         self._won_at = None
         self._spin_after = None   # spin as soon as the wheel has risen
         self.want_names = False   # the controller asks the chat reader for the names in the call
+        self._pending_spin = None # Spin was pressed before there were names: spin when they come
 
     # ---- who is on the wheel ------------------------------------------------------------------
     def everyone(self) -> dict:
@@ -190,7 +193,11 @@ class Wheel(Effect):
             return
         pool = self.eligible()
         if len(pool) < 2:
+            # not enough names yet: get them from Teams and spin as soon as they are in
+            self.want_names = True
+            self._pending_spin = now + 10
             return
+        self._pending_spin = None
         win = random.choice(list(pool))
         keys = self._choose_slices(pool, win)
         n = len(keys)
@@ -306,8 +313,8 @@ class Wheel(Effect):
             cv2.line(img, P(c + inner * math.cos(a), c + inner * math.sin(a)), P(c + r * math.cos(a), c + r * math.sin(a)),
                      (*line, 255), max(1, int(1.2 * u)), cv2.LINE_AA, 3)
         circle(inner, deep)
-        circle(inner, mix(deep, white, 0.35), max(1, 2 * u))
-        circle(r, mix(deep, white, 0.55), max(1, 2 * u))
+        circle(inner, mix(deep, self.glass, 0.6), max(1, 2 * u))
+        circle(r, self.glass, max(2, 2.4 * u))       # the rim in the glass accent
         dot = mix(deep, white, 0.7)
         for i in range(n):                            # small dots on the rim between the slices
             a = math.radians(base + i * step)
@@ -359,7 +366,7 @@ class Wheel(Effect):
             img = Image.new("RGBA", (w * s, h * s), (0, 0, 0, 0))
             d = ImageDraw.Draw(img)
             m = 4 * s
-            d.polygon([(m, m), (w * s - m, m), (w * s / 2, h * s - m)], fill=(*GOLD, 255), outline=(255, 255, 255, 255))
+            d.polygon([(m, m), (w * s - m, m), (w * s / 2, h * s - m)], fill=(*self.glass, 255), outline=(255, 255, 255, 255))
             sh = Image.new("RGBA", img.size, (0, 0, 0, 0))
             ImageDraw.Draw(sh).polygon([(m, m + 3 * s), (w * s - m, m + 3 * s), (w * s / 2, h * s - m + 3 * s)], fill=(0, 0, 0, 120))
             sh = sh.filter(ImageFilter.GaussianBlur(3 * s))
@@ -373,41 +380,24 @@ class Wheel(Effect):
         if key not in self._static:
             if len(self._static) > 40:
                 self._static = {k: v for k, v in self._static.items() if k == "pointer"}
-            u = self.u
-            f = font(int(13 * u), "bold")
-            h, pad, dot = int(34 * u), int(16 * u), int(14 * u)
-            w = int(f.getlength(text) + 2 * pad + dot)
-            img = Image.new("RGBA", (w * 2, h * 2), (0, 0, 0, 0))
-            ImageDraw.Draw(img).rounded_rectangle((0, 0, w * 2 - 1, h * 2 - 1), h, fill=(*self.colours.get("deep", (6, 30, 54)), 205))
-            img = img.resize((w, h), Image.LANCZOS)
-            d = ImageDraw.Draw(img)
-            r = 4 * u
-            d.ellipse((pad - r, h / 2 - r, pad + r, h / 2 + r), fill=(*GOLD, 255))
-            d.text((pad + dot, h / 2), text, font=f, fill=(*GOLD, 255), anchor="lm")
-            self._static[key] = to_array(img)
+            self._static[key] = to_array(glass_pill(text, 13 * self.u, self.u, self.colours.get("deep", (6, 30, 54)),
+                                                    self.glass, dot=self.glass))
         return self._static[key]
 
     def _banner(self, name):
+        """The winner: a glass card with the label and the name."""
         key = ("banner", name, self.winner_text)
         if key not in self._static:
-            u, s = self.u, 2
+            u = self.u
             fbig = dfont(int(34 * u), 700)
-            fsmall = font(int(13 * u), "bold")
-            label = self.winner_text.upper()
-            tw = max(fbig.getlength(name), fsmall.getlength(label) * 1.2)
-            w, h = int(tw + 70 * u), int(86 * u)
-            m = int(24 * u)
-            img = Image.new("RGBA", ((w + 2 * m) * s, (h + 2 * m) * s), (0, 0, 0, 0))
-            glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
-            ImageDraw.Draw(glow).rounded_rectangle((m * s, m * s, (m + w) * s, (m + h) * s), 22 * u * s, fill=(*GOLD, 150))
-            img = Image.alpha_composite(img, glow.filter(ImageFilter.GaussianBlur(14 * u * s)))
+            label = self.winner_text
+            probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+            lw = draw_label(probe, 0, 0, label, u, self.glass)
+            w, h = int(max(fbig.getlength(name), lw) + 70 * u), int(92 * u)
+            img, m = glass_frame(w, h, u, self.colours.get("deep", (6, 30, 54)), self.glass, radius=22 * u, body_alpha=236)
             d = ImageDraw.Draw(img)
-            d.rounded_rectangle((m * s, m * s, (m + w) * s, (m + h) * s), 22 * u * s,
-                                fill=(*self.colours.get("deep", (6, 30, 54)), 240), outline=(*GOLD, 255), width=3 * s)
-            img = img.resize((w + 2 * m, h + 2 * m), Image.LANCZOS)
-            d = ImageDraw.Draw(img)
-            d.text(((w + 2 * m) / 2, m + 24 * u), label, font=fsmall, fill=(*GOLD, 255), anchor="mm")
-            d.text(((w + 2 * m) / 2, m + 56 * u), name, font=fbig, fill=(255, 255, 255, 255), anchor="mm")
+            draw_label(d, m + (w - lw) / 2, m + 26 * u, label, u, self.glass)
+            d.text((m + w / 2, m + 60 * u), name, font=fbig, fill=(255, 255, 255, 255), anchor="mm")
             self._static[key] = to_array(img)
         return self._static[key]
 
@@ -427,6 +417,11 @@ class Wheel(Effect):
         if self._spin_after is not None and now >= self._spin_after:
             self._spin_after = None
             self._start_spin(now)
+        if self._pending_spin is not None:
+            if now > self._pending_spin:
+                self._pending_spin = None             # no names came: give up quietly
+            elif len(self.eligible()) >= 2:
+                self._start_spin(now)
         # which names are on the wheel right now
         if self._spin is None:
             pool = self.eligible()
@@ -489,9 +484,10 @@ class Wheel(Effect):
         blend(frame, pointer, cx - pointer.shape[1] / 2, cy - r - 30 * u, min(1.0, level * 1.4))
         # the corner tag
         count = len(self.eligible())
-        tag = self._tag(f"{self.question.upper()}  ·  {count} {'PERSON' if count == 1 else 'PEOPLE'}" if count
+        tag = self._tag(f"{self.question.upper()}  ·  {count} {'PERSON' if count == 1 else 'PEOPLE'}"
+                        if count >= 2 or (count and self._pending_spin is None)
                         else f"{self.question.upper()}  ·  WAITING FOR NAMES")
-        blend(frame, tag, 24 * u, 22 * u, min(1.0, level * 1.4))
+        blend(frame, tag, W - 24 * u - tag.shape[1], 22 * u, min(1.0, level * 1.4))   # top right: the logo has top left
         # the winner
         if self._won_at and self.winner and self._spin is None:
             name = self.everyone().get(self.winner, "")

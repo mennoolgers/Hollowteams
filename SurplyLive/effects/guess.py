@@ -24,6 +24,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+from effects._glass import accent_of, draw_label, glass_frame, glass_pill
 from effects.poll import colour_for, initials
 from effects.preshow import dfont
 from fx import Effect, blend, ease_in_out_cubic, ease_out_back, ease_out_cubic, font, mix, rgb, to_array
@@ -195,6 +196,7 @@ class Guess(Effect):
         self.tape_opacity = max(0.2, min(1.0, float(self.cfg.get("tape_opacity", 100)) / 100))
         self.plate_colour = rgb(self.cfg.get("plate_colour", ctx["colours"].get("deep", "#061E36")))
         self.plate_opacity = max(0.0, min(1.0, float(self.cfg.get("plate_opacity", 88)) / 100))
+        self.glass = accent_of(self.cfg)               # the glass look (poll card) accent
         self.index = 0
         self.guesses = {}         # voter -> {"name", "value", "t", "text"}
         self.sat_out = set()      # voters left out by hand
@@ -443,14 +445,15 @@ class Guess(Effect):
             h, tip = int(28 * u), int(6 * u)
             img = Image.new("RGBA", (w * 2, (h + tip) * 2), (0, 0, 0, 0))
             d = ImageDraw.Draw(img)
-            d.rounded_rectangle((0, 0, w * 2 - 1, h * 2 - 1), h, fill=(*self.colours.get("deep", (6, 30, 54)), 238))
+            d.rounded_rectangle((0, 0, w * 2 - 1, h * 2 - 1), h, fill=(*self.colours.get("deep", (6, 30, 54)), 238),
+                                outline=(*self.glass, 230), width=3)
             d.polygon([(w - tip * 2, h * 2 - 2), (w + tip * 2, h * 2 - 2), (w, (h + tip) * 2)],
                       fill=(*self.colours.get("deep", (6, 30, 54)), 238))
             img = img.resize((w, h + tip), Image.LANCZOS)
             d = ImageDraw.Draw(img)
             x = 11 * u
             d.text((x, h / 2), a, font=f1, fill=(201, 214, 227, 255), anchor="lm")
-            d.text((x + f1.getlength(a) + 8 * u, h / 2), b, font=f2, fill=(*GOLD, 255), anchor="lm")
+            d.text((x + f1.getlength(a) + 8 * u, h / 2), b, font=f2, fill=(*self.glass, 255), anchor="lm")
             return to_array(img)
         return self._cache(("bubble", name, value, round(u, 3)), make)
 
@@ -486,18 +489,14 @@ class Guess(Effect):
                 l, t, r, b = f.getbbox(text or " ")
                 rendered.append((text, f, colour, r - l, b - t, l, t))
             w = int(min(max_w, max(r[3] for r in rendered) + 2 * pad_x))
+            w = int(min(max_w, -(-w // 24) * 24))          # in steps: the glass card is made once per size
             h = int(sum(r[4] for r in rendered) + gap * (len(rendered) - 1) + 2 * pad_y)
-            m = int(16 * u)
-            img = Image.new("RGBA", (w + 2 * m, h + 2 * m), (0, 0, 0, 0))
-            if self.plate_opacity > 0.05:
-                sh = Image.new("L", img.size, 0)
-                ImageDraw.Draw(sh).rounded_rectangle((m, m + 6 * u, m + w, m + h + 6 * u), int(18 * u),
-                                                     fill=int(110 * self.plate_opacity))
-                img.putalpha(sh.filter(ImageFilter.GaussianBlur(10 * u)))
-                img = Image.alpha_composite(Image.new("RGBA", img.size, (0, 0, 0, 0)), img)
-                ImageDraw.Draw(img).rounded_rectangle((m, m, m + w, m + h), int(18 * u),
-                                                      fill=(*self.plate_colour, int(255 * self.plate_opacity)),
-                                                      outline=(255, 255, 255, int(30 * self.plate_opacity)))
+            if self.plate_opacity > 0.05:                     # the glass card of the poll
+                img, m = glass_frame(w, h, u, self.plate_colour, self.glass, radius=20 * u,
+                                     body_alpha=int(214 * min(1.0, self.plate_opacity / 0.88)))
+            else:
+                m = int(16 * u)
+                img = Image.new("RGBA", (w + 2 * m, h + 2 * m), (0, 0, 0, 0))
             d = ImageDraw.Draw(img)
             y = m + pad_y
             for text, f, colour, _w, hh, l, t in rendered:
@@ -766,18 +765,12 @@ class Guess(Effect):
             fs, fn, fl = font(int(16 * u), "bold"), dfont(int(48 * u), 700), font(int(22 * u), "semibold")
             label = self.words["closest_word"].upper()
             tw = max(fn.getlength(name), fl.getlength(line), fs.getlength(label)) + 90 * u
-            w, h, m, s = int(tw), int(170 * u), int(30 * u), 2
-            img = Image.new("RGBA", ((w + 2 * m) * s, (h + 2 * m) * s), (0, 0, 0, 0))
-            glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
-            ImageDraw.Draw(glow).rounded_rectangle((m * s, m * s, (m + w) * s, (m + h) * s), int(26 * u * s), fill=(*GOLD, 140))
-            img = Image.alpha_composite(img, glow.filter(ImageFilter.GaussianBlur(18 * u * s)))
-            ImageDraw.Draw(img).rounded_rectangle((m * s, m * s, (m + w) * s, (m + h) * s), int(26 * u * s),
-                                                  fill=(*self.colours.get("deep", (6, 30, 54)), 245), outline=(*GOLD, 255),
-                                                  width=int(3 * s))
-            img = img.resize((w + 2 * m, h + 2 * m), Image.LANCZOS)
+            w, h = int(tw), int(170 * u)
+            img, m = glass_frame(w, h, u, self.colours.get("deep", (6, 30, 54)), self.glass, radius=26 * u, body_alpha=236)
             d = ImageDraw.Draw(img)
             cx = (w + 2 * m) / 2
-            d.text((cx, m + 34 * u), label, font=fs, fill=(*GOLD, 255), anchor="mm")
+            lw = draw_label(ImageDraw.Draw(Image.new("RGBA", (1, 1))), 0, 0, label, u, self.glass)
+            draw_label(d, cx - lw / 2, m + 34 * u, label, u, self.glass)
             d.text((cx, m + 84 * u), name, font=fn, fill=(255, 255, 255, 255), anchor="mm")
             d.text((cx, m + 134 * u), line, font=fl, fill=(201, 214, 227, 255), anchor="mm")
             return to_array(img)
@@ -868,13 +861,13 @@ class Guess(Effect):
         white, soft = (255, 255, 255), (201, 214, 227)
         max_w = min(self.W * 0.62, 760 * u)
         if suspense is not None:
-            lines = [(self.game.upper(), 13 * u, GOLD, "bold", False),
+            lines = [(self.game.upper(), 13 * u, self.glass, "bold", False),
                      (self.words["suspense_text"], 27 * u, white, "bold", True),
                      (f"{suspense} left", 15 * u, soft, "semibold", False)]
         elif self.step == "winner":
             if rank:
                 v, g = rank[0]
-                lines = [(self.words["closest_word"].upper(), 13 * u, GOLD, "bold", False),
+                lines = [(self.words["closest_word"].upper(), 13 * u, self.glass, "bold", False),
                          (g["name"], 30 * u, white, "bold", True),
                          (f"{self.with_unit(g['value'])}  ·  {self.off_text(g['value'])}", 17 * u, soft, "semibold", False)]
                 others = rank[1:1 + self.runners]
@@ -883,9 +876,9 @@ class Guess(Effect):
                                            for i, (_v, o) in enumerate(others, 2)), 14 * u, soft, "semibold", False))
             else:
                 text = self.words["over_text"] if (self.no_over and self.playing()) else self.words["nobody_text"]
-                lines = [(self.game.upper(), 13 * u, GOLD, "bold", False), (text, 26 * u, white, "bold", True)]
+                lines = [(self.game.upper(), 13 * u, self.glass, "bold", False), (text, 26 * u, white, "bold", True)]
         else:
-            lines = [(self.game.upper(), 13 * u, GOLD, "bold", False)]
+            lines = [(self.game.upper(), 13 * u, self.glass, "bold", False)]
             if self.question:
                 lines.append((self.question, 27 * u, white, "bold", True))
             sub = self.words["closed_text"] if self.closed else self.prompt
@@ -902,5 +895,6 @@ class Guess(Effect):
         text = f"{n} {word}" if not self.closed else f"{self.words['closed_text'].upper()}  ·  {n}"
         if self.step != "ask":
             text = f"{n} {word}"
-        pill = self._pill(text, 12 * u, GOLD, self.colours.get("deep", (6, 30, 54)), 215, dot=GOLD if self.step == "ask" and not self.closed else None)
+        dot = self.glass if self.step == "ask" and not self.closed else None
+        pill = self._cache(("gpill", text, round(u, 3), dot), lambda: to_array(glass_pill(text, 12 * u, u, self.colours.get("deep", (6, 30, 54)), self.glass, dot=dot)))
         blend(frame, pill, x1 - pill.shape[1], ty - 100 * u - pill.shape[0], op)
