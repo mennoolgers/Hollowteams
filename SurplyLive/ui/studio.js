@@ -773,7 +773,9 @@
     const items = [];
     const ok = (good, text, bad) => items.push('<li><span class="dot ' + (good ? "ok" : "warn") + '"></span><span>' + esc(good ? text : bad) + "</span></li>");
     ok(!!S.cameraSize, "Camera: " + (S.camera || "") + " (" + (S.cameraSize || "") + ")", "No camera picture yet");
-    ok((S.chat || "").startsWith("reading"), "Chat: " + (S.chat || ""), "Chat: " + (S.chat || "off"));
+    const det = S.chatDetails || [];
+    if (det.length) det.forEach((d) => ok(d.ok, d.app + " chat: " + d.status, d.app + " chat: " + d.status));
+    else ok(false, "", "Chat: " + (S.chat || "off"));
     const mic = (S.recording || {}).micStatus || {};
     ok(mic.permission !== "denied" && mic.app_ok !== false, "Microphone for recordings: " + (mic.name || "default"), "Recordings get no sound: check the microphone permission");
     ok(true, "Picture: " + (S.fps || 0) + " fps, " + (S.ms || 0) + " ms per frame");

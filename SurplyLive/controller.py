@@ -18,7 +18,7 @@ from session import SessionLog
 from timeline import Timelines
 from web import start_server
 
-VERSION = "5.0.1"
+VERSION = "5.0.2"
 
 
 def local_ip() -> str:
@@ -585,6 +585,7 @@ class Controller:
             "effects": self.effects.status(),
             "timerMinutes": self.timer_minutes,
             "chat": self.chat.status if self.chat is not None else None,
+            "chatDetails": self.chat.details() if self.chat is not None else [],
             "port": self.port,
             "problems": self.problems(),
             "recording": self.recording_info(),

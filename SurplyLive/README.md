@@ -104,6 +104,13 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Fixes (version 5.0.2)
+
+* The chat status shows **Teams first**; Zoom's message only when Teams is not running.
+* Teams is also found when it was started after SurplyLive.
+* **System** (top right) lists the Teams and Zoom chat on a line each, and when Teams is not read,
+  what SurplyLive saw (its windows, meeting buttons, chat lists): send that line to your developer.
+
 ## Fixes (version 5.0.1)
 
 * **The logo stays put:** the poll card (and the poll's Gauge and Jars looks) move only your camera

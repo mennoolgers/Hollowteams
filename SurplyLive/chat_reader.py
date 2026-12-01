@@ -384,6 +384,7 @@ class TeamsChatReader(threading.Thread):
         self.names = set()               # names seen in the People panel
         self._names_at = 0.0
         self._missing_since = None       # since when no meeting chat was found
+        self.diag = ""                   # what the last search saw (shown in the window when not reading)
         self._since = None               # when this reader first saw the meeting chat
         self._meeting_started = None
         self.want_names = False          # Spin the wheel asked for the names
@@ -447,6 +448,8 @@ class TeamsChatReader(threading.Thread):
         Share). In that window: its only chat, or, when there are several, the one next to the
         "Meeting chat" heading."""
         windows = self._teams_windows(root) if browser else (self._get(root, "AXWindows") or [])
+        seen_windows = []
+        self.diag = f"{len(windows)} Teams window(s)"
         for window in windows:
             stack, seen, lists, meeting = [(window, 0)], 0, [], False
             heading_at, after_heading, before_heading = None, None, None
@@ -467,6 +470,10 @@ class TeamsChatReader(threading.Thread):
                     before_heading = lists[-1] if lists else None
                 if depth < 80:
                     stack.extend((c, depth + 1) for c in reversed(self._children(el)))
+            title = str(self._get(window, "AXTitle") or "untitled")[:40]
+            seen_windows.append(f"'{title}': {'meeting buttons' if meeting else 'no meeting buttons'}, "
+                                f"{len(lists)} chat list(s){', Meeting chat heading' if heading_at is not None else ''}")
+            self.diag = f"{len(windows)} Teams window(s): " + "; ".join(seen_windows)
             if not (lists and meeting):
                 continue
             if len(lists) == 1:
@@ -700,12 +707,15 @@ class TeamsChatReader(threading.Thread):
     def _sources(self):
         """Running Teams apps and Edge browsers, as (kind, pid); new ones are woken up."""
         found = []
+        apps = []
         for app in self._ws.sharedWorkspace().runningApplications():
             bundle = str(app.bundleIdentifier() or "")
             kind = "app" if bundle in TEAMS_BUNDLES else "edge" if bundle in EDGE_BUNDLES else None
-            if kind is None:
-                continue
-            pid = app.processIdentifier()
+            if kind is not None:
+                apps.append((kind, app.processIdentifier()))
+        if not any(k == "app" for k, _p in apps):
+            apps += [("app", pid) for pid in self._teams_pids()]   # Teams started after SurplyLive
+        for kind, pid in apps:
             if pid not in self._roots:
                 self._roots[pid] = self._app_el(pid)
                 self._wake(self._roots[pid])        # give it a moment to build its readable layer
@@ -716,6 +726,25 @@ class TeamsChatReader(threading.Thread):
             if pid not in alive:
                 del self._roots[pid]
         return sorted(found)                         # the Teams app first, then Edge
+
+    def _teams_pids(self):
+        """The Teams app's process, asked of macOS directly (at most every 5 seconds): the list of
+        running apps a helper thread sees is not always brought up to date."""
+        if time.time() - getattr(self, "_pid_check", 0.0) < 5:
+            return getattr(self, "_pid_cache", [])
+        self._pid_check = time.time()
+        pids = []
+        try:
+            import subprocess
+            out = subprocess.run(["pgrep", "-x", "MSTeams"], capture_output=True, text=True, timeout=3).stdout
+            pids = [int(p) for p in out.split() if p.isdigit()]
+            if not pids:
+                out = subprocess.run(["pgrep", "-x", "Microsoft Teams"], capture_output=True, text=True, timeout=3).stdout
+                pids = [int(p) for p in out.split() if p.isdigit()]
+        except Exception:  # noqa: BLE001
+            pids = []
+        self._pid_cache = pids[:1]
+        return self._pid_cache
 
     # ---- main loop ----------------------------------------------------------------
     def run(self):
@@ -877,11 +906,23 @@ class ChatReaders:
         for _name, s in states:                       # a real problem first
             if s.startswith(("allow", "helper", "problem")):
                 return s
-        running = [f"{name}: {s}" for name, s in states if "not running" not in s and s != "starting"]
-        if len(running) == 1:
-            return running[0].split(": ", 1)[1]        # e.g. "open the meeting chat in Teams"
+        # Teams first (and alone, while it runs); Zoom's message only when Teams is not running
+        states.sort(key=lambda st: st[0] != "Teams")
+        running = [(name, s) for name, s in states if "not running" not in s]
         if running:
-            return " · ".join(running)                 # e.g. "Zoom: open the Chat panel in Zoom · Teams: ..."
+            name, s = running[0]
+            return s if s != "starting" else f"{name}: starting"
         if not states:
             return "off"
         return " and ".join(name for name, _s in states) + " not running"
+
+    def details(self) -> list:
+        """One line per app, for the System panel."""
+        out = []
+        for name, reader in self.readers:
+            line = reader.status
+            diag = getattr(reader, "diag", "")
+            if diag and line != "reading the chat":
+                line += f" ({diag})"
+            out.append({"app": name, "status": line, "ok": reader.status == "reading the chat"})
+        return out
