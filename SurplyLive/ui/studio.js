@@ -92,7 +92,7 @@
     if (m === "words") return (sc.words && sc.words.question) || "Current question";
     if (m === "wheel") return (sc.wheel && sc.wheel.question) || "Who's next?";
     if (m === "sprint") { const a = S && S.sprint && S.sprint.active; const mo = (sc.sprint || {}).moment;
-      return (mo === "gallery" ? "Gallery of sprints" : mo === "checkin" ? "Check-in: " : "Road to success: ") + (mo === "gallery" ? "" : (a ? a.name : "active sprint")); }
+      return (mo === "gallery" ? "Gallery of sprints" : mo === "stats" ? "Team stats: " : mo === "checkin" ? "Check-in: " : "Road to success: ") + (mo === "gallery" ? "" : (a ? a.name : "active sprint")); }
     if (m === "rating") return (sc.rating && sc.rating.question) || "Current question";
     if (m === "map") return ({ europe: "Europe", world: "World", netherlands: "Netherlands" }[(sc.map || {}).area]) || "Where are you?";
     if (m === "slides") return ((sc.slides || {}).deck || "Current deck") + " · slide " + ((sc.slides || {}).slide || 1);
@@ -389,7 +389,7 @@
     } else if (m === "sprint") {
       const c = sc.sprint || (sc.sprint = { full: false, moment: "" });
       h += field("Moment", '<select id="fSpMoment"><option value="">Reveal the road</option><option value="checkin"' + (c.moment === "checkin" ? " selected" : "") +
-        '>Check-in (closed stories fly in)</option><option value="gallery"' + (c.moment === "gallery" ? " selected" : "") + ">Gallery of closed sprints</option></select>");
+        '>Check-in (closed stories fly in)</option><option value="gallery"' + (c.moment === "gallery" ? " selected" : "") + ">Gallery of closed sprints</option><option value=\"stats\"" + (c.moment === "stats" ? " selected" : "") + ">Team stats</option></select>");
       h += field("Size", '<select id="fSpFull"><option value="">Beside you</option><option value="full"' + (c.full ? " selected" : "") + ">Full screen</option></select>");
       h += '<p class="hint" style="margin-top:-8px;margin-bottom:14px">The numbers come from the Sprints panel (left).</p>';
     } else if (m === "brb" && sc.show.includes("countdown")) {
@@ -648,6 +648,23 @@
     return h;
   }
 
+  // team statistics for the panel: the whole team only, never per person
+  function statsHtml(st) {
+    if (!st) return "";
+    const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const best = st.best ? days[new Date(st.best.date + "T12:00").getDay()] + " " + Number(st.best.date.slice(8)) + ": " + nfmt(st.best.points) + " pts" : "none yet";
+    let trend = "";
+    if (st.weekBefore != null) trend = st.week > st.weekBefore ? ' <span class="sp-up">▲ ' + nfmt(st.week - st.weekBefore) + "</span>" :
+      st.week < st.weekBefore ? ' <span class="sp-down">▼ ' + nfmt(st.weekBefore - st.week) + "</span>" : "";
+    const vals = (st.perDay || []).map((v) => (v == null ? null : v)), mx = Math.max(1, ...vals.filter((v) => v != null));
+    const bars = vals.map((v, i) => '<i class="' + (v == null ? "future" : i === st.todayIndex ? "today" : "") + '" style="height:' + (v == null ? 4 : Math.max(2, Math.round(40 * v / mx))) + 'px" title="' + (v == null ? "" : nfmt(v) + " pts") + '"></i>').join("");
+    return '<div class="grp">TEAM STATS</div><div class="sp-stats"><div><small>Last 7 days</small><b>' + nfmt(st.week) + trend + "</b></div><div><small>Stories</small><b>" +
+      (st.weekStories == null ? "–" : st.weekStories) + "</b></div><div><small>Per day</small><b>" + nfmt(st.avgPerDay) + "</b></div><div><small>Streak</small><b>" + (st.streak || 0) + "</b></div></div>" +
+      '<div class="sp-bars">' + bars + "</div>" +
+      '<p class="hint">Best day ' + esc(best) + (st.biggest ? " · biggest story " + esc(st.biggest.key) + " (" + nfmt(st.biggest.points) + " pts)" : "") +
+      (st.earlierAvg != null ? " · earlier sprints " + nfmt(st.earlierAvg) + " pts on average" : "") + ". Show it with “Team stats” below.</p>";
+  }
+
   function renderSprints(body) {
     const d = S.sprint;
     $("sideTitle").textContent = "Sprints";
@@ -680,6 +697,7 @@
         "</b></div><div><small>Remaining</small><b>" + nfmt(n.remaining) + "</b></div><div><small>Days left</small><b>" + (n.daysLeft || 0) + "</b></div></div>";
       h += '<div class="sp-weather">' + wIcon(a.weather) + "<div><b>" + esc(w[0]) + '</b> <span class="muted">' + esc(w[1]) + "</span><div>" + esc((a.forecast || {}).message || "") + "</div></div></div>";
       h += chartSvg(a, (d.settings || {}).mode);
+      h += statsHtml(a.stats);
       // update data
       h += '<div class="grp">UPDATE DATA</div><div class="seg wide teal sp-tabs">' + [["paste", "Paste"], ["csv", "CSV file"], ["manual", "Manual"]].map(([k, t]) =>
         '<button data-sptab="' + k + '" aria-pressed="' + (SP.tab === k) + '">' + t + "</button>").join("") + "</div>";
@@ -707,6 +725,7 @@
         '<button class="btn2 small" data-spa="next">' + (step ? (step.finished ? "Next: done" : "Next story (" + step.at + "/" + step.of + ")") : "Next story") + "</button>" +
         '<button class="btn2 small" data-spa="celebrate">Celebrate</button>' +
         '<button class="btn2 small' + (d.on && d.view === "gallery" ? " show-on" : "") + '" data-spa="gallery">Gallery</button>' +
+        '<button class="btn2 small' + (d.on && d.view === "stats" ? " show-on" : "") + '" data-spa="stats">Team stats</button>' +
         '<button class="btn2 small' + (d.full ? " show-on" : "") + '" data-spa="fullscreen">Full screen</button></div>' +
         '<div class="seg wide sp-mode" style="margin-top:10px">' + [["burndown", "Burndown"], ["burnup", "Burnup"]].map(([k, t]) =>
           '<button data-spmode="' + k + '" aria-pressed="' + (((d.settings || {}).mode || "burndown") === k) + '">' + t + "</button>").join("") + "</div>";
@@ -722,7 +741,7 @@
     }
     h += '<p class="hint">Stored on this Mac only (sprints.json). Scores are for the whole team: no names on screen.</p>';
     const keys = [["toggle", "Show / hide"], ["show", "Show (the road draws itself)"], ["hide", "Hide"], ["checkin", "Check-in moment"], ["next", "Next story"],
-      ["celebrate", "Celebrate"], ["gallery", "Gallery of sprints"], ["fullscreen", "Full screen / beside you"], ["mode", "Burndown / burnup"], ["save", "Save today's check-in (from the stories)"]];
+      ["celebrate", "Celebrate"], ["gallery", "Gallery of sprints"], ["stats", "Team stats"], ["fullscreen", "Full screen / beside you"], ["mode", "Burndown / burnup"], ["save", "Save today's check-in (from the stories)"]];
     h += '<details class="sp-settings"><summary>Stream Deck keys</summary><p class="hint" style="margin-top:0">Stream Deck: System → Website, “Access in background” on. Icons are in the stream-deck-icons folder (sprint-….png).</p>' +
       keys.map(([k, t]) => '<div class="sp-key"><span>' + esc(t) + "</span><code>http://127.0.0.1:" + (S.port || 8765) + "/sprint/" + k + "</code></div>").join("") + "</details>";
     body.innerHTML = h;
@@ -961,6 +980,7 @@
         '<div class="m-actions"><button class="btn2 amber" data-act="/sprint/checkin">Check-in</button><button class="btn2" data-act="/sprint/next">' +
         (d.step ? (d.step.finished ? "Next: done" : "Next story (" + d.step.at + "/" + d.step.of + ")") : "Next story") +
         '</button><button class="btn2" data-act="/sprint/celebrate">Celebrate</button><button class="btn2" data-act="/sprint/gallery">' + (d.view === "gallery" ? "Back to the road" : "Gallery") +
+        '</button><button class="btn2" data-act="/sprint/stats">' + (d.view === "stats" ? "Back to the road" : "Team stats") +
         '</button><button class="btn2" data-act="/sprint/fullscreen">' + (d.full ? "Beside me" : "Full screen") + '</button><button class="btn2" data-act="/sprint/mode">' +
         ((d.settings || {}).mode === "burnup" ? "Burndown" : "Burnup") + "</button></div>";
       void w;

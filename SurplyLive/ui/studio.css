@@ -481,3 +481,10 @@ body.remote-view .mac-only { display: none !important; }
 #momentCard .sp-stats b { font-size: 26px; }
 .sp-key { display: flex; flex-direction: column; gap: 2px; margin: 7px 0; font-size: 12.5px; }
 .sp-key code { color: var(--teal); font: 12px ui-monospace, Menlo, monospace; user-select: all; -webkit-user-select: all; }
+/* team stats in the Sprints panel */
+.sp-bars { display: flex; align-items: flex-end; gap: 4px; height: 44px; margin: 10px 0 4px; padding: 0 2px; border-bottom: 1px solid rgba(255,255,255,.18); }
+.sp-bars i { flex: 1; background: #6FA8DC; border-radius: 3px 3px 0 0; min-width: 4px; }
+.sp-bars i.today { background: #4BD38A; }
+.sp-bars i.future { background: transparent; border: 1px dashed rgba(255,255,255,.25); border-bottom: 0; }
+.sp-up { color: #4BD38A; font-size: .7em; }
+.sp-down { color: #F5A55A; font-size: .7em; }

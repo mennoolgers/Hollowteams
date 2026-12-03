@@ -191,11 +191,11 @@ class EffectsManager:
                 elif name == "sprint":
                     cfg = scene.get("sprint") or {}
                     fx.full = bool(cfg.get("full"))
-                    view = "gallery" if cfg.get("moment") == "gallery" else "road"
+                    view = cfg.get("moment") if cfg.get("moment") in ("gallery", "stats") else "road"
                     if not fx.is_on():
                         fx.set(True, now, {"view": view})
                     elif fx.view != view:
-                        fx.handle("gallery", now, {})
+                        fx.handle(view if view != "road" else fx.view, now, {})
                     if cfg.get("moment") == "checkin":
                         fx.handle("checkin", now, {})
                 elif name == "map":

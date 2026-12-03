@@ -104,6 +104,22 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Team stats (version 5.3)
+A statistics page for the whole team, next to the road and the gallery. Press **Team stats** (in
+the Sprints panel under *On screen*, on the Show card, or the Stream Deck key below) and press it
+again to go back to the road. It shows:
+* **Last 7 days:** the points the team closed, with ▲ or ▼ against the week before.
+* **Stories closed** in the last 7 days, and in the whole sprint.
+* **Best day** of the sprint so far.
+* **Points per working day** as bars that grow in, with the team's average as a dashed line and
+  today marked. Days still to come are shown as empty outlines.
+* Along the bottom: how much of the sprint is done, points per day, a streak of days with progress,
+  the average of earlier sprints, and the biggest story closed.
+
+Like everything in Sprints it is **team level only**: no people, no points per person. The same
+numbers (smaller) are in the Sprints panel under *Team stats*. In a session, choose *Team stats* as
+the moment of a Sprint Road cue.
+
 ## Sprints: the Road to success (version 5.2)
 
 Make sprint reviews and check-ins feel like a team game. The sprint becomes a road trip: the road
@@ -169,6 +185,7 @@ Website action, "Access in background" on. The icons are in the `stream-deck-ico
 | Burndown / burnup | `http://127.0.0.1:8765/sprint/mode` | `sprint-mode.png` |
 | Full screen / beside you | `http://127.0.0.1:8765/sprint/fullscreen` | `sprint-fullscreen.png` |
 | Gallery | `http://127.0.0.1:8765/sprint/gallery` | `sprint-gallery.png` |
+| Team stats | `http://127.0.0.1:8765/sprint/stats` | `sprint-stats.png` |
 | Save today's check-in (from the stories) | `http://127.0.0.1:8765/sprint/save` | `sprint-save.png` |
 
 Each answers with a short JSON line, for example `{"ok": true, "sprint": "checkin"}`. The same

@@ -315,6 +315,84 @@ def gallery(sprints_list, settings=None, limit=4):
     return tiles
 
 
+# ---------------------------------------------------------------- team statistics (never per person)
+def _done_on(line, day):
+    """Points done by the end of `day`, from an actual line [(date, done, rem, scope)]."""
+    value = 0.0
+    for d, done, _rem, _sc in line:
+        if to_date(d) <= day:
+            value = done
+        else:
+            break
+    return value
+
+
+def team_stats(sprint, today, settings=None, sprints_list=()):
+    """How the whole team is doing: this week against last week, points per working day, the best
+    day, a streak, the biggest story, and this sprint against earlier ones. No names of people."""
+    today = to_date(today)
+    start, end = to_date(sprint["start"]), to_date(sprint["end"])
+    until = min(today, end)
+    line = actual_line(sprint, today, settings)
+    days = working_days(start, end)
+    # points per working day (a weekend's progress counts on the Friday before it)
+    per_day, prev = [], 0.0
+    for d in days:
+        if d > until:
+            per_day.append(None)                        # still to come
+            continue
+        nxt = d + timedelta(days=1)
+        while nxt.weekday() >= 5 and nxt <= until:
+            nxt += timedelta(days=1)
+        total = _done_on(line, nxt - timedelta(days=1))
+        per_day.append(round(max(0.0, total - prev), 2))
+        prev = max(prev, total)
+    week_now = _done_on(line, today) - _done_on(line, today - timedelta(days=7))
+    week_before = _done_on(line, today - timedelta(days=7)) - _done_on(line, today - timedelta(days=14))
+    if today - timedelta(days=7) < start:              # the sprint is younger than a week
+        week_now = _done_on(line, today)
+        week_before = None
+    elif today - timedelta(days=14) < start:
+        week_before = _done_on(line, today - timedelta(days=7))
+    stories = sprint.get("stories") or {}
+    done_stories = [x for x in stories.values() if story_done(x, settings) and
+                    (not x.get("resolved") or to_date(x["resolved"]) <= today)]
+    week_ago = today - timedelta(days=7)
+    closed_week = [x for x in done_stories if x.get("resolved") and to_date(x["resolved"]) > week_ago]
+    biggest = max(done_stories, key=lambda x: float(x.get("points") or 0), default=None)
+    filled = [(i, v) for i, v in enumerate(per_day) if v is not None]
+    best = max(filled, key=lambda iv: (iv[1], iv[0]), default=None)
+    streak = 0
+    for _i, v in reversed(filled):
+        if v > 0:
+            streak += 1
+        elif streak or _i < len(filled) - 1:
+            break
+    now = current(sprint, today, settings)
+    elapsed = max(1, len([d for d in days if d <= until]))
+    earlier = [sprint_result(x, settings) for x in sprints_list if x.get("status") == "closed" and x["id"] != sprint["id"]]
+    sizes = {"small": 0, "medium": 0, "large": 0}
+    for x in done_stories:
+        pts = float(x.get("points") or 0)
+        sizes["small" if pts <= 3 else "medium" if pts <= 5 else "large"] += 1
+    return {
+        "week": round(week_now, 2), "weekBefore": None if week_before is None else round(week_before, 2),
+        "weekStories": len(closed_week) if stories else None,
+        "perDay": per_day, "days": [d.isoformat() for d in days], "todayIndex": workday_index(sprint, until),
+        "best": None if best is None or best[1] <= 0 else {"date": days[best[0]].isoformat(), "points": best[1]},
+        "streak": streak, "avgPerDay": round(now["done"] / elapsed, 2),
+        "done": now["done"], "scope": now["scope"], "committed": float(sprint.get("committed") or 0),
+        "pct": round(100 * now["done"] / now["scope"]) if now["scope"] else 0,
+        "storiesDone": len(done_stories) if stories else None,
+        "biggest": None if biggest is None else {"key": biggest["key"], "title": biggest.get("title") or biggest["key"],
+                                                  "points": float(biggest.get("points") or 0)},
+        "sizes": sizes if stories else None,
+        "earlierAvg": round(sum(e["done"] for e in earlier) / len(earlier), 1) if earlier else None,
+        "earlierBest": max((e["done"] for e in earlier), default=None),
+        "earlierCount": len(earlier),
+    }
+
+
 def scene_data(sprint, today, settings=None, sprints_list=()):
     """Everything the Road to success scene needs, in one small package (no names of people)."""
     settings = settings or {}
@@ -336,7 +414,8 @@ def scene_data(sprint, today, settings=None, sprints_list=()):
             "weather": weather(sprint, today, settings), "forecast": fc,
             "pace": fc.get("pace") or 0.0,
             "checkin": checkin_moment(sprint, today, settings),
-            "gallery": gallery(list(sprints_list), settings)}
+            "gallery": gallery(list(sprints_list), settings),
+            "stats": team_stats(sprint, today, settings, list(sprints_list))}
 
 
 class SprintStore:
@@ -568,6 +647,7 @@ class SprintStore:
                 "ideal": [(d.isoformat(), round(v, 2)) for d, v in ideal_line(sprint)],
                 "actual": [(d.isoformat(), done, rem, sc) for d, done, rem, sc in actual_line(sprint, today, self.settings)],
                 "checkins": sprint.get("checkins") or [], "stories": len(sprint.get("stories") or {}),
+                "stats": team_stats(sprint, today, self.settings, self.data["sprints"]),
                 "workdays": len(working_days(sprint["start"], sprint["end"]))}
 
     def scene(self):

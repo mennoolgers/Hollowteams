@@ -17,9 +17,12 @@ Moments:
   celebrate  confetti and the goal banner (also by itself when the goal is reached, or when the
              team moves from behind to ahead of the plan)
   gallery    the last closed sprints side by side as small roads, with team records
+  stats      team statistics: this week against last week, stories closed, the best day, points
+             per working day as bars, and this sprint against earlier ones (never per person)
 
 Web addresses (Stream Deck): /sprint/toggle, /sprint/show, /sprint/hide, /sprint/checkin,
-/sprint/next, /sprint/celebrate, /sprint/mode, /sprint/fullscreen, /sprint/gallery, /sprint/save
+/sprint/next, /sprint/celebrate, /sprint/mode, /sprint/fullscreen, /sprint/gallery, /sprint/stats,
+/sprint/save
 (also as /effect/sprint/<action>).
 """
 import math
@@ -33,6 +36,7 @@ from PIL import Image, ImageDraw
 from effects._confetti import Confetti
 from effects._glass import accent_of, draw_label, glass_frame
 from effects.preshow import dfont
+from sprints import to_date as sprints_date
 from fx import (Effect, blend, ease_in_out_cubic, ease_out_back, ease_out_cubic, font, mix, rgb, to_array,
                 wrap_text)
 
@@ -68,7 +72,7 @@ class Sprint(Effect):
         self.camera_shift = float(self.cfg.get("camera_shift", 0.7))
         self.full = bool(self.cfg.get("fullscreen", False))
         self.data = None
-        self.view = "road"               # or "gallery"
+        self.view = "road"               # or "gallery" or "stats"
         self.moment = None               # {"kind": "checkin" | "steps", ...}
         self.reveal_t0 = -1e9
         self.view_t0 = -1e9
@@ -94,7 +98,7 @@ class Sprint(Effect):
             self.reveal_t0 = now
             self.moment = None
             self.celebrate_t0 = None
-            if options.get("view") in ("road", "gallery"):
+            if options.get("view") in ("road", "gallery", "stats"):
                 self.view = options["view"]
             else:
                 self.view = "road"
@@ -120,11 +124,11 @@ class Sprint(Effect):
         if action in ("fullscreen", "full"):
             self.full = not self.full if "on" not in options else str(options["on"]).lower() in ("1", "true", "yes")
             return
-        if action == "gallery":
+        if action in ("gallery", "stats"):
             if not self.fade.on:
-                self.set(True, now, {"view": "gallery"})
+                self.set(True, now, {"view": action})
             else:
-                self.view = "road" if self.view == "gallery" else "gallery"
+                self.view = "road" if self.view == action else action
                 self.view_t0 = now
                 self.moment = None
                 if self.view == "road":
@@ -291,6 +295,9 @@ class Sprint(Effect):
         if key[2] == "gallery":
             base, tiles = self._build_gallery(frame_img, m, lay, data)
             out.update(base=to_array(base), tiles=tiles)
+            return out
+        if key[2] == "stats":
+            out.update(self._build_stats(frame_img, m, lay, data))
             return out
         d = ImageDraw.Draw(frame_img)
         k, pad = lay["k"], lay["pad"]
@@ -535,6 +542,161 @@ class Sprint(Effect):
                 tx += fbd.getlength(ch) + 1.2 * u * s
             by -= 28 * u * k * s
         return img.resize((w, h), Image.LANCZOS)
+
+    # ---- team statistics ------------------------------------------------------------------------------
+    def _build_stats(self, frame_img, m, lay, data):
+        """The card with three number tiles, the bar chart's frame and the bottom facts. The bars
+        themselves are separate pictures so they can grow in."""
+        u, k, pad, w, h = self.u, lay["k"], lay["pad"], lay["w"], lay["h"]
+        d = ImageDraw.Draw(frame_img)
+        draw_label(d, m + pad, m + pad + 6 * u, "Team stats", u * k, self.accent, size=12)
+        st = (data or {}).get("stats")
+        title = "How we are doing" if st else "Team stats"
+        if data and data.get("name") and st:
+            title = f"How we are doing in {data['name']}"
+        f = dfont(int(28 * u * k), 700)
+        while f.getlength(title) > w - 2 * pad and len(title) > 4:
+            title = title[:-2].rstrip() + "…" if not title.endswith("…") else title[:-3].rstrip() + "…"
+        d.text((m + pad, m + pad + 30 * u * k), title, font=f, fill=(255, 255, 255, 255), anchor="lt")
+        if not st:
+            fm = font(int(17 * u * k), "medium")
+            for i, line in enumerate(wrap_text("No active sprint yet. Make one in the Sprints panel of SurplyLive.", fm, int(w - 2 * pad))):
+                d.text((m + pad, m + pad + 100 * u * k + i * 26 * u * k), line, font=fm, fill=(*SOFT, 255), anchor="lt")
+            return {"base": to_array(frame_img), "tiles": [], "bars": []}
+        # the three tiles
+        gap = 14 * u * k
+        ty, th = pad + 86 * u * k, 104 * u * k
+        tw = (w - 2 * pad - 2 * gap) / 3
+        week, before = st.get("week", 0), st.get("weekBefore")
+        if before is None:
+            sub, sub_col = "the first week of this sprint", SOFT
+        elif week > before:
+            sub, sub_col = f"▲ {fmt(week - before)} more than the week before", self.ahead_colour
+        elif week < before:
+            sub, sub_col = f"▼ {fmt(before - week)} less than the week before", self.behind_colour
+        else:
+            sub, sub_col = "the same as the week before", SOFT
+        ws = st.get("weekStories")
+        best = st.get("best")
+        if best:
+            bd = sprints_date(best["date"])
+            best_sub = bd.strftime("%A ") + str(bd.day) + bd.strftime(" %b")
+        tiles_spec = [("Last 7 days", fmt(week), "pts", sub, sub_col),
+                      ("Stories closed", str(ws) if ws is not None else fmt(st.get("done")),
+                       "in 7 days" if ws is not None else "pts done", f"{st.get('storiesDone') or 0} in this sprint"
+                       if ws is not None else "no stories imported", SOFT),
+                      ("Best day", fmt(best["points"]) if best else "–", "pts" if best else "",
+                       best_sub if best else "no points yet", GOLD if best else SOFT)]
+        tiles = []
+        for j, spec in enumerate(tiles_spec):
+            tiles.append((m + pad + j * (tw + gap), m + ty, to_array(self._stat_tile(spec, int(tw), int(th), k))))
+        # the chart: points per working day
+        cy0 = ty + th + 34 * u * k
+        draw_label(d, m + pad, m + cy0, "Points per working day", u * k, self.accent, size=11)
+        base_y = h - pad - 112 * u * k                          # the bars stand on this line
+        top_y = cy0 + 34 * u * k
+        per = st.get("perDay") or []
+        days = st.get("days") or []
+        n = max(1, len(per))
+        vmax = max([1.0] + [v for v in per if v is not None])
+        cw = w - 2 * pad
+        slot = cw / n
+        bw = max(4 * u, min(46 * u * k, slot * 0.62))
+        d.line((m + pad, m + base_y, m + w - pad, m + base_y), fill=(255, 255, 255, 60), width=max(1, int(1.2 * u)))
+        avg = float(st.get("avgPerDay") or 0)
+        fl = font(int(10.5 * u * k), "bold")
+        if avg > 0:                                            # the team's average as a dashed line
+            ay = base_y - (base_y - top_y) * min(1.0, avg / vmax)
+            x = pad
+            while x < w - pad:
+                d.line((m + x, m + ay, m + min(w - pad, x + 7 * u), m + ay), fill=(255, 255, 255, 110), width=max(1, int(1.4 * u)))
+                x += 13 * u
+            lab = f"AVG {fmt(avg)}"
+            d.text((m + w - pad, m + ay - 4 * u), lab, font=fl, fill=(*SOFT, 230), anchor="rb")
+        fd = font(int(11 * u * k), "semibold")
+        today_i = st.get("todayIndex", -1)
+        bars = []
+        best_date = best["date"] if best else None
+        for i, v in enumerate(per):
+            cx = pad + slot * (i + 0.5)
+            day = sprints_date(days[i]) if i < len(days) else None
+            label = (day.strftime("%a")[:1] if n > 12 else day.strftime("%a ") + str(day.day)) if day else ""
+            col = (*SOFT, 255) if v is not None else (*MUTED, 150)
+            if i == today_i and v is not None:
+                col = (255, 255, 255, 255)
+            d.text((m + cx, m + base_y + 10 * u * k), label, font=fd, fill=col, anchor="mt")
+            if i == today_i and v is not None:
+                d.text((m + cx, m + base_y + 26 * u * k), "TODAY", font=fl, fill=(*self.accent, 255), anchor="mt")
+            if v is None:                                      # still to come: a faint outline
+                r = int(6 * u)
+                d.rounded_rectangle((m + cx - bw / 2, m + base_y - 10 * u, m + cx + bw / 2, m + base_y), r,
+                                    outline=(255, 255, 255, 50), width=max(1, int(1.2 * u)))
+                continue
+            bh = (base_y - top_y) * v / vmax
+            colour = GOLD if days[i] == best_date else (self.accent if i != today_i else self.ahead_colour)
+            sprite = self._bar(int(bw), max(1, int(bh)), colour) if bh >= 1 else None
+            val = self._text(fmt(v), 15 * u * k, (255, 255, 255), "bold")
+            bars.append({"x": m + cx - bw / 2, "base": m + base_y, "h": bh, "sprite": sprite, "val": val,
+                         "cx": m + cx})
+        # the facts along the bottom
+        facts = [f"{st.get('pct', 0)}% done: {fmt(st.get('done'))} of {fmt(st.get('scope'))} pts",
+                 f"{fmt(avg)} pts per day"]
+        if st.get("streak", 0) >= 2:
+            facts.append(f"{st['streak']} days in a row with progress")
+        if st.get("earlierAvg") is not None:
+            facts.append(f"earlier sprints: {fmt(st['earlierAvg'])} pts on average")
+        fy = h - pad - 24 * u * k
+        fp = font(int(12.5 * u * k), "semibold")
+        x = pad
+        for fact in facts:
+            pw = fp.getlength(fact) + 26 * u * k
+            if x + pw > w - pad:
+                break
+            d.rounded_rectangle((m + x, m + fy - 14 * u * k, m + x + pw, m + fy + 14 * u * k), int(14 * u * k),
+                                fill=(255, 255, 255, 22), outline=(255, 255, 255, 50), width=max(1, int(1.2 * u)))
+            d.text((m + x + pw / 2, m + fy), fact, font=fp, fill=(238, 242, 247, 255), anchor="mm")
+            x += pw + 10 * u * k
+        big = st.get("biggest")
+        if big:
+            line = f"Biggest story closed: {big['title']} ({fmt(big['points'])} pts)"
+            fb = font(int(13 * u * k), "medium")
+            while fb.getlength(line) > w - 2 * pad and len(line) > 10:
+                line = line[:-2] + "…" if not line.endswith("…") else line[:-3] + "…"
+            d.text((m + pad, m + fy - 36 * u * k), line, font=fb, fill=(*SOFT, 255), anchor="lm")
+        return {"base": to_array(frame_img), "tiles": tiles, "bars": bars}
+
+    def _stat_tile(self, spec, w, h, k):
+        label, value, unit, sub, sub_col = spec
+        u, s = self.u, 2
+        img = Image.new("RGBA", (w * s, h * s), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle((0, 0, w * s - 1, h * s - 1), int(16 * u * s), fill=(255, 255, 255, 16),
+                            outline=(255, 255, 255, 44), width=max(1, int(1.4 * u * s)))
+        p = 14 * u * k * s
+        fl = font(int(11 * u * k * s), "bold")
+        tx = p
+        for ch in label.upper():
+            d.text((tx, p + 6 * u * s), ch, font=fl, fill=(*MUTED, 255), anchor="lm")
+            tx += fl.getlength(ch) + 1.8 * u * s
+        fv = dfont(int(40 * u * k * s), 700)
+        d.text((p, p + 20 * u * k * s), value, font=fv, fill=(255, 255, 255, 255), anchor="lt")
+        if unit:
+            d.text((p + fv.getlength(value) + 7 * u * s, p + 44 * u * k * s), unit,
+                   font=font(int(14 * u * k * s), "semibold"), fill=(*SOFT, 255), anchor="lt")
+        fs = font(int(12 * u * k * s), "semibold")
+        while fs.getlength(sub) > w * s - 2 * p and len(sub) > 6:
+            sub = sub[:-2] + "…" if not sub.endswith("…") else sub[:-3] + "…"
+        d.text((p, h * s - p - 4 * u * s), sub, font=fs, fill=(*sub_col, 255), anchor="lb")
+        return img.resize((w, h), Image.LANCZOS)
+
+    def _bar(self, w, h, colour):
+        u, s = self.u, 2
+        img = Image.new("RGBA", (w * s, h * s), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        r = int(min(8 * u * s, w * s / 2, h * s / 2))
+        d.rounded_rectangle((0, 0, w * s - 1, h * s + r), r, fill=(*colour, 255))     # square at the bottom
+        d.rounded_rectangle((0, 0, w * s - 1, h * s + r), r, fill=None, outline=(255, 255, 255, 70), width=max(1, int(1.2 * u * s)))
+        return to_array(img.resize((w, h), Image.LANCZOS))
 
     # ---- small pictures, made once ----------------------------------------------------------------------
     def _text(self, text, size, colour=(255, 255, 255), weight="bold", display=False):
@@ -810,6 +972,9 @@ class Sprint(Effect):
                 if t > 0:
                     blend(frame, tile, ox + tx, oy + ty + (1 - t) * 24 * u, op * t)
             return frame
+        if b["key"][2] == "stats":
+            self._render_stats(frame, b, ox, oy, op, now)
+            return frame
         if not self._has_road() or "road" not in b:
             blend(frame, b["base"], ox, oy, op)
             return frame
@@ -867,6 +1032,27 @@ class Sprint(Effect):
             self._numbers(frame, ox + m, oy + m, lay, None, None, op)
         self._celebration(frame, now, ox + m, oy + m, w, h, op)
         return frame
+
+    def _render_stats(self, frame, b, ox, oy, op, now):
+        u = self.u
+        blend(frame, b["base"], ox, oy, op)
+        t_view = now - self.view_t0
+        for j, (tx, ty, tile) in enumerate(b.get("tiles") or []):
+            t = ease_out_cubic((t_view - 0.2 - 0.15 * j) / 0.55)
+            if t > 0:
+                blend(frame, tile, ox + tx, oy + ty + (1 - t) * 20 * u, op * t)
+        for i, bar in enumerate(b.get("bars") or []):
+            t = ease_out_back(min(1.0, max(0.0, (t_view - 0.75 - 0.07 * i) / 0.55)))
+            if t <= 0 or bar["sprite"] is None:
+                continue
+            hh = max(1, int(bar["h"] * min(t, 1.08)))
+            spr = bar["sprite"] if hh == bar["sprite"].shape[0] else \
+                cv2.resize(bar["sprite"], (bar["sprite"].shape[1], hh), interpolation=cv2.INTER_LINEAR)
+            blend(frame, spr, ox + bar["x"], oy + bar["base"] - hh, op)
+            if t >= 0.9:
+                v = bar["val"]
+                blend(frame, v, ox + bar["cx"] - v.shape[1] / 2, oy + bar["base"] - hh - v.shape[0] - 3 * u,
+                      op * min(1.0, (t - 0.9) / 0.1 if t < 1 else 1.0))
 
     def _forecast_line(self, frame, X, Y, ci, cdone, crem, colour, op, now):
         d = self.data

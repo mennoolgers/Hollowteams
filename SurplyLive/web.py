@@ -17,7 +17,7 @@ Stream Deck uses:
   /chat/latest            show the newest chat message on screen
   /chat/question          show the newest chat message with a question mark
   /sprint/<action>        Road to success: toggle, show, hide, checkin, next, celebrate, mode,
-                          fullscreen, gallery, save (save today's check-in from the stories)
+                          fullscreen, gallery, stats, save (save today's check-in from the stories)
 
 The control window also uses /api/... addresses. The ones that change your camera
 or output only answer the window itself (they need a special header that other

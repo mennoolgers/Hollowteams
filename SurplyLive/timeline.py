@@ -163,7 +163,7 @@ class Timelines:
                          "multi": bool(choice.get("multi"))}
         sprint = scene.get("sprint") or {}
         moment = str(sprint.get("moment") or "")
-        out["sprint"] = {"full": bool(sprint.get("full")), "moment": moment if moment in ("checkin", "gallery") else ""}
+        out["sprint"] = {"full": bool(sprint.get("full")), "moment": moment if moment in ("checkin", "gallery", "stats") else ""}
         # timing: planned minutes, and whether the scene moves on by itself when its time is up
         main = main_effect(out)
         default = out["countdown"]["minutes"] if main == "countdown" else DEFAULT_MINUTES.get(main, 3)

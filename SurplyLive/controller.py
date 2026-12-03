@@ -19,7 +19,7 @@ from sprints import SprintStore
 from timeline import Timelines
 from web import start_server
 
-VERSION = "5.2"
+VERSION = "5.3"
 
 
 def local_ip() -> str:
@@ -503,7 +503,7 @@ class Controller:
             except Exception as exc:  # noqa: BLE001 - a broken sprints file must never stop the show
                 print("sprints:", exc, flush=True)
 
-    SPRINT_ACTIONS = ("toggle", "show", "hide", "checkin", "next", "celebrate", "mode", "fullscreen", "gallery", "save")
+    SPRINT_ACTIONS = ("toggle", "show", "hide", "checkin", "next", "celebrate", "mode", "fullscreen", "gallery", "stats", "save")
 
     def sprint_action(self, action: str, options=None) -> dict:
         """The Stream Deck keys and the buttons in the window. Short answers, for the Stream Deck."""
@@ -759,7 +759,7 @@ class Controller:
         if "rating" in fx:
             scene["rating"] = {"question": fx["rating"].question, "again": False}
         if "sprint" in fx:
-            scene["sprint"] = {"full": fx["sprint"].full, "moment": "gallery" if fx["sprint"].view == "gallery" else ""}
+            scene["sprint"] = {"full": fx["sprint"].full, "moment": fx["sprint"].view if fx["sprint"].view in ("gallery", "stats") else ""}
         return self.timelines.clean_scene(scene)
 
     def open_path(self, what):

@@ -357,11 +357,18 @@ def main():
     # Road to success (sprints): a road along the ideal line to a chequered flag, the team as a dot
     green, amber_c = (75, 211, 138), (245, 165, 90)
     for name, text in (("sprint", "Sprint road"), ("sprint-checkin", "Check-in"), ("sprint-next", "Next story"),
-                       ("sprint-celebrate", "Celebrate"), ("sprint-gallery", "Gallery"), ("sprint-mode", "Burn up/down"),
+                       ("sprint-celebrate", "Celebrate"), ("sprint-gallery", "Gallery"), ("sprint-stats", "Team stats"), ("sprint-mode", "Burn up/down"),
                        ("sprint-fullscreen", "Full screen"), ("sprint-save", "Save check-in")):
         img = glow_spot(base(c), (30, 14, 114, 98), green, alpha=55)
         d = ImageDraw.Draw(img)
-        if name == "sprint-gallery":                              # three small roads side by side
+        if name == "sprint-stats":                                # bars, the best one gold
+            for i, (hgt, col) in enumerate(((34, (111, 168, 220)), (52, (111, 168, 220)), (78, gold), (44, green))):
+                x = 24 + i * 24
+                d.rounded_rectangle((x * k, (98 - hgt) * k, (x + 16) * k, 98 * k), 4 * k, fill=col)
+            d.line((18 * k, 99 * k, 122 * k, 99 * k), fill=white, width=2 * k)
+            for x in range(18, 122, 10):                          # the average, dashed
+                d.line((x * k, 60 * k, (x + 5) * k, 60 * k), fill=white, width=2 * k)
+        elif name == "sprint-gallery":                            # three small roads side by side
             for i, x in enumerate((20, 56, 92)):
                 d.rounded_rectangle((x * k, 22 * k, (x + 32) * k, 96 * k), 7 * k, outline=white, width=2 * k)
                 d.line(((x + 6) * k, 34 * k, (x + 26) * k, 84 * k), fill=(34, 42, 54), width=8 * k)

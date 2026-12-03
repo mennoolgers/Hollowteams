@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import sprints  # noqa: E402
-from sprints import SprintStore, checkin_moment, gallery, scene_data, workday_index  # noqa: E402
+from sprints import SprintStore, checkin_moment, gallery, scene_data, team_stats, workday_index  # noqa: E402
 
 SPRINT = {"id": "s", "name": "Sprint 8", "goal": "Ship search", "start": "2026-11-30", "end": "2026-12-11",
           "committed": 20.0, "status": "active", "stories": {}, "checkins": []}
@@ -98,6 +98,54 @@ class Gallery(unittest.TestCase):
         self.assertEqual([t["name"] for t in tiles], ["S3", "S4", "S5", "S6"])
 
 
+class TeamStats(unittest.TestCase):
+    def test_points_per_working_day_and_best_day(self):
+        st = team_stats(with_stories(), "2026-12-03")
+        self.assertEqual(st["perDay"][:4], [0, 5, 8, 3])                   # Mon to Thu
+        self.assertEqual(st["perDay"][4:], [None] * 6)                     # still to come
+        self.assertEqual(st["best"], {"date": "2026-12-02", "points": 8})
+        self.assertEqual(st["streak"], 3)
+        self.assertEqual(st["avgPerDay"], 4)
+        self.assertEqual(st["biggest"]["key"], "A-3")
+        self.assertEqual(st["pct"], 80)                                    # 16 of 20
+
+    def test_week_against_the_week_before(self):
+        s = with_stories(end="2026-12-18")
+        s["stories"]["A-4"].update(status="Done", resolved="2026-12-09")
+        st = team_stats(s, "2026-12-10")
+        self.assertEqual(st["week"], 4)                                    # only A-4 in the last 7 days
+        self.assertEqual(st["weekBefore"], 16)
+        self.assertEqual(st["weekStories"], 1)
+        first = team_stats(with_stories(), "2026-12-03")
+        self.assertIsNone(first["weekBefore"])                             # the sprint is younger than a week
+        self.assertEqual(first["week"], 16)
+
+    def test_weekend_progress_counts_on_friday(self):
+        s = with_stories()
+        s["stories"]["A-4"].update(status="Done", resolved="2026-12-05")   # a Saturday
+        st = team_stats(s, "2026-12-08")
+        self.assertEqual(st["perDay"][4], 4)                               # Friday
+        self.assertEqual(st["perDay"][5], 0)                               # Monday
+
+    def test_manual_checkins_without_stories(self):
+        s = dict(SPRINT)
+        s["checkins"] = [{"date": "2026-12-02", "done": 6, "remaining": 14, "scope": 20, "closed": [], "source": "manual"}]
+        st = team_stats(s, "2026-12-02")
+        self.assertEqual(sum(v for v in st["perDay"] if v), 6)
+        self.assertIsNone(st["weekStories"])
+        self.assertIsNone(st["biggest"])
+
+    def test_earlier_sprints_and_no_people(self):
+        hist = sprints.demo_history(sprints.to_date("2026-12-03"))
+        st = team_stats(with_stories(), "2026-12-03", None, hist + [with_stories()])
+        self.assertEqual(st["earlierCount"], 3)
+        self.assertIsNotNone(st["earlierAvg"])
+        s = with_stories()
+        s["stories"]["A-1"]["assignee"] = "Anna"                            # even if a name slipped in
+        self.assertNotIn("Anna", str(team_stats(s, "2026-12-03")))
+        self.assertIn("stats", scene_data(with_stories(), "2026-12-03"))
+
+
 class Damaged(unittest.TestCase):
     def test_a_damaged_file_is_kept_aside(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -129,7 +177,8 @@ class Drawing(unittest.TestCase):
             frame = np.full((720, 1280, 3), 90, np.uint8)
             t, slow = 100.0, []
             steps = [("on", 4.0), ("checkin", 6.5), ("next", 1.0), ("next", 1.0), ("celebrate", 2.0),
-                     ("gallery", 1.5), ("fullscreen", 1.0), ("gallery", 3.5)]
+                     ("gallery", 1.5), ("fullscreen", 1.0), ("gallery", 3.5),
+                     ("stats", 2.5), ("fullscreen", 2.0), ("stats", 1.0)]
             for action, seconds in steps:
                 if action == "on":
                     fx.set(True, t, {})
