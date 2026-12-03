@@ -59,6 +59,7 @@
     logo: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
     people: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.8 14.2c2.3.1 4 1.6 4.6 4.3"/>',
     me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-7 8-7s7 2.5 8 7"/>',
+    sprint: '<path d="M4 21c3-6 9-5 10-11"/><path d="M14 10V3"/><path d="M14 3h6l-1.5 2.2L20 7.5h-6"/><circle cx="5" cy="20" r="1.4"/>',
   };
   const svg = (name, size) => '<svg aria-hidden="true" width="' + (size || 22) + '" height="' + (size || 22) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[name] || ICONS.me) + "</svg>";
   const TYPES = {
@@ -70,6 +71,7 @@
     words: { label: "Word cloud", colour: "#B79CED", min: 3 },
     guess: { label: "Guess the number", colour: "#FFD27A", min: 4 },
     wheel: { label: "Spin wheel", colour: "#F5A55A", min: 2 },
+    sprint: { label: "Sprint road", colour: "#4BD38A", min: 5 },
     slides: { label: "Slides", colour: "#6FA8DC", min: 10 },
     preshow: { label: "Pre-show", colour: "#8FB3D9", min: 5 },
     brb: { label: "Back soon", colour: "#9BB0C6", min: 5 },
@@ -89,6 +91,8 @@
     if (m === "poll") return (sc.poll && sc.poll.question) || "Next question from Settings";
     if (m === "words") return (sc.words && sc.words.question) || "Current question";
     if (m === "wheel") return (sc.wheel && sc.wheel.question) || "Who's next?";
+    if (m === "sprint") { const a = S && S.sprint && S.sprint.active; const mo = (sc.sprint || {}).moment;
+      return (mo === "gallery" ? "Gallery of sprints" : mo === "checkin" ? "Check-in: " : "Road to success: ") + (mo === "gallery" ? "" : (a ? a.name : "active sprint")); }
     if (m === "rating") return (sc.rating && sc.rating.question) || "Current question";
     if (m === "map") return ({ europe: "Europe", world: "World", netherlands: "Netherlands" }[(sc.map || {}).area]) || "Where are you?";
     if (m === "slides") return ((sc.slides || {}).deck || "Current deck") + " · slide " + ((sc.slides || {}).slide || 1);
@@ -152,6 +156,7 @@
     if (kind === "choice") base.choice = { question: "", options: ["Option 1", "Option 2", "Option 3"], multi: false };
     if (kind === "poll") base.poll = { question: "", style: "" };
     if (kind === "map") base.map = { area: (S && S.map && S.map.area) || "" };
+    if (kind === "sprint") { base.name = "Road to success"; base.sprint = { full: false, moment: "" }; }
     if (kind === "slides") base.slides = { deck: (S && S.slides && S.slides.deck) || "", slide: 1 };
     if (kind === "break") { base.name = "Break"; base.show = ["brb", "countdown"]; base.countdown = { minutes: 5 }; base.minutes = 5; }
     if (kind === "preshow") base.preshow = { minutes: 5, at: T && T.start ? T.start : "" };
@@ -381,6 +386,12 @@
       h += field("Starts at", '<input id="fAt" type="time" value="' + esc(p.at || "") + '">');
       h += field("Event title", '<input id="fEvent" type="text" maxlength="60" value="' + esc(p.event || "") + '">');
       h += field("Tagline", '<input id="fTag" type="text" maxlength="90" value="' + esc(p.tagline || "") + '">');
+    } else if (m === "sprint") {
+      const c = sc.sprint || (sc.sprint = { full: false, moment: "" });
+      h += field("Moment", '<select id="fSpMoment"><option value="">Reveal the road</option><option value="checkin"' + (c.moment === "checkin" ? " selected" : "") +
+        '>Check-in (closed stories fly in)</option><option value="gallery"' + (c.moment === "gallery" ? " selected" : "") + ">Gallery of closed sprints</option></select>");
+      h += field("Size", '<select id="fSpFull"><option value="">Beside you</option><option value="full"' + (c.full ? " selected" : "") + ">Full screen</option></select>");
+      h += '<p class="hint" style="margin-top:-8px;margin-bottom:14px">The numbers come from the Sprints panel (left).</p>';
     } else if (m === "brb" && sc.show.includes("countdown")) {
       const c = sc.countdown || (sc.countdown = { minutes: 5 });
       h += field("Countdown (minutes)", '<input id="fCd" type="number" min="0.5" max="180" step="0.5" value="' + c.minutes + '">');
@@ -412,6 +423,8 @@
     on("fEvent", "input", (e) => { sc.preshow.event = e.target.value; changed(false); });
     on("fTag", "input", (e) => { sc.preshow.tagline = e.target.value; changed(false); });
     on("fCd", "input", (e) => { sc.countdown.minutes = Math.max(0.5, +e.target.value || 5); changed(false); });
+    on("fSpMoment", "change", (e) => { sc.sprint.moment = e.target.value; changed(true); });
+    on("fSpFull", "change", (e) => { sc.sprint.full = e.target.value === "full"; changed(false); });
     if (m === "choice") {
       document.querySelectorAll("[data-opt]").forEach((el) => el.addEventListener("input", () => { sc.choice.options[+el.dataset.opt] = el.value; changed(false); }));
       document.querySelectorAll("[data-del]").forEach((el) => el.addEventListener("click", () => {
@@ -470,10 +483,13 @@
   function renderSide(force) {
     const box = $("sidePanel");
     box.hidden = !panel;
+    box.classList.toggle("wide", panel === "sprints");
     if (!panel) return;
+    const typing = panel === "sprints" && document.activeElement && box.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    if (typing && !force) return;                 // never redraw under your fingers
     const sc = T && sel >= 0 ? T.scenes[sel] : null;
     const key = panel + "|" + (panel === "library" ? JSON.stringify(S.timeline.names) + T.name : "") + (panel === "assets" ? JSON.stringify(S.slides && S.slides.decks) : "") +
-      (panel === "notes" ? sel + T.name : "") + (panel === "add" ? JSON.stringify(sc && sc.show) + S.effects.length : "");
+      (panel === "notes" ? sel + T.name : "") + (panel === "add" ? JSON.stringify(sc && sc.show) + S.effects.length : "") + (panel === "sprints" ? sprintKey() : "");
     if (!force && key === sideKey) return;
     sideKey = key;
     const body = $("sideBody");
@@ -482,7 +498,7 @@
       const tile = (k, label) => (k === "break" || k === "me" || has(k)) ? '<button class="tile" data-add="' + k + '">' + svg(k === "break" ? "countdown" : k, 26) + esc(label) + "</button>" : "";
       body.innerHTML = '<input id="addSearch" class="search" type="search" placeholder="Search interactions…" aria-label="Search interactions">' +
         '<div class="grp">MOMENTS</div><div class="tiles">' + tile("choice", "Poll") + tile("poll", "Yes / No") + tile("quiz", "Quiz") + tile("rating", "Rating") +
-        tile("map", "Map") + tile("words", "Word Cloud") + tile("guess", "Guess Number") + tile("wheel", "Spin Wheel") + "</div>" +
+        tile("map", "Map") + tile("words", "Word Cloud") + tile("guess", "Guess Number") + tile("wheel", "Spin Wheel") + tile("sprint", "Sprint Road") + "</div>" +
         '<div class="grp">SCENES</div><div class="tiles">' + tile("slides", "Slides") + tile("preshow", "Pre-show") + tile("me", "Just me") + tile("brb", "Back soon") + tile("break", "Break") + "</div>" +
         '<div class="grp">ON TOP OF THE SELECTED CUE</div><div class="tiles">' + OVERLAYS.filter(has).map((o) =>
           '<button class="tile' + (sc && sc.show.includes(o) ? " on" : "") + '" data-ov2="' + o + '">' + svg(o, 26) + esc(TYPES[o].label) + "</button>").join("") + "</div>" +
@@ -513,6 +529,8 @@
         '<div class="row-btns mac-only"><button class="btn2 small" data-open="slides">Open slides folder</button><button class="btn2 small" data-open="folder">SurplyLive folder</button></div>' +
         '<div class="grp">LOGO</div><p class="hint">Your logo is set in Settings → Logo.</p>';
       bindOpen(body);
+    } else if (panel === "sprints") {
+      renderSprints(body);
     } else if (panel === "notes") {
       $("sideTitle").textContent = "Notes";
       body.innerHTML = sc ? '<p class="hint" style="margin-top:0">For “' + esc(sc.name) + '”. Only you see these, in Show.</p><textarea id="sideNotes" class="search" style="height:60vh;padding:12px" maxlength="1200">' + esc(sc.notes || "") + "</textarea>"
@@ -528,6 +546,249 @@
     else if (what === "inspector") { $("inspector").hidden = true; }
     else $(what).hidden = true;
   }));
+
+  // ---------------------------------------------------------------- EDIT: the Sprints panel (Road to success)
+  // Everything stays on this Mac (sprints.json). No Jira connection, no names of people.
+  const SP = { sel: null, creating: false, tab: store.get("sprintTab", "paste"), text: "", file: "", result: null,
+               mapping: {}, sprintName: "", replace: false, msg: "", err: "" };
+  const WEATHER = { sunny: ["Sunny", "on track or ahead"], cloudy: ["Cloudy", "a little behind"], storm: ["Storm", "far behind"] };
+  const WICON = {
+    sunny: '<circle cx="12" cy="12" r="4.2" fill="#FFC861" stroke="none"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="#FFC861"/>',
+    cloudy: '<circle cx="15.5" cy="8" r="3.4" fill="#FFC861" stroke="none"/><path d="M7 19a4 4 0 0 1-.6-8 6 6 0 0 1 11.5 1.6A3.3 3.3 0 0 1 17.5 19z" fill="#EEF2F7" stroke="none"/>',
+    storm: '<path d="M7 15a4 4 0 0 1-.6-8 6 6 0 0 1 11.5 1.6A3.3 3.3 0 0 1 17.5 15z" fill="#8E9BAC" stroke="none"/><path d="M12.5 13l-2 4h2.5l-1.5 4 4-5.5h-2.5l1.5-2.5z" fill="#FFC861" stroke="none"/>',
+  };
+  const wIcon = (w, size) => '<svg aria-hidden="true" width="' + (size || 28) + '" height="' + (size || 28) + '" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round">' + (WICON[w] || WICON.sunny) + "</svg>";
+  const nfmt = (n) => { n = +n || 0; return Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1); };
+  const FIELD_NAMES = { key: "Issue key", points: "Story points", title: "Summary", status: "Status", resolved: "Resolved date" };
+
+  function sprintKey() {
+    const d = S.sprint || {};
+    return JSON.stringify([d.sprints, d.active && [d.active.now, d.active.weather, d.active.checkins && d.active.checkins.length, d.active.stories,
+      d.active.forecast && d.active.forecast.message], d.settings, d.on, d.full, d.view, d.moment, d.step, SP.sel, SP.creating, SP.tab, SP.result, SP.msg, SP.err]);
+  }
+
+  function chartSvg(a, mode) {
+    const ideal = a.ideal || [], actual = a.actual || [];
+    if (ideal.length < 2) return "";
+    const W = 400, H = 150, P = 10;
+    const dates = ideal.map((p) => p[0]);
+    const top = Math.max(1, a.committed, ...actual.map((p) => p[3])) * 1.08;
+    const X = (d) => { const i = dates.indexOf(d); return P + (W - 2 * P) * (i < 0 ? (d < dates[0] ? 0 : 1) : i / (dates.length - 1)); };
+    const Y = (v) => H - P - (H - 2 * P) * Math.max(0, v) / top;
+    const val = (p) => (mode === "burnup" ? p[1] : p[2]);
+    const ideals = ideal.map((p) => X(p[0]).toFixed(1) + "," + Y(mode === "burnup" ? a.committed - p[1] : p[1]).toFixed(1)).join(" ");
+    const acts = actual.map((p) => X(p[0]).toFixed(1) + "," + Y(val(p)).toFixed(1)).join(" ");
+    const colour = a.weather === "sunny" ? "#4BD38A" : "#F5A55A";
+    let scope = "";
+    if (mode === "burnup" && actual.length) scope = '<polyline points="' + actual.map((p) => X(p[0]).toFixed(1) + "," + Y(p[3]).toFixed(1)).join(" ") + " " + (W - P) + "," + Y(actual[actual.length - 1][3]).toFixed(1) +
+      '" fill="none" stroke="#C7D0DB" stroke-width="1.5" stroke-dasharray="5 4" opacity=".6"/>';
+    const last = actual[actual.length - 1];
+    return '<svg class="sp-chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Sprint chart"><line x1="' + P + '" y1="' + (H - P) + '" x2="' + (W - P) + '" y2="' + (H - P) +
+      '" stroke="rgba(255,255,255,.15)"/><polyline points="' + ideals + '" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="8" stroke-linecap="round"/>' + scope +
+      (acts ? '<polyline points="' + acts + '" fill="none" stroke="' + colour + '" stroke-width="3" stroke-linejoin="round"/>' : "") +
+      (last ? '<circle cx="' + X(last[0]) + '" cy="' + Y(val(last)) + '" r="6" fill="' + colour + '" stroke="#fff" stroke-width="2"/>' : "") + "</svg>";
+  }
+
+  async function spFresh() {                      // the newest state before redrawing the panel
+    try { const r = await fetch("/api/state", { cache: "no-store" }); S = await r.json(); } catch (e) { /* the next poll will do */ }
+  }
+  async function spPost(what, body) {
+    SP.err = ""; SP.msg = "";
+    const j = await post("/api/sprints/" + what, body);
+    if (!j.ok) SP.err = j.error || "That did not work.";
+    await spFresh();
+    return j;
+  }
+  async function spAction(action) {
+    const j = await post("/api/sprints/action", { action });
+    SP.err = !j.ok && j.error ? j.error : "";
+    await spFresh();
+    sideKey = ""; renderSide(true);
+  }
+
+  async function readImport(apply) {
+    const text = SP.tab === "csv" ? SP.file : SP.text;
+    if (!text.trim()) { SP.err = SP.tab === "csv" ? "Choose a CSV file first." : "Paste the rows from Jira first (with the header line)."; sideKey = ""; renderSide(true); return; }
+    const j = await spPost("import", { text, mapping: SP.mapping, sprintName: SP.sprintName, replace: SP.replace, dryRun: !apply });
+    if (j.ok) {
+      SP.result = j;
+      if (apply && j.saved) {
+        SP.msg = "Imported: " + j.count + " stories" + (j.newly_closed && j.newly_closed.length ? ", " + j.newly_closed.length + " newly closed. Save the check-in when you are ready." : ".");
+        SP.result = null; SP.text = ""; SP.file = "";
+      }
+    }
+    sideKey = ""; renderSide(true);
+  }
+
+  function importResultHtml(r) {
+    if (!r) return "";
+    let h = '<div class="sp-result">';
+    if (r.needs_mapping) {
+      h += '<p class="sp-q">' + esc(r.message) + "</p>";
+      ["key", "points", "title", "status", "resolved"].forEach((f) => {
+        const cur = SP.mapping[f] || (r.columns && r.columns[f]) || "";
+        h += '<label class="fld small"><span>' + esc(FIELD_NAMES[f]) + (["key", "points"].includes(f) ? "" : " (optional)") + '</span><select data-map="' + f + '"><option value="">Not in this list</option>' +
+          (r.headers || []).map((x) => "<option" + (x === cur ? " selected" : "") + ">" + esc(x) + "</option>").join("") + "</select></label>";
+      });
+      h += '<button id="spMapGo" class="btn2 primary small">Use these columns</button><p class="hint">SurplyLive remembers this for next time.</p></div>';
+      return h;
+    }
+    h += "<p><b>" + esc(r.message) + "</b></p>";
+    if ((r.sprints || []).length > 1) {
+      h += '<label class="fld small"><span>Several sprints in this list. Keep only</span><select id="spOnly"><option value="">All rows</option>' +
+        r.sprints.map((x) => "<option" + (x === SP.sprintName ? " selected" : "") + ">" + esc(x) + "</option>").join("") + "</select></label>";
+    }
+    h += '<ul class="sp-sum"><li>' + (r.added || []).length + " new</li><li>" + (r.changed || []).length + " changed</li><li>" + (r.newly_closed || []).length + " closed since the last check-in</li>" +
+      (r.removed && r.removed.length ? "<li>" + r.removed.length + " removed</li>" : "") + "</ul>";
+    if ((r.newly_closed || []).length) h += '<p class="hint">Closed: ' + r.newly_closed.slice(0, 12).map(esc).join(", ") + (r.newly_closed.length > 12 ? "…" : "") + "</p>";
+    if ((r.errors || []).length) h += '<div class="sp-errs"><b>Rows that could not be read</b>' + r.errors.slice(0, 20).map((e) => "<div>Line " + e.row + ": " + esc(e.reason) + (e.text ? ' <span class="muted">' + esc(e.text) + "</span>" : "") + "</div>").join("") +
+      (r.errors.length > 20 ? "<div>… and " + (r.errors.length - 20) + " more</div>" : "") + "</div>";
+    h += '<label class="sp-check"><input id="spReplace" type="checkbox"' + (SP.replace ? " checked" : "") + "> This is the full sprint list (remove stories that are not in it)</label>";
+    h += '<div class="row-btns"><button id="spApply" class="btn2 primary">Import ' + (r.imported || 0) + " stories</button><button id=\"spCancel\" class=\"btn2\">Cancel</button></div></div>";
+    return h;
+  }
+
+  function renderSprints(body) {
+    const d = S.sprint;
+    $("sideTitle").textContent = "Sprints";
+    if (!d) { body.innerHTML = '<p class="empty">The Road to success effect is not loaded.</p>'; return; }
+    const list = d.sprints || [];
+    const a = d.active;
+    if (!SP.sel || !list.some((s) => s.id === SP.sel)) SP.sel = a ? a.id : (list[0] && list[0].id) || null;
+    const cur = list.find((s) => s.id === SP.sel);
+    let h = '<div class="sp-top"><select id="spSel" aria-label="Sprint">' + list.map((s) => '<option value="' + esc(s.id) + '"' + (s.id === SP.sel && !SP.creating ? " selected" : "") + ">" +
+      esc(s.name) + (s.status === "active" ? " (active)" : "") + "</option>").join("") + '</select><button id="spNew" class="btn2 small">+ New sprint</button></div>';
+    if (SP.err) h += '<p class="err">' + esc(SP.err) + "</p>";
+    if (SP.msg) h += '<p class="sp-ok">' + esc(SP.msg) + "</p>";
+    // details
+    const v = SP.creating ? { name: "", goal: "", start: "", end: "", committed: "" } : (cur || {});
+    h += '<div class="grp">' + (SP.creating ? "NEW SPRINT" : "SPRINT DETAILS") + "</div>";
+    h += field("Name", '<input id="spName" type="text" maxlength="60" value="' + esc(v.name) + '" placeholder="e.g. Sprint 14">');
+    h += field("Sprint goal", '<input id="spGoal" type="text" maxlength="120" value="' + esc(v.goal) + '" placeholder="On the finish flag">');
+    h += '<div class="sp-row">' + field("Start", '<input id="spStart" type="date" value="' + esc(v.start) + '">') + field("End", '<input id="spEnd" type="date" value="' + esc(v.end) + '">') +
+      field("Committed points", '<input id="spCommitted" type="number" min="0" step="0.5" value="' + esc(v.committed === "" ? "" : nfmt(v.committed)) + '">') + "</div>";
+    if (SP.creating) {
+      h += '<div class="row-btns"><button id="spCreate" class="btn2 primary">Create and make active</button><button id="spNewCancel" class="btn2">Cancel</button></div>';
+    } else if (cur) {
+      h += '<div class="row-btns"><button id="spSave" class="btn2 small primary">Save details</button>' + (cur.status === "active" ? '<button id="spClose" class="btn2 small">Close sprint</button>'
+        : '<button id="spActivate" class="btn2 small">Make active</button><button id="spDelete" class="btn2 small">Delete</button>') + "</div>";
+    }
+    // the active sprint
+    if (a && !SP.creating && cur && cur.id === a.id) {
+      const n = a.now || {}, w = WEATHER[a.weather] || WEATHER.sunny;
+      h += '<div class="grp">NOW</div><div class="sp-stats"><div><small>Total</small><b>' + nfmt(n.scope) + "</b></div><div><small>Done</small><b>" + nfmt(n.done) +
+        "</b></div><div><small>Remaining</small><b>" + nfmt(n.remaining) + "</b></div><div><small>Days left</small><b>" + (n.daysLeft || 0) + "</b></div></div>";
+      h += '<div class="sp-weather">' + wIcon(a.weather) + "<div><b>" + esc(w[0]) + '</b> <span class="muted">' + esc(w[1]) + "</span><div>" + esc((a.forecast || {}).message || "") + "</div></div></div>";
+      h += chartSvg(a, (d.settings || {}).mode);
+      // update data
+      h += '<div class="grp">UPDATE DATA</div><div class="seg wide teal sp-tabs">' + [["paste", "Paste"], ["csv", "CSV file"], ["manual", "Manual"]].map(([k, t]) =>
+        '<button data-sptab="' + k + '" aria-pressed="' + (SP.tab === k) + '">' + t + "</button>").join("") + "</div>";
+      if (SP.tab === "paste") {
+        h += '<textarea id="spText" class="sp-paste" placeholder="Copy the rows from a Jira list or a spreadsheet, with the header line, and paste them here.">' + esc(SP.text) + "</textarea>" +
+          (SP.result ? importResultHtml(SP.result) : '<button id="spRead" class="btn2 primary small">Read the rows</button>');
+      } else if (SP.tab === "csv") {
+        h += '<label class="btn2 small sp-file">Choose a CSV file<input id="spFile" type="file" accept=".csv,.tsv,.txt,text/csv" hidden></label>' +
+          (SP.file ? ' <span class="muted small">File loaded</span>' : "") + (SP.result ? importResultHtml(SP.result) : "") +
+          '<p class="hint">In Jira: Filters, choose your sprint, then Export, CSV. Any columns are fine; people are never read.</p>';
+      } else {
+        h += '<div class="sp-row">' + field("Points done", '<input id="spDone" type="number" min="0" step="0.5" placeholder="' + nfmt(n.done) + '">') +
+          field("or Remaining", '<input id="spRem" type="number" min="0" step="0.5" placeholder="' + nfmt(n.remaining) + '">') +
+          field("Total (if changed)", '<input id="spScope" type="number" min="0" step="0.5" placeholder="' + nfmt(n.scope) + '">') + "</div>" +
+          '<button id="spManual" class="btn2 primary small">Save check-in</button><p class="hint">Type the points done or the points remaining for today.</p>';
+      }
+      const last = (a.checkins || [])[(a.checkins || []).length - 1];
+      if (SP.tab !== "manual") h += '<div class="row-btns"><button id="spCheckin" class="btn2 small amber"' + (a.stories ? "" : " disabled") + '>Save check-in</button><span class="muted small sp-last">' +
+        (a.stories ? a.stories + " stories" : "No stories yet") + (last ? " · last check-in " + esc(last.date) : "") + "</span></div>";
+      // on screen
+      const step = d.step;
+      h += '<div class="grp">ON SCREEN</div><div class="sp-moments">' +
+        '<button class="btn2 small' + (d.on ? " show-on" : "") + '" data-spa="toggle">' + (d.on ? "Hide" : "Show (reveal)") + "</button>" +
+        '<button class="btn2 small" data-spa="checkin">Check-in</button>' +
+        '<button class="btn2 small" data-spa="next">' + (step ? (step.finished ? "Next: done" : "Next story (" + step.at + "/" + step.of + ")") : "Next story") + "</button>" +
+        '<button class="btn2 small" data-spa="celebrate">Celebrate</button>' +
+        '<button class="btn2 small' + (d.on && d.view === "gallery" ? " show-on" : "") + '" data-spa="gallery">Gallery</button>' +
+        '<button class="btn2 small' + (d.full ? " show-on" : "") + '" data-spa="fullscreen">Full screen</button></div>' +
+        '<div class="seg wide sp-mode" style="margin-top:10px">' + [["burndown", "Burndown"], ["burnup", "Burnup"]].map(([k, t]) =>
+          '<button data-spmode="' + k + '" aria-pressed="' + (((d.settings || {}).mode || "burndown") === k) + '">' + t + "</button>").join("") + "</div>";
+      // settings
+      const st = d.settings || {};
+      h += '<details class="sp-settings"><summary>Settings</summary>' +
+        field("Statuses that count as done", '<input id="spDoneList" type="text" value="' + esc((st.done_statuses || []).join(", ")) + '">') +
+        '<div class="sp-row">' + field("Cloudy when behind by more than (%)", '<input id="spCloudy" type="number" min="0" max="100" value="' + Math.round((st.cloudy_behind || 0) * 100) + '">') +
+        field("Storm when behind by more than (%)", '<input id="spStorm" type="number" min="0" max="100" value="' + Math.round((st.storm_behind || 0.15) * 100) + '">') + "</div>" +
+        '<button id="spSetSave" class="btn2 small">Save settings</button></details>';
+    } else if (!a && !SP.creating) {
+      h += '<p class="hint">No active sprint. Make one with “New sprint”, or make a closed sprint active again.</p>';
+    }
+    h += '<p class="hint">Stored on this Mac only (sprints.json). Scores are for the whole team: no names on screen.</p>';
+    const keys = [["toggle", "Show / hide"], ["show", "Show (the road draws itself)"], ["hide", "Hide"], ["checkin", "Check-in moment"], ["next", "Next story"],
+      ["celebrate", "Celebrate"], ["gallery", "Gallery of sprints"], ["fullscreen", "Full screen / beside you"], ["mode", "Burndown / burnup"], ["save", "Save today's check-in (from the stories)"]];
+    h += '<details class="sp-settings"><summary>Stream Deck keys</summary><p class="hint" style="margin-top:0">Stream Deck: System → Website, “Access in background” on. Icons are in the stream-deck-icons folder (sprint-….png).</p>' +
+      keys.map(([k, t]) => '<div class="sp-key"><span>' + esc(t) + "</span><code>http://127.0.0.1:" + (S.port || 8765) + "/sprint/" + k + "</code></div>").join("") + "</details>";
+    body.innerHTML = h;
+    bindSprints(body, cur);
+  }
+
+  function bindSprints(body, cur) {
+    const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
+    const rerender = () => { sideKey = ""; renderSide(true); };
+    const details = () => ({ name: $("spName").value, goal: $("spGoal").value, start: $("spStart").value, end: $("spEnd").value, committed: $("spCommitted").value });
+    on("spSel", "change", (e) => { SP.sel = e.target.value; SP.creating = false; SP.err = ""; SP.msg = ""; rerender(); });
+    on("spNew", "click", () => { SP.creating = true; SP.err = ""; SP.msg = ""; rerender(); });
+    on("spNewCancel", "click", () => { SP.creating = false; rerender(); });
+    on("spCreate", "click", async () => {
+      const v = details();
+      if (!v.start || !v.end) { SP.err = "Choose a start and an end date."; rerender(); return; }
+      const j = await spPost("create", v);
+      if (j.ok) { SP.creating = false; SP.sel = j.id; SP.msg = "Sprint created. It is the active sprint now."; }
+      rerender();
+    });
+    on("spSave", "click", async () => { const j = await spPost("update", Object.assign({ id: cur.id }, details())); if (j.ok) SP.msg = "Saved."; rerender(); });
+    on("spClose", "click", () => askConfirm("Close this sprint?", "It moves to the gallery of closed sprints. You can make it active again later.", "Close sprint", async () => {
+      const j = await spPost("close", { id: cur.id }); if (j.ok) SP.msg = "Sprint closed. It is in the gallery now."; rerender(); }));
+    on("spActivate", "click", async () => { const j = await spPost("activate", { id: cur.id }); if (j.ok) SP.msg = "This is the active sprint now."; rerender(); });
+    on("spDelete", "click", () => askConfirm("Delete this sprint?", "“" + cur.name + "” and its check-ins are removed for good.", "Delete", async () => {
+      await spPost("delete", { id: cur.id }); SP.sel = null; rerender(); }));
+    body.querySelectorAll("[data-sptab]").forEach((b) => b.addEventListener("click", () => { SP.tab = b.dataset.sptab; store.set("sprintTab", SP.tab); SP.result = null; SP.err = ""; rerender(); }));
+    on("spText", "input", (e) => { SP.text = e.target.value; });
+    on("spRead", "click", () => readImport(false));
+    on("spFile", "change", (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { SP.file = String(r.result || ""); SP.result = null; readImport(false); };
+      r.onerror = () => { SP.err = "That file could not be read."; rerender(); };
+      r.readAsText(f);
+    });
+    body.querySelectorAll("[data-map]").forEach((s) => s.addEventListener("change", () => { SP.mapping[s.dataset.map] = s.value; }));
+    on("spMapGo", "click", () => {
+      body.querySelectorAll("[data-map]").forEach((s) => { SP.mapping[s.dataset.map] = s.value; });
+      if (!SP.mapping.key || !SP.mapping.points) { SP.err = "Choose the columns for the issue key and the story points."; rerender(); return; }
+      readImport(false);
+    });
+    on("spOnly", "change", (e) => { SP.sprintName = e.target.value; readImport(false); });
+    on("spReplace", "change", (e) => { SP.replace = e.target.checked; readImport(false); });
+    on("spApply", "click", () => readImport(true));
+    on("spCancel", "click", () => { SP.result = null; rerender(); });
+    on("spManual", "click", async () => {
+      const done = $("spDone").value, rem = $("spRem").value, scope = $("spScope").value;
+      if (done === "" && rem === "") { SP.err = "Type the points done, or the points remaining."; rerender(); return; }
+      const j = await spPost("checkin", { done, remaining: done === "" ? rem : "", scope });
+      if (j.ok) SP.msg = "Check-in saved for " + j.checkin.date + ": " + nfmt(j.checkin.done) + " done, " + nfmt(j.checkin.remaining) + " to go.";
+      rerender();
+    });
+    on("spCheckin", "click", async () => {
+      const j = await spPost("checkin", {});
+      if (j.ok) SP.msg = "Check-in saved: " + nfmt(j.checkin.done) + " done, " + j.checkin.closed.length + " stories closed since the last one.";
+      rerender();
+    });
+    body.querySelectorAll("[data-spa]").forEach((b) => b.addEventListener("click", () => spAction(b.dataset.spa)));
+    body.querySelectorAll("[data-spmode]").forEach((b) => b.addEventListener("click", async () => { await spPost("settings", { mode: b.dataset.spmode }); rerender(); }));
+    on("spSetSave", "click", async () => {
+      const j = await spPost("settings", { doneStatuses: $("spDoneList").value, cloudy: $("spCloudy").value, storm: $("spStorm").value });
+      if (j.ok) SP.msg = "Settings saved."; rerender();
+    });
+  }
 
   // ---------------------------------------------------------------- bottom bar
   let camKey = "";
@@ -644,7 +905,7 @@
   }
 
   function activeMoment(scenes, idx) {
-    const order = ["choice", "poll", "quiz", "rating", "guess", "wheel", "words", "map"];
+    const order = ["choice", "poll", "quiz", "rating", "guess", "wheel", "words", "map", "sprint"];
     const cur = scenes[idx];
     if (cur) { const m = mainOf(cur); if (order.includes(m) && S[m] && S[m].on) return m; }
     return order.find((m) => S[m] && S[m].on) || null;
@@ -692,6 +953,17 @@
       const top = d.top || [], mx = top.length ? top[0].count : 1;
       h = head("Word cloud", d.people + " people · " + d.words + " words") + '<div class="q">' + esc(d.question) + "</div>" + top.slice(0, 6).map((t) => row(t.word, t.count, Math.round(t.count / mx * 100))).join("") +
         '<div class="m-actions"><button class="btn2" data-act="/effect/words/next">Next question</button><button class="btn2" data-act="/effect/words/reset">Empty the cloud</button></div>';
+    } else if (m === "sprint") {
+      const a = d.active || {}, n = a.now || {}, w = WEATHER[a.weather] || WEATHER.sunny;
+      h = head("Road to success", a.name || "") + '<div class="sp-stats"><div><small>Done</small><b>' + nfmt(n.done) + "</b></div><div><small>Remaining</small><b>" + nfmt(n.remaining) +
+        "</b></div><div><small>Days left</small><b>" + (n.daysLeft || 0) + '</b></div><div><small>Weather</small><b class="sp-w">' + wIcon(a.weather, 26) + "</b></div></div>" +
+        '<div class="q">' + esc((a.forecast || {}).message || "") + "</div>" +
+        '<div class="m-actions"><button class="btn2 amber" data-act="/sprint/checkin">Check-in</button><button class="btn2" data-act="/sprint/next">' +
+        (d.step ? (d.step.finished ? "Next: done" : "Next story (" + d.step.at + "/" + d.step.of + ")") : "Next story") +
+        '</button><button class="btn2" data-act="/sprint/celebrate">Celebrate</button><button class="btn2" data-act="/sprint/gallery">' + (d.view === "gallery" ? "Back to the road" : "Gallery") +
+        '</button><button class="btn2" data-act="/sprint/fullscreen">' + (d.full ? "Beside me" : "Full screen") + '</button><button class="btn2" data-act="/sprint/mode">' +
+        ((d.settings || {}).mode === "burnup" ? "Burndown" : "Burnup") + "</button></div>";
+      void w;
     } else if (m === "map") {
       const top = d.top || [], mx = top.length ? top[0].count : 1;
       h = head("Live map", d.people + " people · " + d.places + " places") + top.slice(0, 6).map((t) => row(t.name, t.count, Math.round(t.count / mx * 100))).join("") +

@@ -96,6 +96,14 @@ effects:
     label: "Poll"
     accent_colour: "#3FE0D0"
 
+  sprint:                  # Road to success: the team's sprint as a road trip (data in the Sprints panel)
+    team_name: "Team"      # on the team's avatar; never a person's name
+    fullscreen: false      # true: full screen instead of beside you
+    camera_shift: 0.7      # how far you move aside (0 = not at all)
+    ahead_colour: "#4BD38A"     # the team when on or ahead of the plan
+    behind_colour: "#F5A55A"    # the team when behind
+    accent_colour: "#3FE0D0"
+
   quiz:                    # Quiz: people type A, B, C or D; press "reveal" for the right answer
     prompt: "Type A, B, C or D in the chat"   # e.g. "Typ A, B, C of D in de chat"
     right_label: "Right"   # e.g. "Goed"

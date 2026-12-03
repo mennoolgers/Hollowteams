@@ -16,6 +16,8 @@ Stream Deck uses:
   /chat/hide              hide the question on screen (and deselect it)
   /chat/latest            show the newest chat message on screen
   /chat/question          show the newest chat message with a question mark
+  /sprint/<action>        Road to success: toggle, show, hide, checkin, next, celebrate, mode,
+                          fullscreen, gallery, save (save today's check-in from the stories)
 
 The control window also uses /api/... addresses. The ones that change your camera
 or output only answer the window itself (they need a special header that other
@@ -121,12 +123,15 @@ def start_server(controller, port: int, remote: bool = False):
             except (BrokenPipeError, ConnectionResetError, OSError):
                 pass
 
-        def _body(self):
+        def _body(self, limit=65536):
             length = int(self.headers.get("Content-Length") or 0)
             if not length:
                 return {}
+            if length > limit:
+                self.rfile.read(length)                       # too big: read it away, and refuse it
+                return {"_too_big": True}
             try:
-                return json.loads(self.rfile.read(min(length, 65536)) or b"{}")
+                return json.loads(self.rfile.read(length) or b"{}")
             except ValueError:
                 return {}
 
@@ -187,6 +192,9 @@ def start_server(controller, port: int, remote: bool = False):
                 return self._json(200 if ok else 409, {"ok": ok})
             if parts[0] == "timeline" and len(parts) == 2:
                 return self._timeline(parts[1], options)
+            if parts[0] == "sprint" and len(parts) == 2:          # Stream Deck: /sprint/checkin and the like
+                result = controller.sprint_action(parts[1].lower(), options)
+                return self._json(200 if result.get("ok") else 409, result)
             if parts[0] == "api":
                 return self._api(parts[1:], options)
             return self._json(404, {"ok": False, "error": "unknown address"})
@@ -246,7 +254,18 @@ def start_server(controller, port: int, remote: bool = False):
             # Everything below changes things: only for the SurplyLive window itself.
             if self.command != "POST" or self.headers.get("X-SurplyLive") != "1":
                 return self._json(403, {"ok": False, "error": "only the SurplyLive window can do this"})
-            body = self._body()
+            body = self._body(8 * 1024 * 1024 if parts == ["sprints", "import"] else 65536)
+            if body.get("_too_big"):
+                return self._json(413, {"ok": False, "error": "That is too big to read (over 8 MB)."})
+            if parts[:1] == ["sprints"] and len(parts) == 2:
+                if parts[1] == "action":
+                    result = controller.sprint_action(str(body.get("action", "")), body.get("options") or {})
+                    return self._json(200 if result.get("ok") else 409, result)
+                try:
+                    result = controller.sprint_api(parts[1], body)
+                except (KeyError, ValueError, TypeError) as exc:
+                    return self._json(400, {"ok": False, "error": str(exc).strip("'") or "That did not work."})
+                return self._json(200, {"ok": True, **result})
             if parts == ["live"]:
                 controller.set_live(bool(body.get("on")))
             elif parts == ["camera"]:

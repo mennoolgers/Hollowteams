@@ -15,10 +15,11 @@ from settings import CONFIG_FILE, HERE, load_config, load_state, save_state
 from recorder import Recorder
 from runclock import RunClock
 from session import SessionLog
+from sprints import SprintStore
 from timeline import Timelines
 from web import start_server
 
-VERSION = "5.1"
+VERSION = "5.2"
 
 
 def local_ip() -> str:
@@ -78,6 +79,9 @@ class Controller:
         self._apply_saved_slide_choices()
         if "map" in self.effects.effects and self.state.get("map_area"):
             self.effects.command("map", "choose", {"name": self.state["map_area"]})
+        self.sprints = SprintStore()        # the team's sprints (sprints.json), for the Road to success
+        self._sprint_day = None
+        self.push_sprint()
         self.timelines = Timelines(self.effects, self.state)
         self.clock = RunClock(self)          # the session clock: plan against the real time
         self.answered = set()               # chat questions you marked as answered
@@ -321,6 +325,8 @@ class Controller:
                 if people != last_people:
                     last_people = people
                     self.effects.command("people", "count", {"n": people[0], "source": people[1]})
+            if self._sprint_day != self.sprints.today():     # a new day: days left, weather and forecast change
+                self.push_sprint()
             if self.waiting_for_permission:
                 self.permission = cameras.camera_permission()
                 if self.permission == "granted" and self.camera_name:
@@ -487,6 +493,97 @@ class Controller:
                 "last": self.last_recording, "file": rec.path.name if rec.recording and rec.path else None}
 
     # ---- Settings page --------------------------------------------------------------
+    # ---- sprints (Road to success) ---------------------------------------------------------------
+    def push_sprint(self):
+        """Hand the latest sprint numbers to the scene."""
+        self._sprint_day = self.sprints.today()
+        if "sprint" in self.effects.effects:
+            try:
+                self.effects.command("sprint", "data", {"payload": self.sprints.scene()})
+            except Exception as exc:  # noqa: BLE001 - a broken sprints file must never stop the show
+                print("sprints:", exc, flush=True)
+
+    SPRINT_ACTIONS = ("toggle", "show", "hide", "checkin", "next", "celebrate", "mode", "fullscreen", "gallery", "save")
+
+    def sprint_action(self, action: str, options=None) -> dict:
+        """The Stream Deck keys and the buttons in the window. Short answers, for the Stream Deck."""
+        options = options or {}
+        if "sprint" not in self.effects.effects:
+            return {"ok": False, "error": "the Road to success effect is missing"}
+        if action == "mode":
+            mode = "burnup" if self.sprints.settings.get("mode") == "burndown" else "burndown"
+            self.sprints.update_settings(mode=mode)
+            self.push_sprint()
+            return {"ok": True, "mode": mode}
+        if action == "save":
+            try:
+                snap = self.sprints.save_checkin()
+            except (KeyError, ValueError) as exc:
+                return {"ok": False, "error": str(exc).strip("'")}
+            self.push_sprint()
+            return {"ok": True, "saved": snap["date"], "done": snap["done"], "remaining": snap["remaining"],
+                    "closed": len(snap["closed"])}
+        if action not in self.SPRINT_ACTIONS:
+            return {"ok": False, "error": "unknown sprint action", "actions": list(self.SPRINT_ACTIONS)}
+        self.push_sprint()                                  # the newest numbers first
+        if action == "toggle":
+            self.effects.command("sprint", "press")
+        elif action == "hide":
+            self.effects.command("sprint", "off")
+        else:
+            self.effects.command("sprint", action, options)
+        return {"ok": True, "sprint": action}
+
+    def sprint_api(self, what: str, body: dict) -> dict:
+        """Changes from the Sprints panel. Raises ValueError / KeyError with a plain message."""
+        st = self.sprints
+        num = lambda v: None if v in (None, "") else float(v)        # noqa: E731
+        if what == "create":
+            sprint = st.create(body.get("name") or "Sprint", body.get("goal") or "", body["start"], body["end"],
+                               num(body.get("committed")) or 0)
+            result = {"id": sprint["id"]}
+        elif what == "update":
+            fields = {k: body[k] for k in ("name", "goal", "start", "end", "committed") if k in body}
+            st.update(str(body.get("id")), **fields)
+            result = {}
+        elif what == "activate":
+            st.activate(str(body.get("id")))
+            result = {}
+        elif what == "close":
+            st.close(str(body.get("id")))
+            result = {}
+        elif what == "delete":
+            st.delete(str(body.get("id")))
+            result = {}
+        elif what == "settings":
+            fields = {}
+            if "doneStatuses" in body:
+                fields["done_statuses"] = [x for x in str(body["doneStatuses"]).split(",")]
+            for key, name in (("cloudy", "cloudy_behind"), ("storm", "storm_behind")):
+                if body.get(key) not in (None, ""):
+                    fields[name] = float(body[key]) / 100
+            if body.get("mode"):
+                fields["mode"] = body["mode"]
+            st.update_settings(**fields)
+            result = {}
+        elif what == "import":
+            mapping = {k: v for k, v in (body.get("mapping") or {}).items() if v}
+            result = st.import_stories(str(body.get("text") or ""), mapping=mapping or None,
+                                       sprint_name=body.get("sprintName") or None, replace=bool(body.get("replace")),
+                                       dry_run=bool(body.get("dryRun")))
+            result = {k: v for k, v in result.items() if k not in ("stories", "ok")}   # "ok" is about the reply
+            result["count"] = result.get("imported", 0)
+        elif what == "checkin":
+            manual = body.get("done") not in (None, "") or body.get("remaining") not in (None, "")
+            snap = st.save_checkin(done=num(body.get("done")) if manual else None,
+                                   remaining=num(body.get("remaining")) if manual and body.get("done") in (None, "") else None,
+                                   scope=num(body.get("scope")))
+            result = {"checkin": snap}
+        else:
+            raise KeyError("unknown sprint action")
+        self.push_sprint()
+        return result
+
     def apply_settings(self, changed: list) -> list:
         """After the Settings page saved config.yaml: use the new settings. Returns the parts
         that only take effect after a restart (video size, camera, port, chat)."""
@@ -622,6 +719,8 @@ class Controller:
                     self.state["map_area"] = area
                     save_state(self.state)
                 self._map_seen = area
+        if "sprint" in fx:
+            data["sprint"] = {**fx["sprint"].summary(), **self.sprints.overview()}
         data["timeline"] = self.timelines.summary()
         fx_highlight = fx.get("highlight")
         if fx_highlight is not None and not fx_highlight.is_on() and self.highlighted is not None \
@@ -659,6 +758,8 @@ class Controller:
             scene["quiz"] = {"n": fx["quiz"].index + 1}
         if "rating" in fx:
             scene["rating"] = {"question": fx["rating"].question, "again": False}
+        if "sprint" in fx:
+            scene["sprint"] = {"full": fx["sprint"].full, "moment": "gallery" if fx["sprint"].view == "gallery" else ""}
         return self.timelines.clean_scene(scene)
 
     def open_path(self, what):

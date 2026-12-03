@@ -54,7 +54,7 @@ class EffectsManager:
                  "scene": bool(getattr(self.effects[n], "scene_option", True))} for n in self.button_order()]
 
     def button_order(self) -> list:
-        preferred = ["slides", "choice", "poll", "quiz", "rating", "map", "words", "guess", "wheel", "countdown", "logo", "people", "brb", "preshow"]
+        preferred = ["slides", "choice", "poll", "quiz", "rating", "map", "words", "guess", "wheel", "sprint", "countdown", "logo", "people", "brb", "preshow"]
         return [n for n in preferred if n in self.effects] + \
                sorted(n for n in self.effects if n not in preferred)
 
@@ -188,6 +188,16 @@ class EffectsManager:
                         fx.handle("question", now, {"text": question})
                     if not fx.is_on():
                         fx.set(True, now, {})
+                elif name == "sprint":
+                    cfg = scene.get("sprint") or {}
+                    fx.full = bool(cfg.get("full"))
+                    view = "gallery" if cfg.get("moment") == "gallery" else "road"
+                    if not fx.is_on():
+                        fx.set(True, now, {"view": view})
+                    elif fx.view != view:
+                        fx.handle("gallery", now, {})
+                    if cfg.get("moment") == "checkin":
+                        fx.handle("checkin", now, {})
                 elif name == "map":
                     area = (scene.get("map") or {}).get("area")
                     if area:

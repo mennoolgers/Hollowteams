@@ -24,7 +24,7 @@ FOLDER = HERE / "timelines"
 
 # How long a scene takes when you have not set it yourself (minutes), by what it shows.
 DEFAULT_MINUTES = {"preshow": 5, "slides": 10, "brb": 5, "poll": 3, "choice": 3, "quiz": 4, "rating": 3, "map": 3,
-                   "words": 3, "guess": 4, "wheel": 2, "countdown": 5}
+                   "words": 3, "guess": 4, "wheel": 2, "countdown": 5, "sprint": 5}
 OVERLAYS = ("logo", "people", "countdown")
 
 
@@ -161,6 +161,9 @@ class Timelines:
         options = [str(o).strip()[:60] for o in (choice.get("options") or []) if str(o).strip()][:8]
         out["choice"] = {"question": str(choice.get("question") or "").strip()[:200], "options": options,
                          "multi": bool(choice.get("multi"))}
+        sprint = scene.get("sprint") or {}
+        moment = str(sprint.get("moment") or "")
+        out["sprint"] = {"full": bool(sprint.get("full")), "moment": moment if moment in ("checkin", "gallery") else ""}
         # timing: planned minutes, and whether the scene moves on by itself when its time is up
         main = main_effect(out)
         default = out["countdown"]["minutes"] if main == "countdown" else DEFAULT_MINUTES.get(main, 3)

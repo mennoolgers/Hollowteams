@@ -104,6 +104,79 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Sprints: the Road to success (version 5.2)
+
+Make sprint reviews and check-ins feel like a team game. The sprint becomes a road trip: the road
+follows the ideal line from **Sprint start** to a finish flag with your sprint goal, with a
+checkpoint every week. Your team drives along it as one avatar: **green** when you are on or ahead
+of the plan, **amber** when behind. A dotted line shows where the current pace leads ("At this pace
+we finish 2 days early" or "We need 6 more points per week to make it"), the weather in the corner
+tells the mood (**sunny** on track, **cloudy** a little behind, **storm** more than 15% behind), and
+three big numbers say the rest: done, remaining, days left.
+
+**Team level only.** No points per person, no leaderboards, no names of people on screen. Columns
+such as Assignee or Reporter are never read or stored.
+
+**No Jira connection needed** (no admin rights, no API). Everything is kept in `sprints.json` in the
+SurplyLive folder, on this Mac only; updates keep it.
+
+### The Sprints panel (Edit, left rail → Sprints)
+* **Sprints:** make a new sprint (name, goal, start, end, committed points). One sprint is active;
+  closed sprints stay for the gallery. A demo sprint (with three finished ones) is there to try it.
+* **Now:** total, done, remaining, days left, the weather, the forecast and a small chart.
+* **Update data**, three ways:
+  * **Paste:** copy the rows from a Jira list or a spreadsheet (with the header line), paste, press
+    *Read the rows*. You see how many stories are new or changed, which closed since the last
+    check-in, and which rows could not be read (and why). Then *Import*.
+  * **CSV file:** Jira → Filters → your sprint → Export → CSV. Any columns are fine.
+  * **Manual:** just type the points done (or remaining) for today. Works fully on its own.
+* Column names are recognised in many forms (Issue key / Key, Summary, Status, Resolved, Sprint,
+  Story Points / Story point estimate / Custom field (Story Points)). If a needed column is not
+  found, SurplyLive asks which one it is and remembers that. Dates like `03/Dec/26 2:15 PM`,
+  `2026-12-03` and `3-12-2026` all work.
+* A story counts as done when it has a resolved date, or its status is in your done list (Settings
+  in the panel; Done, Closed, Resolved to start with). Importing again updates stories by their key,
+  never twice. *This is the full sprint list* removes stories that are no longer in it.
+* **Save check-in** stores today's numbers (one per day). The road and the forecast use these.
+* **On screen:** Show, Check-in, Next story, Celebrate, Gallery, Full screen, and Burndown / Burnup
+  (burnup also shows an honest scope line, so you see when work was added).
+
+### The moments
+* **Reveal:** the road draws itself, then the team drives to where it is now.
+* **Check-in:** the stories closed since the last check-in appear as cards and fly to the team, one
+  by one; with each card the line drops and the team moves on. Without stories (manual numbers)
+  the team drives from the last check-in to today.
+* **Next story:** the same, one story per press, so you can talk about each one.
+* **Celebrate:** confetti and the goal banner. Also by itself when the goal is reached, or when the
+  team moves from behind to ahead of the plan.
+* **Gallery:** the last closed sprints side by side as small roads, with team records (Most points,
+  Fastest finish, Steadiest road).
+
+In a session, add **Sprint Road** from + (Moments); in the cue choose *Reveal the road*, *Check-in*
+or *Gallery*, and *Beside you* or *Full screen*.
+
+### Stream Deck
+Website action, "Access in background" on. The icons are in the `stream-deck-icons` folder.
+
+| Key | Website address | Icon |
+|---|---|---|
+| Show / hide | `http://127.0.0.1:8765/sprint/toggle` | `sprint.png` |
+| Show (reveal) | `http://127.0.0.1:8765/sprint/show` | `sprint.png` |
+| Hide | `http://127.0.0.1:8765/sprint/hide` | `sprint.png` |
+| Check-in moment | `http://127.0.0.1:8765/sprint/checkin` | `sprint-checkin.png` |
+| Next story | `http://127.0.0.1:8765/sprint/next` | `sprint-next.png` |
+| Celebrate | `http://127.0.0.1:8765/sprint/celebrate` | `sprint-celebrate.png` |
+| Burndown / burnup | `http://127.0.0.1:8765/sprint/mode` | `sprint-mode.png` |
+| Full screen / beside you | `http://127.0.0.1:8765/sprint/fullscreen` | `sprint-fullscreen.png` |
+| Gallery | `http://127.0.0.1:8765/sprint/gallery` | `sprint-gallery.png` |
+| Save today's check-in (from the stories) | `http://127.0.0.1:8765/sprint/save` | `sprint-save.png` |
+
+Each answers with a short JSON line, for example `{"ok": true, "sprint": "checkin"}`. The same
+list is in the Sprints panel under *Stream Deck keys*.
+
+**Also new:** the confetti of Guess the number is now shared with the sprint celebration. Tests for
+the sprint calculations and the import are in the `tests` folder (`python -m unittest discover tests`).
+
 ## One look for every moment (version 5.1)
 
 The quiz, rating, live map, guessing game and spin wheel now share the look of the new poll card:

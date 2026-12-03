@@ -136,7 +136,8 @@ class Store(unittest.TestCase):
 
     def test_demo_sprint_on_first_start(self):
         st = self.store()
-        self.assertEqual(len(st.sprints()), 1)
+        self.assertEqual(len([s for s in st.sprints() if s["status"] == "active"]), 1)
+        self.assertEqual(len(st.sprints()), 4)                             # with three finished demo sprints
         demo = st.active()
         self.assertEqual(demo["id"], "demo")
         self.assertTrue(demo["stories"])

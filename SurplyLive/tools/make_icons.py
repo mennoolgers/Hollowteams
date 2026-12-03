@@ -354,6 +354,58 @@ def main():
             d.rectangle((105 * k, 13 * k, 119 * k, 21 * k), fill=(26, 18, 6))
         label(img, text, white); finish(img, name)
 
+    # Road to success (sprints): a road along the ideal line to a chequered flag, the team as a dot
+    green, amber_c = (75, 211, 138), (245, 165, 90)
+    for name, text in (("sprint", "Sprint road"), ("sprint-checkin", "Check-in"), ("sprint-next", "Next story"),
+                       ("sprint-celebrate", "Celebrate"), ("sprint-gallery", "Gallery"), ("sprint-mode", "Burn up/down"),
+                       ("sprint-fullscreen", "Full screen"), ("sprint-save", "Save check-in")):
+        img = glow_spot(base(c), (30, 14, 114, 98), green, alpha=55)
+        d = ImageDraw.Draw(img)
+        if name == "sprint-gallery":                              # three small roads side by side
+            for i, x in enumerate((20, 56, 92)):
+                d.rounded_rectangle((x * k, 22 * k, (x + 32) * k, 96 * k), 7 * k, outline=white, width=2 * k)
+                d.line(((x + 6) * k, 34 * k, (x + 26) * k, 84 * k), fill=(34, 42, 54), width=8 * k)
+                d.line(((x + 6) * k, (38 + 4 * i) * k, (x + 26) * k, 84 * k), fill=green if i != 1 else amber_c, width=3 * k)
+            d.rounded_rectangle((60 * k, 8 * k, 84 * k, 20 * k), 6 * k, fill=gold)
+        else:
+            d.line((22 * k, 26 * k, 112 * k, 90 * k), fill=(34, 42, 54), width=18 * k)
+            for t in (0.12, 0.34, 0.56, 0.78):                    # the dashed middle line
+                x0, y0 = 22 + 90 * t, 26 + 64 * t
+                d.line((x0 * k, y0 * k, (x0 + 9) * k, (y0 + 6.4) * k), fill=white, width=2 * k)
+            d.line((112 * k, 90 * k, 112 * k, 58 * k), fill=white, width=3 * k)   # the finish flag
+            for cx in range(3):
+                for cy in range(2):
+                    d.rectangle(((112 + cx * 7) * k, (58 + cy * 7) * k, (119 + cx * 7) * k, (65 + cy * 7) * k),
+                                fill=white if (cx + cy) % 2 == 0 else (20, 24, 30))
+            dot = green if name != "sprint-mode" else amber_c
+            d.ellipse((42 * k, 30 * k, 64 * k, 52 * k), fill=dot, outline=white, width=3 * k)
+            if name in ("sprint-checkin", "sprint-next"):        # a story card flying to the team
+                d.rounded_rectangle((68 * k, 10 * k, 124 * k, 38 * k), 7 * k, fill=(*rgb(c["deep"]), 255), outline=(63, 224, 208), width=2 * k)
+                d.rounded_rectangle((100 * k, 17 * k, 120 * k, 31 * k), 7 * k, fill=gold)
+                d.text((110 * k, 24 * k), "+5", font=font(9, "Bold"), fill=(40, 26, 4), anchor="mm")
+                d.line((76 * k, 20 * k, 94 * k, 20 * k), fill=(63, 224, 208), width=2 * k)
+                d.line((76 * k, 28 * k, 90 * k, 28 * k), fill=white, width=2 * k)
+                if name == "sprint-next":
+                    d.line((16 * k, 70 * k, 26 * k, 80 * k, 16 * k, 90 * k), fill=gold, width=5 * k, joint="curve")
+            elif name == "sprint-celebrate":
+                rnd = random.Random(7)
+                for _ in range(16):
+                    x, y = rnd.randint(16, 128), rnd.randint(8, 60)
+                    col = rnd.choice([gold, coral, (111, 168, 220), (143, 211, 200), white])
+                    d.rectangle((x * k, y * k, (x + 5) * k, (y + 8) * k), fill=col)
+            elif name == "sprint-mode":                           # down and up arrows
+                d.line((18 * k, 62 * k, 18 * k, 92 * k), fill=white, width=4 * k)
+                d.polygon([(11 * k, 86 * k), (25 * k, 86 * k), (18 * k, 97 * k)], fill=white)
+                d.line((32 * k, 66 * k, 32 * k, 96 * k), fill=gold, width=4 * k)
+                d.polygon([(25 * k, 71 * k), (39 * k, 71 * k), (32 * k, 60 * k)], fill=gold)
+            elif name == "sprint-fullscreen":
+                for (x, y, dx, dy) in ((10, 8, 1, 1), (134, 8, -1, 1), (10, 102, 1, -1), (134, 102, -1, -1)):
+                    d.line([(x * k, (y + 14 * dy) * k), (x * k, y * k), ((x + 14 * dx) * k, y * k)], fill=gold, width=5 * k, joint="curve")
+            elif name == "sprint-save":
+                d.ellipse((84 * k, 8 * k, 124 * k, 48 * k), fill=green)
+                d.line((94 * k, 28 * k, 102 * k, 36 * k, 116 * k, 20 * k), fill=white, width=5 * k, joint="curve")
+        label(img, text, white); finish(img, name)
+
     # Live map: a pin on a little map with dots; Reset shows a circular arrow
     for name, text in (("map", "Map"), ("map-reset", "Reset map"), ("map-europe", "Europe"),
                        ("map-world", "World"), ("map-netherlands", "Netherlands")):

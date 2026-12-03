@@ -24,6 +24,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+from effects._confetti import Confetti
 from effects._glass import accent_of, draw_label, glass_frame, glass_pill
 from effects.poll import colour_for, initials
 from effects.preshow import dfont
@@ -734,28 +735,10 @@ class Guess(Effect):
         blend(frame, turned, x - size / 2, y - size / 2, op)
 
     def _confetti(self, frame, x, y, tw, u, op):
-        if tw > 3.2 or op <= 0.01:
-            return
-        if getattr(self, "_conf_key", None) != self.winner_at:
-            rnd = np.random.default_rng(int((self.winner_at or 0) * 1000) % 100000)
-            n = 70
-            self._conf = {"vx": rnd.uniform(-420, 420, n), "vy": rnd.uniform(-700, -260, n), "w": rnd.uniform(-9, 9, n),
-                          "c": rnd.integers(0, 5, n), "s": rnd.uniform(0.7, 1.3, n)}
-            self._conf_key = self.winner_at
-        c = self._conf
-        cols = [GOLD, (111, 168, 220), (143, 211, 200), CORAL, (255, 255, 255)]
-        g = 900
-        for i in range(len(c["vx"])):
-            px = x + c["vx"][i] * u * tw
-            py = y + (c["vy"][i] * tw + 0.5 * g * tw * tw) * u
-            if py > self.H or px < 0 or px > self.W:
-                continue
-            a = c["w"][i] * tw
-            w, h = 5 * u * c["s"][i], 9 * u * c["s"][i]
-            ca, sa = math.cos(a), math.sin(a)
-            pts = np.array([[px + dx * ca - dy * sa, py + dx * sa + dy * ca] for dx, dy in
-                            ((-w, -h), (w, -h), (w, h), (-w, h))], np.int32)
-            cv2.fillPoly(frame, [pts], cols[int(c["c"][i])], cv2.LINE_AA)
+        if not hasattr(self, "_conf"):
+            self._conf = Confetti()
+        self._conf.burst(self.winner_at or 0)
+        self._conf.draw(frame, x, y, tw, u, op)
 
     def _big_card(self, g):
         u = self.u * self.scale

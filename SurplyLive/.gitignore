@@ -19,5 +19,6 @@ people_probe.txt
 ratings.json
 sprints.json
 sprints.json.tmp
+sprints.broken.json
 recordings/
 summaries/

@@ -224,6 +224,121 @@ def fmt(n):
 
 
 # ---------------------------------------------------------------- storage
+# ---------------------------------------------------------------- what the Road to success scene draws
+def workday_index(sprint, day):
+    """The position of `day` on the road: 0 on the first working day, a weekend counts as Friday."""
+    days = working_days(sprint["start"], sprint["end"])
+    if not days:
+        return 0
+    n = sum(1 for d in days if d <= to_date(day)) - 1
+    return max(0, min(len(days) - 1, n))
+
+
+def _point(sprint, day, done, remaining, scope):
+    return {"i": workday_index(sprint, day), "date": to_date(day).isoformat(), "done": round(float(done), 2),
+            "remaining": round(float(remaining), 2), "scope": round(float(scope), 2),
+            "ideal": round(ideal_remaining(sprint, day), 2)}
+
+
+def checkin_moment(sprint, today, settings=None):
+    """The check-in moment: from the last check-in before today (or the sprint start) to now, with
+    the stories closed in between as cards, and whether to celebrate at the end."""
+    today = to_date(today)
+    now = current(sprint, today, settings)
+    earlier = [c for c in sprint.get("checkins") or [] if to_date(c["date"]) < today]
+    committed = float(sprint.get("committed") or 0)
+    if earlier:
+        c = earlier[-1]
+        frm = _point(sprint, c["date"], c["done"], c["remaining"], c["scope"])
+    else:
+        frm = _point(sprint, sprint["start"], 0, committed, committed)
+    to = _point(sprint, min(today, to_date(sprint["end"])), now["done"], now["remaining"], now["scope"])
+    counted = set()
+    for c in earlier:
+        counted.update(c.get("closed") or [])
+    calc = from_stories(sprint, today, settings)
+    stories = sprint.get("stories") or {}
+    keys = [k for k in (calc[2] if calc else []) if k not in counted]
+    keys.sort(key=lambda k: (stories[k].get("resolved") or "9999", k))
+    cards = [{"key": k, "title": stories[k].get("title") or k, "points": float(stories[k].get("points") or 0)}
+             for k in keys]
+    behind_before = frm["remaining"] > frm["ideal"] + 1e-6
+    ahead_now = to["remaining"] <= to["ideal"] + 1e-6
+    reached = to["remaining"] <= 0 < frm["remaining"]
+    return {"from": frm, "to": to, "cards": cards, "celebrate": bool(reached or (behind_before and ahead_now)),
+            "reached": bool(to["remaining"] <= 0 and to["scope"] > 0)}
+
+
+def sprint_result(sprint, settings=None):
+    """How a (closed) sprint ended: points done, how many working days early it finished, and how
+    close it stayed to the ideal line (for the gallery's team records)."""
+    end = to_date(sprint["end"])
+    line = actual_line(sprint, end, settings)
+    final = current(sprint, end, settings)
+    committed = float(sprint.get("committed") or 0) or final["scope"] or 1.0
+    finished = next((to_date(d) for d, _done, rem, _sc in line if rem <= 0), None)
+    early = workdays_between(finished, end) if finished else None
+    gaps = [abs(rem - ideal_remaining(sprint, d)) / committed for d, _done, rem, _sc in line]
+    return {"done": round(final["done"], 2), "scope": round(final["scope"], 2), "remaining": round(final["remaining"], 2),
+            "early": early, "steadiness": round(sum(gaps) / len(gaps), 4) if gaps else None}
+
+
+def mini_road(sprint, settings=None):
+    """A small road for the gallery: the ideal line and the actual points, as (workday index, remaining)."""
+    days = working_days(sprint["start"], sprint["end"])
+    pts = {}
+    for d, _done, rem, _sc in actual_line(sprint, to_date(sprint["end"]), settings):
+        pts[workday_index(sprint, d)] = rem
+    return {"n": len(days), "committed": float(sprint.get("committed") or 0),
+            "actual": sorted(pts.items())}
+
+
+def gallery(sprints_list, settings=None, limit=4):
+    """The latest closed sprints (oldest first) with their results and the team records:
+    most points, earliest finish, steadiest road."""
+    closed = sorted((s for s in sprints_list if s.get("status") == "closed"), key=lambda s: s["end"])[-limit:]
+    tiles = []
+    for s in closed:
+        r = sprint_result(s, settings)
+        tiles.append({"id": s["id"], "name": s["name"], "goal": s.get("goal") or "",
+                      "committed": float(s.get("committed") or 0), **r, "road": mini_road(s, settings), "badges": []})
+    if tiles:
+        best = max(tiles, key=lambda t: t["done"])
+        if best["done"] > 0:
+            best["badges"].append("Most points")
+        early = [t for t in tiles if t["early"] is not None]
+        if early:
+            max(early, key=lambda t: (t["early"], t["done"]))["badges"].append("Fastest finish")
+        steady = [t for t in tiles if t["steadiness"] is not None]
+        if len(steady) > 1:
+            min(steady, key=lambda t: t["steadiness"])["badges"].append("Steadiest road")
+    return tiles
+
+
+def scene_data(sprint, today, settings=None, sprints_list=()):
+    """Everything the Road to success scene needs, in one small package (no names of people)."""
+    settings = settings or {}
+    today = to_date(today)
+    days = working_days(sprint["start"], sprint["end"])
+    n = len(days)
+    committed = float(sprint.get("committed") or 0)
+    actual = {}
+    for d, done, rem, sc in actual_line(sprint, today, settings):
+        actual[workday_index(sprint, d)] = (round(done, 2), round(rem, 2), round(sc, 2))
+    fc = forecast(sprint, today, settings)
+    return {"id": sprint["id"], "name": sprint["name"], "goal": sprint.get("goal") or "",
+            "start": sprint["start"], "end": sprint["end"], "committed": committed,
+            "mode": settings.get("mode", "burndown"), "days": [d.isoformat() for d in days],
+            "ideal": [round(committed * (1 - i / (n - 1)), 2) if n > 1 else 0.0 for i in range(n)],
+            "actual": [[i, *v] for i, v in sorted(actual.items())],
+            "now": current(sprint, today, settings), "today_i": workday_index(sprint, today),
+            "ended": today >= to_date(sprint["end"]), "started": today >= to_date(sprint["start"]),
+            "weather": weather(sprint, today, settings), "forecast": fc,
+            "pace": fc.get("pace") or 0.0,
+            "checkin": checkin_moment(sprint, today, settings),
+            "gallery": gallery(list(sprints_list), settings)}
+
+
 class SprintStore:
     """Sprints in sprints.json: exactly one active sprint, closed sprints kept for history."""
 
@@ -243,9 +358,15 @@ class SprintStore:
             if isinstance(data, dict) and isinstance(data.get("sprints"), list):
                 data["settings"] = {**DEFAULT_SETTINGS, **(data.get("settings") or {})}
                 return data
-        except (OSError, ValueError):
+        except FileNotFoundError:
             pass
-        data = {"sprints": [demo_sprint(self.today())], "settings": dict(DEFAULT_SETTINGS)}
+        except (OSError, ValueError):
+            try:                                              # damaged: keep a copy, never lose the team's history
+                self.path.replace(self.path.with_name("sprints.broken.json"))
+            except OSError:
+                pass
+        data = {"sprints": demo_history(self.today()) + [demo_sprint(self.today())],
+                "settings": dict(DEFAULT_SETTINGS)}
         self._write(data)
         return data
 
@@ -449,6 +570,11 @@ class SprintStore:
                 "checkins": sprint.get("checkins") or [], "stories": len(sprint.get("stories") or {}),
                 "workdays": len(working_days(sprint["start"], sprint["end"]))}
 
+    def scene(self):
+        sprint = self.active()
+        return scene_data(sprint, self.today(), self.settings, self.data["sprints"]) if sprint else \
+            {"none": True, "gallery": gallery(self.data["sprints"], self.settings)}
+
     def overview(self):
         return {"active": self.summary(), "settings": {k: v for k, v in self.settings.items()},
                 "sprints": [{k: s[k] for k in ("id", "name", "goal", "start", "end", "committed", "status", "created")}
@@ -481,3 +607,23 @@ def demo_sprint(today):
         sprint["checkins"].append({"date": first_week_end.isoformat(), "done": done, "remaining": scope - done,
                                    "scope": scope, "closed": keys, "source": "stories"})
     return sprint
+
+
+def demo_history(today):
+    """Three finished demo sprints before the demo sprint, so the gallery has something to show."""
+    today = to_date(today)
+    start = today - timedelta(days=today.weekday()) - timedelta(days=7 if today.weekday() < 2 else 0)
+    plans = [("Demo sprint A", "New website live", 36, [4, 9, 13, 17, 20, 24, 27, 30, 33, 34]),
+             ("Demo sprint B", "First customer webinar", 38, [3, 8, 12, 16, 21, 25, 30, 34, 38, 38]),
+             ("Demo sprint C", "Partner programme", 42, [5, 10, 15, 21, 26, 31, 36, 40, 42, 42])]
+    out = []
+    for k, (name, goal, committed, done_by_day) in enumerate(plans):
+        s = start - timedelta(days=14 * (len(plans) - k))
+        days = working_days(s, s + timedelta(days=11))
+        checkins = [{"date": d.isoformat(), "done": float(v), "remaining": float(committed - v), "scope": float(committed),
+                     "closed": [], "source": "manual"} for d, v in zip(days, done_by_day)]
+        out.append({"id": f"demo-{k + 1}", "name": name, "goal": goal, "start": s.isoformat(),
+                    "end": (s + timedelta(days=11)).isoformat(), "committed": float(committed),
+                    "created": datetime.now().isoformat(timespec="seconds"), "status": "closed",
+                    "stories": {}, "checkins": checkins})
+    return out

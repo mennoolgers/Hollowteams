@@ -21,6 +21,7 @@ EFFECT_TITLES = {
     "countdown": "Countdown", "logo": "Logo", "brb": "Back in a moment", "slides": "Slides", "poll": "Yes / No poll",
     "quiz": "Quiz", "rating": "Rating", "words": "Word cloud", "people": "People in the call",
     "map": "Live map", "preshow": "Pre-show", "highlight": "Chat question", "wheel": "Spin the wheel", "guess": "Guess the number", "choice": "Poll with answer options",
+    "sprint": "Road to success (sprints)",
 }
 CHOICES = {
     "corner": ["top-left", "top-right", "bottom-left", "bottom-right"],
@@ -54,7 +55,9 @@ LABELS = {"fps": "Frames per second", "blur": "Camera blur", "brb": "Back in a m
           "guesses_word": "Word for guesses", "answer_word": "Word over the answer", "closest_word": "Word over the winner",
           "off_by": "Off by ({n} = the difference)", "spot_on": "Spot on", "closed_text": "Guesses closed",
           "nobody_text": "Nobody guessed", "over_text": "Everyone went over",
-          "big_reveal": "Big reveal of the closest", "suspense_text": "Text while waiting for the closest"}
+          "big_reveal": "Big reveal of the closest", "suspense_text": "Text while waiting for the closest",
+          "team_name": "Name on the team's avatar", "fullscreen": "Full screen", "ahead_colour": "Team colour when ahead",
+          "behind_colour": "Team colour when behind"}
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 RETIRED_BLOCKS = ("keyword", "confetti", "glow")      # effects that were removed from SurplyLive
 # Words that YAML could read as on/off or a number when written without quotes
