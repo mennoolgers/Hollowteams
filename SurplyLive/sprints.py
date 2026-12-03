@@ -383,6 +383,57 @@ class SprintStore:
             self._write()
         return snap
 
+    # ---- importing stories (paste or CSV)
+    def import_stories(self, text, sprint_id=None, mapping=None, sprint_name=None, replace=False, dry_run=False):
+        """Read a Jira paste or CSV into the sprint's stories, matched by issue key (re-importing never
+        duplicates). With `mapping` ({field: header}) the chosen columns are used and remembered.
+        `sprint_name` keeps only rows of that sprint; `replace` removes stories that are not in the
+        import (a full sprint list). `dry_run` shows what would happen without saving."""
+        import sprint_import
+        sprint = self.get(sprint_id) if sprint_id else self.active()
+        if sprint is None:
+            raise KeyError("no active sprint")
+        remembered = dict(self.settings.get("mapping") or {})
+        use = {**remembered, **(mapping or {})}
+        result = sprint_import.parse(text, use)
+        if not result["ok"]:
+            return result
+        stories = result["stories"]
+        if sprint_name:
+            stories = {k: v for k, v in stories.items() if v.get("sprint") == sprint_name}
+        old = sprint.get("stories") or {}
+        added = [k for k in stories if k not in old]
+        changed = [k for k in stories if k in old and any(old[k].get(f) != stories[k][f]
+                                                         for f in ("title", "points", "status", "resolved"))]
+        removed = [k for k in old if k not in stories] if replace else []
+        merged = {} if replace else dict(old)
+        for k, v in stories.items():
+            merged[k] = {f: v[f] for f in ("key", "title", "points", "status", "resolved")}
+        # stories done now that no earlier check-in has counted yet
+        trial = dict(sprint, stories=merged)
+        calc = from_stories(trial, self.today(), self.settings)
+        counted = set()
+        for c in sprint.get("checkins") or []:
+            if to_date(c["date"]) < self.today():
+                counted.update(c.get("closed") or [])
+        newly = [k for k in (calc[2] if calc else []) if k not in counted]
+        result.update(imported=len(stories), added=added, changed=changed, removed=removed,
+                      newly_closed=newly, scope=calc[1] if calc else 0, done=calc[0] if calc else 0,
+                      saved=False)
+        if sprint_name:
+            result["message"] += f", {len(stories)} in {sprint_name}"
+        if dry_run:
+            return result
+        with self.lock:
+            sprint["stories"] = merged
+            if not float(sprint.get("committed") or 0) and calc:
+                sprint["committed"] = calc[1]                 # no commitment typed yet: the imported total
+            if mapping:
+                self.data["settings"]["mapping"] = {**remembered, **{f: h for f, h in mapping.items() if h}}
+            self._write()
+        result["saved"] = True
+        return result
+
     # ---- for the window and the scene
     def summary(self, sprint=None):
         sprint = sprint or self.active()
