@@ -20,7 +20,7 @@ from jira import JiraClient, JiraConfig
 from timeline import Timelines
 from web import start_server
 
-VERSION = "5.5.2"
+VERSION = "5.5.3"
 
 
 def local_ip() -> str:

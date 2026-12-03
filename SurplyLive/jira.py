@@ -262,11 +262,18 @@ class JiraClient:
             if not ok:
                 ok2, detail2 = call(base, f"/rest/api/{api}/serverInfo", style)
                 add(name + ": basic Jira info", ok2, detail2)
+        if any("scope" in x["detail"].lower() for x in steps) and not any(x["ok"] for x in steps if x["step"].endswith(": boards")):
+            add("Conclusion", False, "the token is right, but misses a scope: make a new token with all scopes from the "
+                "README, including read:project:jira, or a classic token without scopes")
         return steps
 
     @staticmethod
     def _http_error(code, message="", scoped=False):
         said = f" (Jira says: {message})" if message else ""
+        if code == 401 and "scope" in message.lower():
+            return JiraError("The token is right, but it misses a permission (scope) Jira needs for this. "
+                             "Scopes cannot be added later: make a new token with all scopes from the README "
+                             "(including read:project:jira), or a classic token without scopes." + said)
         if code == 401:
             return JiraError("Jira did not accept the email and token. Check both (Jira Cloud needs your email "
                              "plus an API token)." + (" For a token with scopes, also check its scopes." if scoped else "") +

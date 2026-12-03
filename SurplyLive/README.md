@@ -140,11 +140,16 @@ token with scopes*, pick **Jira**, and select only these read scopes:
 | Scope | What SurplyLive reads with it |
 |---|---|
 | `read:board-scope:jira-software` | finding your board and its active sprint |
+| `read:project:jira` | Jira also requires this to list boards (missing from the 5.5.1 list) |
 | `read:sprint:jira-software` | the sprint and the stories in it |
 | `read:issue-details:jira` | each story's summary, status, points and dates |
 | `read:jql:jira` | needed by Jira for the list of stories in a sprint |
 | `read:board-scope.admin:jira-software` | which field holds your story points (read-only, despite "admin" in the name) |
 | `read:jira-work` | backup for finding the story points field |
+
+Scopes cannot be added to an existing token: make a new one. If Check the connection says
+"scope does not match", the token is right but misses one of these scopes. A classic token (*Create
+API token*, no scopes) avoids this: it can read what you can read in Jira, and SurplyLive still only reads.
 
 Tokens with scopes only work through api.atlassian.com; SurplyLive finds that route by itself (it
 asks your Jira site for its public cloud id) and remembers it. If *Connect* works but *Get stories*
