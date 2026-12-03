@@ -108,8 +108,10 @@ class JiraConfig:
         if self.persist:
             self.save()
 
-    def update(self, url=None, email=None, token=None, board=None):
+    def update(self, url=None, email=None, token=None, board=None, label=None):
         self._apply(url, email, token, board)
+        if label is not None:                                   # boards without sprints: only this label
+            self.data["label"] = str(label).strip()[:60]
         self.save()
 
     def _apply(self, url, email, token, board):
@@ -142,7 +144,7 @@ class JiraConfig:
         """What the window may see: never the token."""
         d = self.data
         return {"url": d.get("url") or "", "email": d.get("email") or "", "hasToken": bool(d.get("token")),
-                "board": d.get("board") or None, "ready": bool(d.get("url") and d.get("token") and d.get("board"))}
+                "board": d.get("board") or None, "label": d.get("label") or "", "ready": bool(d.get("url") and d.get("token") and d.get("board"))}
 
 
 class JiraClient:
@@ -350,43 +352,71 @@ class JiraClient:
         return {"id": s.get("id"), "name": str(s.get("name") or "Sprint"), "goal": str(s.get("goal") or ""),
                 "start": str(s.get("startDate") or "")[:10], "end": str(s.get("endDate") or "")[:10]}
 
-    def issues(self, sprint_id, points_field):
-        """{key: story} for the sprint, without sub-tasks. Never asks for people."""
+    @staticmethod
+    def _story(it, points_field):
+        """One Jira issue as a SurplyLive story, or None for a sub-task. Never keeps people."""
+        f = it.get("fields") or {}
+        if (f.get("issuetype") or {}).get("subtask"):
+            return None
+        status = f.get("status") or {}
+        pts = f.get(points_field)
+        try:
+            pts = max(0.0, float(pts)) if pts not in (None, "") else 0.0
+        except (TypeError, ValueError):
+            pts = 0.0
+        key = str(it.get("key") or "")[:40]
+        if not key:
+            return None
+        done = (status.get("statusCategory") or {}).get("key") == "done"
+        return {"key": key, "title": str(f.get("summary") or key)[:120], "points": pts,
+                "status": str(status.get("name") or "")[:40], "done": done,
+                # a resolution date only counts while the issue is done (reopened ones lose it)
+                "resolved": str(f.get("resolutiondate") or "")[:10] if done else "",
+                "created": str(f.get("created") or "")[:10]}
+
+    def _pages(self, path, points_field, extra=None):
         fields = ",".join(["summary", "status", "created", "resolutiondate", "issuetype", points_field])
         out, start = {}, 0
         while True:
-            data = self._get(f"/rest/agile/1.0/sprint/{sprint_id}/issue",
-                             {"fields": fields, "startAt": start, "maxResults": 100})
+            data = self._get(path, {"fields": fields, "startAt": start, "maxResults": 100, **(extra or {})})
             items = data.get("issues") or []
             for it in items:
-                f = it.get("fields") or {}
-                if (f.get("issuetype") or {}).get("subtask"):
-                    continue
-                status = f.get("status") or {}
-                pts = f.get(points_field)
-                try:
-                    pts = max(0.0, float(pts)) if pts not in (None, "") else 0.0
-                except (TypeError, ValueError):
-                    pts = 0.0
-                key = str(it.get("key") or "")[:40]
-                if not key:
-                    continue
-                out[key] = {"key": key, "title": str(f.get("summary") or key)[:120], "points": pts,
-                            "status": str(status.get("name") or "")[:40],
-                            "done": (status.get("statusCategory") or {}).get("key") == "done",
-                            # a resolution date only counts while the issue is done (reopened ones lose it)
-                            "resolved": str(f.get("resolutiondate") or "")[:10] if (status.get("statusCategory") or {}).get("key") == "done" else "",
-                            "created": str(f.get("created") or "")[:10]}
+                story = self._story(it, points_field)
+                if story:
+                    out[story["key"]] = story
             start += len(items)
             if not items or start >= int(data.get("total") or 0):
                 break
         return out
 
-    def fetch(self):
-        """The board's active sprint and its stories."""
+    def issues(self, sprint_id, points_field):
+        """{key: story} for the sprint, without sub-tasks. Never asks for people."""
+        return self._pages(f"/rest/agile/1.0/sprint/{sprint_id}/issue", points_field)
+
+    def board_issues(self, board_id, points_field, since, label=""):
+        """For a board without sprints: what is not done yet, plus what was finished since `since`
+        (the start of your SurplyLive sprint). Optionally only stories with one label."""
+        jql = f'(statusCategory != Done OR resolved >= "{since}")'
+        label = "".join(c for c in str(label or "") if c not in '"\\').strip()
+        if label:
+            jql += f' AND labels = "{label}"'
+        return self._pages(f"/rest/agile/1.0/board/{board_id}/issue", points_field, {"jql": jql})
+
+    def fetch(self, since=None):
+        """The board's active sprint and its stories. A board without sprints (Kanban): its stories
+        for your own SurplyLive sprint, from `since` (that sprint's start date); sprint is then None."""
         board = self.cfg.data.get("board") or {}
         if not board.get("id"):
             raise JiraError("Choose your board first.")
-        sprint = self.active_sprint(board["id"])
+        try:
+            sprint = self.active_sprint(board["id"])
+        except JiraError as e:
+            if "support sprints" not in str(e).lower():
+                raise
+            if not since:
+                raise JiraError("This board has no sprints. Make a sprint in SurplyLive first (name, dates and "
+                                "goal), then press Get stories again: the board's stories go into that sprint.")
+            stories = self.board_issues(board["id"], self.points_field(board["id"]), since, self.cfg.data.get("label"))
+            return {"sprint": None, "stories": stories, "board": board}
         stories = self.issues(sprint["id"], self.points_field(board["id"]))
         return {"sprint": sprint, "stories": stories, "board": board}

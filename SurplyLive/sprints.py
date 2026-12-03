@@ -877,6 +877,19 @@ class SprintStore:
         matched by its Jira id: made the first time (name, goal and dates from Jira, the commitment is
         the total at that moment), and made active. Then its stories are replaced by Jira's list."""
         js = fetched["sprint"]
+        if js is None:                                      # a board without sprints: into your own sprint
+            sprint = self.active()
+            if sprint is None:
+                raise ValueError("Make a sprint in SurplyLive first: the board's stories go into it.")
+            with self.lock:
+                sprint["jira_board"] = (fetched.get("board") or {}).get("id")
+                self._write()
+            n = len(fetched["stories"])
+            board = str((fetched.get("board") or {}).get("name") or "the board")
+            result = {"ok": True, "message": f"{n} stor{'y' if n == 1 else 'ies'} from {board} into {sprint['name']}",
+                      "errors": [], "new_sprint": False, "sprint": sprint["name"], "board_mode": True,
+                      "since": sprint["start"]}
+            return self._merge(sprint, fetched["stories"], result, replace=True)
         sprint = next((s for s in self.data["sprints"] if s.get("jira_id") == js["id"]), None)
         start = to_date(js["start"]) if js.get("start") else self.today()
         end = to_date(js["end"]) if js.get("end") else start + timedelta(days=11)

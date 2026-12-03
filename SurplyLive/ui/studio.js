@@ -697,14 +697,17 @@
     }
     h += '<div class="sp-jira"><div><small class="muted">Board</small><b>' + esc(j.board.name) + '</b></div><div class="sp-vbtns"><button id="spJBoards" class="btn2 small">Change board</button>' +
       '<button id="spJEdit" class="btn2 small">Connection</button></div></div>';
+    h += '<div class="sp-row">' + field("Only stories with this label (optional)", '<input id="spJLabel" type="text" value="' + esc(j.label || "") + '" placeholder="For example: sprint-1">') + "</div>" +
+      '<p class="hint" style="margin-top:-4px">Only used for a board without sprints, to keep the backlog out.</p>';
     h += '<label class="sp-check"><input id="spJCheckin" type="checkbox"' + (SP.jCheckin ? " checked" : "") + "> Also save today's check-in</label>";
     h += '<div class="row-btns"><button id="spJFetch" class="btn2 primary"' + (SP.jBusy ? " disabled" : "") + ">" + (SP.jBusy ? "Getting the stories…" : "Get stories from Jira") + "</button></div>";
     const r = SP.jResult;
     if (r) h += '<ul class="sp-sum"><li>' + (r.imported || 0) + " stories</li><li>" + (r.added || []).length + " new</li><li>" + (r.changed || []).length + " changed</li><li>" +
       (r.newly_closed || []).length + " closed since the last check-in</li>" + ((r.removed || []).length ? "<li>" + r.removed.length + " left the sprint</li>" : "") + "</ul>" +
       (r.new_sprint ? '<p class="hint">“' + esc(r.sprint) + "” is new here: it was made from Jira (name, dates and goal) and is the active sprint now. Its commitment is the total at this first fetch.</p>" : "") +
+      (r.board_mode ? '<p class="hint">This board has no sprints, so the stories went into your SurplyLive sprint “' + esc(r.sprint) + "”: everything not done yet, plus what was finished since its start (" + esc(r.since) + "). Name, dates and goal stay as you set them.</p>" : "") +
       (r.checkin ? '<p class="hint">Check-in saved for ' + esc(r.checkin.date) + ".</p>" : "");
-    h += '<p class="hint">Gets the active sprint of this board: key, summary, status, story points, created and resolved dates. Stream Deck: /sprint/jira (add ?checkin=1 to save the check-in too).</p>';
+    h += '<p class="hint">Gets the active sprint of this board (or, for a board without sprints, its stories for your active SurplyLive sprint): key, summary, status, story points, created and resolved dates. Stream Deck: /sprint/jira (add ?checkin=1 to save the check-in too).</p>';
     return h;
   }
 
@@ -944,6 +947,7 @@
       if (j.ok) { SP.jBoards = null; SP.jResult = null; SP.msg = "Board chosen. Press “Get stories from Jira”."; }
       rerender();
     }));
+    on("spJLabel", "change", async (e) => { const j = await jira({ op: "label", label: e.target.value }); if (j.ok) SP.msg = e.target.value.trim() ? "Only stories with label “" + e.target.value.trim() + "”." : "All stories of the board."; rerender(); });
     on("spJCheckin", "change", (e) => { SP.jCheckin = e.target.checked; store.set("jiraCheckin", SP.jCheckin); });
     on("spJFetch", "click", async () => {
       const j = await jira({ op: "fetch", checkin: SP.jCheckin });

@@ -30,8 +30,9 @@ ISSUES = [issue("SL-1", "Login page", 5, "Klaar", "done", "2026-12-01T14:00:00.0
 
 class FakeJira:
     """Answers like Jira Cloud. Records every request."""
-    def __init__(self, status=200, issues=ISSUES, page=2, scoped=False, scoped_auth="Basic"):
+    def __init__(self, status=200, issues=ISSUES, page=2, scoped=False, scoped_auth="Basic", kanban=False):
         self.status, self.issues, self.page, self.requests, self.scoped = status, issues, page, [], scoped
+        self.kanban = kanban
         self.scoped_auth = scoped_auth
 
     def __call__(self, req):
@@ -61,6 +62,13 @@ class FakeJira:
             body = {"values": [{"id": 7, "name": "Team Rocket", "type": "scrum", "location": {"projectKey": "SL"}}]}
         elif p.endswith("/configuration"):
             body = {"estimation": {"type": "field", "field": {"fieldId": "customfield_10016"}}}
+        elif p.endswith("/sprint") and self.kanban:
+            raise urllib.error.HTTPError(req.full_url, 400, "no", {}, io.BytesIO(
+                b'{"errorMessages": ["The board does not support sprints"], "errors": {}}'))
+        elif p == "/rest/agile/1.0/board/7/issue":
+            assert self.kanban
+            start = int(q.get("startAt", 0))
+            body = {"issues": self.issues[start:start + self.page], "total": len(self.issues)}
         elif p.endswith("/sprint"):
             body = {"values": [{"id": 99, "name": "Sprint 14", "goal": "Checkout in one click",
                                 "startDate": "2026-11-30T08:00:00.000Z", "endDate": "2026-12-11T17:00:00.000Z"}]}
@@ -184,7 +192,7 @@ class Importing(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.store = SprintStore(Path(self.dir.name) / "sprints.json", today="2026-12-03")
-        cfg = JiraConfig(Path(self.dir.name) / "jira.json")
+        self.cfg = cfg = JiraConfig(Path(self.dir.name) / "jira.json")
         cfg.update(url="x.atlassian.net", email="me@example.com", token="t", board={"id": 7, "name": "Team"})
         self.client = JiraClient(cfg, FakeJira())
 
@@ -205,6 +213,30 @@ class Importing(unittest.TestCase):
         self.assertEqual(len([x for x in self.store.sprints() if x.get("jira_id") == 99]), 1)
         self.assertEqual(self.store.active()["goal"], "Our own words")      # your own goal is kept
         self.assertEqual(self.store.active()["committed"], 18)
+
+    def test_board_without_sprints(self):
+        fake = FakeJira(kanban=True)
+        with self.assertRaises(JiraError) as e:                         # no SurplyLive sprint yet
+            JiraClient(self.cfg, fake).fetch()
+        self.assertIn("Make a sprint in SurplyLive first", str(e.exception))
+        self.cfg.update(label='sprint-1"')
+        got = JiraClient(self.cfg, fake).fetch(since="2026-11-30")
+        self.assertIsNone(got["sprint"])
+        self.assertEqual(sorted(got["stories"]), ["SL-1", "SL-2", "SL-3", "SL-4"])
+        jql = [dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(r.full_url).query)).get("jql")
+               for r in fake.requests if r.full_url.split("?")[0].endswith("/board/7/issue")][0]
+        self.assertEqual(jql, '(statusCategory != Done OR resolved >= "2026-11-30") AND labels = "sprint-1"')
+        with tempfile.TemporaryDirectory() as d:
+            store = SprintStore(Path(d) / "sprints.json", today="2026-12-03")
+            mine = store.create("Sprint 1", "First release", "2026-11-30", "2026-12-11", 0)
+            res = store.import_jira(got)
+            self.assertTrue(res["board_mode"])
+            s = store.active()
+            self.assertEqual((s["name"], s["goal"], s["start"]), ("Sprint 1", "First release", "2026-11-30"))
+            self.assertEqual(len(s["stories"]), 4)
+            self.assertEqual(s["committed"], 18)
+            self.assertEqual(sum(1 for x in store.data["sprints"] if x.get("jira_board") == 7), 1)
+            self.assertEqual(s["id"], mine["id"])
 
     def test_stories_that_left_the_sprint_are_removed(self):
         self.store.import_jira(self.client.fetch())

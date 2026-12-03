@@ -106,6 +106,12 @@ show the latest question from the chat, show my next selected question, or hide 
 
 ## Jira connection (version 5.5.1)
 
+**Boards without sprints (5.6).** If your Jira board has no sprints yet (Kanban), make the sprint in
+SurplyLive yourself (name, dates, goal) and press *Get stories from Jira*. The board's stories go into
+your active SurplyLive sprint: everything not done yet, plus what was finished since the sprint's
+start date. Name, dates and goal stay yours. To keep the backlog out, fill in *Only stories with this
+label* (for example `sprint-1`) and give the stories of this sprint that label in Jira. Still read only.
+
 **Connection trouble? (5.5.2)** Fill in the Jira tab and press **Check the connection**. SurplyLive tries each step one by one (address, email, token shape, reaching the site, classic token, scoped token in two ways) and lists what worked and what Jira answered. The list never contains your token, so you can copy and share it. Spaces that sneak into a pasted token are removed automatically.
 Get your stories straight from Jira, with your own API token. No admin rights needed, and paste and
 CSV keep working as before (nothing depends on the connection).

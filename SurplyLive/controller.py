@@ -20,7 +20,7 @@ from jira import JiraClient, JiraConfig
 from timeline import Timelines
 from web import start_server
 
-VERSION = "5.5.3"
+VERSION = "5.6"
 
 
 def local_ip() -> str:
@@ -628,6 +628,9 @@ class Controller:
             elif op == "board":
                 self.jira.update(board={"id": int(body["id"]), "name": str(body.get("name") or "")[:80]})
                 result = {}
+            elif op == "label":                             # boards without sprints: only stories with this label
+                self.jira.update(label=body.get("label") or "")
+                result = {}
             elif op == "fetch":
                 result = self.fetch_jira(checkin=bool(body.get("checkin")))
                 return {k: v for k, v in result.items() if k != "ok"}
@@ -662,13 +665,14 @@ class Controller:
 
     def fetch_jira(self, checkin=False):
         """The active sprint of the chosen Jira board into SurplyLive (and today's check-in if asked)."""
-        fetched = JiraClient(self.jira).fetch()
+        active = self.sprints.active()
+        fetched = JiraClient(self.jira).fetch(since=active["start"] if active else None)
         result = self.sprints.import_jira(fetched)
         if checkin:
             snap = self.sprints.save_checkin()
             result["checkin"] = {"date": snap["date"], "done": snap["done"], "closed": len(snap["closed"])}
         self.push_sprint()
-        print(f"jira: {result.get('imported', 0)} stories from {fetched['sprint']['name']}", flush=True)
+        print(f"jira: {result.get('imported', 0)} stories into {result.get('sprint')}", flush=True)
         return result
 
     def apply_settings(self, changed: list) -> list:
