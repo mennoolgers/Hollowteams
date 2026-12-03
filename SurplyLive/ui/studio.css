@@ -488,3 +488,13 @@ body.remote-view .mac-only { display: none !important; }
 .sp-bars i.future { background: transparent; border: 1px dashed rgba(255,255,255,.25); border-bottom: 0; }
 .sp-up { color: #4BD38A; font-size: .7em; }
 .sp-down { color: #F5A55A; font-size: .7em; }
+/* goal confidence and value cards in the Sprints panel */
+.sp-conf { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 4px 0 8px; }
+.sp-conf button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; }
+.sp-conf button b { font-size: 17px; }
+.sp-conf button small { opacity: .7; font-size: 11px; }
+.sp-value { display: flex; gap: 10px; justify-content: space-between; align-items: flex-start; padding: 10px 12px; margin-bottom: 8px;
+  border: 1px solid rgba(255,255,255,.12); border-radius: 10px; background: rgba(255,255,255,.03); }
+.sp-value .sp-pic { color: #4BD38A; margin-top: 3px; }
+.sp-vbtns { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: 52%; }
+.sp-vbtns .btn2 { padding: 4px 8px; }

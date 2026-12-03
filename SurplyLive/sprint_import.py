@@ -16,10 +16,10 @@ import io
 import re
 from datetime import date, datetime
 
-FIELDS = ("key", "title", "points", "status", "resolved", "sprint")
+FIELDS = ("key", "title", "points", "status", "resolved", "created", "sprint")
 REQUIRED = ("key", "points")
 LABELS = {"key": "Issue key", "title": "Summary", "points": "Story points", "status": "Status",
-          "resolved": "Resolved date", "sprint": "Sprint"}
+          "resolved": "Resolved date", "created": "Created date", "sprint": "Sprint"}
 
 # column names as Jira (cloud, server, other languages' exports) and spreadsheets write them
 ALIASES = {
@@ -30,6 +30,7 @@ ALIASES = {
                "storypoints", "story point"],
     "status": ["status", "issue status", "state"],
     "resolved": ["resolved", "resolution date", "resolutiondate", "resolved date", "done date", "date resolved"],
+    "created": ["created", "created date", "creation date", "date created", "aangemaakt"],
     "sprint": ["sprint", "sprints", "custom field (sprint)"],
 }
 # never read these: scores stay at team level
@@ -188,8 +189,8 @@ def parse(text, mapping=None):
                 return row[i].strip()
         return ""
 
-    day_first = column_order(row[cols["resolved"][0]] for row in rows if cols.get("resolved") and
-                             cols["resolved"][0] < len(row))
+    day_first = column_order([row[cols[f][0]] for f in ("resolved", "created") for row in rows
+                              if cols.get(f) and cols[f][0] < len(row)])
     sprints = []
     for n, row in enumerate(rows, start=2):                          # line 1 is the header
         key = cell(row, "key")
@@ -203,6 +204,10 @@ def parse(text, mapping=None):
         except ValueError as e:
             out["errors"].append({"row": n, "reason": str(e), "text": snippet})
             continue
+        try:
+            created = parse_date(cell(row, "created"), day_first) if "created" in cols else None
+        except ValueError:
+            created = None                                  # only for cycle time: never a reason to skip a story
         sprint = ""
         for i in cols.get("sprint", []):
             if i < len(row) and row[i].strip():
@@ -211,7 +216,8 @@ def parse(text, mapping=None):
             sprints.append(sprint)
         out["stories"][key] = {"key": key[:40], "title": (cell(row, "title") or key)[:120], "points": points,
                                "status": cell(row, "status")[:40],
-                               "resolved": resolved.isoformat() if resolved else "", "sprint": sprint[:80]}
+                               "resolved": resolved.isoformat() if resolved else "",
+                               "created": created.isoformat() if created else "", "sprint": sprint[:80]}
     out["sprints"] = sprints
     out["ok"] = True
     n = len(out["stories"])

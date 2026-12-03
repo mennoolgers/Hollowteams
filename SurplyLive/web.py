@@ -17,7 +17,7 @@ Stream Deck uses:
   /chat/latest            show the newest chat message on screen
   /chat/question          show the newest chat message with a question mark
   /sprint/<action>        Road to success: toggle, show, hide, checkin, next, celebrate, mode,
-                          fullscreen, gallery, stats, save (save today's check-in from the stories)
+                          fullscreen, gallery, stats, confidence, value, vote, save (save today's check-in from the stories)
 
 The control window also uses /api/... addresses. The ones that change your camera
 or output only answer the window itself (they need a special header that other
@@ -254,7 +254,7 @@ def start_server(controller, port: int, remote: bool = False):
             # Everything below changes things: only for the SurplyLive window itself.
             if self.command != "POST" or self.headers.get("X-SurplyLive") != "1":
                 return self._json(403, {"ok": False, "error": "only the SurplyLive window can do this"})
-            body = self._body(8 * 1024 * 1024 if parts == ["sprints", "import"] else 65536)
+            body = self._body(8 * 1024 * 1024 if parts in (["sprints", "import"], ["sprints", "value"]) else 65536)
             if body.get("_too_big"):
                 return self._json(413, {"ok": False, "error": "That is too big to read (over 8 MB)."})
             if parts[:1] == ["sprints"] and len(parts) == 2:

@@ -191,7 +191,7 @@ class EffectsManager:
                 elif name == "sprint":
                     cfg = scene.get("sprint") or {}
                     fx.full = bool(cfg.get("full"))
-                    view = cfg.get("moment") if cfg.get("moment") in ("gallery", "stats") else "road"
+                    view = cfg.get("moment") if cfg.get("moment") in ("gallery", "stats", "confidence", "value") else "road"
                     if not fx.is_on():
                         fx.set(True, now, {"view": view})
                     elif fx.view != view:

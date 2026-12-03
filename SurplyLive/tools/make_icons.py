@@ -357,11 +357,24 @@ def main():
     # Road to success (sprints): a road along the ideal line to a chequered flag, the team as a dot
     green, amber_c = (75, 211, 138), (245, 165, 90)
     for name, text in (("sprint", "Sprint road"), ("sprint-checkin", "Check-in"), ("sprint-next", "Next story"),
-                       ("sprint-celebrate", "Celebrate"), ("sprint-gallery", "Gallery"), ("sprint-stats", "Team stats"), ("sprint-mode", "Burn up/down"),
+                       ("sprint-celebrate", "Celebrate"), ("sprint-gallery", "Gallery"), ("sprint-stats", "Team stats"), ("sprint-confidence", "Confidence"), ("sprint-value", "Value cards"), ("sprint-mode", "Burn up/down"),
                        ("sprint-fullscreen", "Full screen"), ("sprint-save", "Save check-in")):
         img = glow_spot(base(c), (30, 14, 114, 98), green, alpha=55)
         d = ImageDraw.Draw(img)
-        if name == "sprint-stats":                                # bars, the best one gold
+        if name == "sprint-confidence":                           # a gauge with a needle
+            d.arc((26 * k, 22 * k, 118 * k, 114 * k), 180, 360, fill=(255, 255, 255, 70), width=12 * k)
+            d.arc((26 * k, 22 * k, 118 * k, 114 * k), 180, 315, fill=green, width=12 * k)
+            d.line((72 * k, 68 * k, 101 * k, 39 * k), fill=white, width=5 * k)
+            d.ellipse((64 * k, 60 * k, 80 * k, 76 * k), fill=white)
+            d.text((72 * k, 92 * k), "1-5", font=font(13, "Bold"), fill=gold, anchor="mm")
+        elif name == "sprint-value":                              # two cards with a tick
+            for i, (x, y) in enumerate(((18, 14), (38, 40))):
+                d.rounded_rectangle((x * k, y * k, (x + 86) * k, (y + 50) * k), 9 * k, fill=(*rgb(c["deep"]), 255), outline=(63, 224, 208), width=2 * k)
+                d.ellipse(((x + 8) * k, (y + 13) * k, (x + 32) * k, (y + 37) * k), fill=green)
+                d.line([((x + 14) * k, (y + 25) * k), ((x + 19) * k, (y + 30) * k), ((x + 27) * k, (y + 19) * k)], fill=(14, 40, 26), width=3 * k)
+                d.line(((x + 40) * k, (y + 20) * k, (x + 76) * k, (y + 20) * k), fill=white, width=3 * k)
+                d.line(((x + 40) * k, (y + 31) * k, (x + 66) * k, (y + 31) * k), fill=(160, 175, 190), width=3 * k)
+        elif name == "sprint-stats":                                # bars, the best one gold
             for i, (hgt, col) in enumerate(((34, (111, 168, 220)), (52, (111, 168, 220)), (78, gold), (44, green))):
                 x = 24 + i * 24
                 d.rounded_rectangle((x * k, (98 - hgt) * k, (x + 16) * k, 98 * k), 4 * k, fill=col)

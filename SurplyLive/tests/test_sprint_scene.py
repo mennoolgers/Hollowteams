@@ -173,12 +173,15 @@ class Drawing(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             st = SprintStore(Path(tmp) / "sprints.json", today="2026-12-03")
             fx = Sprint(ctx, {})
+            st.confidence_vote(4, voter="a")
+            st.confidence_vote(2, voter="b")
             fx.handle("data", 0, {"payload": st.scene()})
             frame = np.full((720, 1280, 3), 90, np.uint8)
             t, slow = 100.0, []
             steps = [("on", 4.0), ("checkin", 6.5), ("next", 1.0), ("next", 1.0), ("celebrate", 2.0),
                      ("gallery", 1.5), ("fullscreen", 1.0), ("gallery", 3.5),
-                     ("stats", 2.5), ("fullscreen", 2.0), ("stats", 1.0)]
+                     ("stats", 2.5), ("fullscreen", 2.0), ("stats", 1.0),
+                     ("confidence", 2.5), ("value", 3.5), ("next", 1.0), ("fullscreen", 2.0), ("value", 1.0)]
             for action, seconds in steps:
                 if action == "on":
                     fx.set(True, t, {})

@@ -36,7 +36,7 @@ fi
 # Keep your own things: take them out of the new copy before copying it over.
 cp "$SRC/config.yaml" "$SRC/config.example.yaml"
 rm -rf "$SRC/.venv" "$SRC/config.yaml" "$SRC/slides" "$SRC/timelines" "$SRC/people" "$SRC/music" "$SRC/assets/logo.png" \
-       "$SRC/.state.json" "$SRC/zoom_chat_probe.txt" "$SRC/teams_chat_probe.txt" "$SRC/people_probe.txt" "$SRC/sprints.json"
+       "$SRC/.state.json" "$SRC/zoom_chat_probe.txt" "$SRC/teams_chat_probe.txt" "$SRC/people_probe.txt" "$SRC/sprints.json" "$SRC/sprint_images"
 cp -R "$SRC"/. "$HERE"/ || { echo "Copying failed."; pause; exit 1; }
 mkdir -p "$HERE/slides" "$HERE/timelines" "$HERE/people" "$HERE/music"
 

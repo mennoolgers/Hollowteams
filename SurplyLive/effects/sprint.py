@@ -17,11 +17,16 @@ Moments:
   celebrate  confetti and the goal banner (also by itself when the goal is reached, or when the
              team moves from behind to ahead of the plan)
   gallery    the last closed sprints side by side as small roads, with team records
-  stats      team statistics: this week against last week, stories closed, the best day, points
-             per working day as bars, and this sprint against earlier ones (never per person)
+  stats      team statistics: this week against last week, stories closed, the best day, say/do
+             ratio, scope change, cycle time, points per working day as bars (never per person)
+  confidence the team votes 1 to 5 in the chat: how sure are we to reach the sprint goal? A gauge
+             with the average and a bar per answer, and the rounds before (counts only, no names)
+  value      the value cards for the sprint review: what customers get, in their words, with an
+             optional picture; they fly in one after another (or one per "next")
 
 Web addresses (Stream Deck): /sprint/toggle, /sprint/show, /sprint/hide, /sprint/checkin,
 /sprint/next, /sprint/celebrate, /sprint/mode, /sprint/fullscreen, /sprint/gallery, /sprint/stats,
+/sprint/confidence, /sprint/value, /sprint/vote?n=4,
 /sprint/save
 (also as /effect/sprint/<action>).
 """
@@ -46,6 +51,17 @@ GOLD = (255, 200, 97)
 SOFT = (199, 208, 219)
 MUTED = (142, 155, 172)
 ROAD = (34, 42, 54)
+CORAL = (224, 122, 95)
+
+
+def clip(text, f, room):
+    """Text cut with … to fit `room` pixels in font `f`."""
+    text = str(text or "")
+    if f.getlength(text) <= room:
+        return text
+    while text and f.getlength(text + "…") > room:
+        text = text[:-1]
+    return text.rstrip() + "…"
 
 
 def fmt(n):
@@ -78,6 +94,9 @@ class Sprint(Effect):
         self.view_t0 = -1e9
         self.celebrate_t0 = None
         self.celebrate_text = ""
+        self.value_step = None           # None: the value cards come in by themselves; else one per "next"
+        self._conf_shown = None
+        self._conf_t = None
         self._version = 0
         self._built = None               # the prepared pictures for (version, full, view)
         self._busy = False
@@ -98,7 +117,7 @@ class Sprint(Effect):
             self.reveal_t0 = now
             self.moment = None
             self.celebrate_t0 = None
-            if options.get("view") in ("road", "gallery", "stats"):
+            if options.get("view") in ("road", "gallery", "stats", "confidence", "value"):
                 self.view = options["view"]
             else:
                 self.view = "road"
@@ -124,7 +143,9 @@ class Sprint(Effect):
         if action in ("fullscreen", "full"):
             self.full = not self.full if "on" not in options else str(options["on"]).lower() in ("1", "true", "yes")
             return
-        if action in ("gallery", "stats"):
+        if action in ("gallery", "stats", "confidence", "value"):
+            self.value_step = {"shown": 0, "times": []} if action == "value" and str(options.get("step", "")) in ("1", "true", "yes") else None
+            self._conf_shown = None
             if not self.fade.on:
                 self.set(True, now, {"view": action})
             else:
@@ -133,6 +154,15 @@ class Sprint(Effect):
                 self.moment = None
                 if self.view == "road":
                     self.reveal_t0 = now
+            return
+        if action == "next" and self.fade.on and self.view == "value":     # the value cards, one per press
+            n = len((self.data or {}).get("values") or [])
+            st = self.value_step
+            if st is None:
+                self.value_step = {"shown": min(1, n), "times": [now]}
+            elif st["shown"] < n:
+                st["shown"] += 1
+                st["times"].append(now)
             return
         if not self._has_road():
             return
@@ -192,8 +222,11 @@ class Sprint(Effect):
         step = None
         if m and m["kind"] == "steps":
             step = {"at": min(m["step"], len(m["cards"])), "of": len(m["cards"]), "finished": bool(m.get("finished"))}
+        vs = self.value_step
+        n = len((self.data or {}).get("values") or [])
         return {"on": self.is_on(), "full": self.full, "view": self.view,
-                "moment": m["kind"] if m else None, "step": step}
+                "moment": m["kind"] if m else None, "step": step,
+                "valueStep": {"at": vs["shown"], "of": n} if vs is not None else None}
 
     # ---- geometry ---------------------------------------------------------------------------------
     def _geometry(self):
@@ -296,8 +329,8 @@ class Sprint(Effect):
             base, tiles = self._build_gallery(frame_img, m, lay, data)
             out.update(base=to_array(base), tiles=tiles)
             return out
-        if key[2] == "stats":
-            out.update(self._build_stats(frame_img, m, lay, data))
+        if key[2] in ("stats", "confidence", "value"):
+            out.update(getattr(self, "_build_" + key[2])(frame_img, m, lay, data))
             return out
         d = ImageDraw.Draw(frame_img)
         k, pad = lay["k"], lay["pad"]
@@ -543,76 +576,117 @@ class Sprint(Effect):
             by -= 28 * u * k * s
         return img.resize((w, h), Image.LANCZOS)
 
+    # ---- the header of the extra pages: label, title, and the goal with why it matters ----------------
+    def _header(self, d, m, lay, label, title, data):
+        u, k, pad, w = self.u, lay["k"], lay["pad"], lay["w"]
+        draw_label(d, m + pad, m + pad + 6 * u, label, u * k, self.accent, size=12)
+        f = dfont(int(28 * u * k), 700)
+        d.text((m + pad, m + pad + 30 * u * k), clip(title, f, w - 2 * pad), font=f, fill=(255, 255, 255, 255), anchor="lt")
+        goal, why = (data or {}).get("goal") or "", (data or {}).get("why") or ""
+        if not goal and not why:
+            return pad + 80 * u * k
+        fg = font(int(13.5 * u * k), "bold")
+        fw = font(int(13.5 * u * k), "medium")
+        x, y = m + pad, m + pad + 80 * u * k
+        room = w - 2 * pad
+        if goal:
+            g = clip("Goal: " + goal, fg, room * (0.55 if why else 1.0))
+            d.text((x, y), g, font=fg, fill=(*self.accent, 255), anchor="lm")
+            x += fg.getlength(g) + 14 * u
+            room -= fg.getlength(g) + 14 * u
+        if why:
+            d.text((x, y), clip(why, fw, room), font=fw, fill=(*SOFT, 255), anchor="lm")
+        return pad + 102 * u * k
+
     # ---- team statistics ------------------------------------------------------------------------------
     def _build_stats(self, frame_img, m, lay, data):
-        """The card with three number tiles, the bar chart's frame and the bottom facts. The bars
-        themselves are separate pictures so they can grow in."""
+        """Six number tiles, the points per working day as bars (separate pictures, so they can grow
+        in) and the facts along the bottom. Team level only."""
         u, k, pad, w, h = self.u, lay["k"], lay["pad"], lay["w"], lay["h"]
         d = ImageDraw.Draw(frame_img)
-        draw_label(d, m + pad, m + pad + 6 * u, "Team stats", u * k, self.accent, size=12)
         st = (data or {}).get("stats")
-        title = "How we are doing" if st else "Team stats"
-        if data and data.get("name") and st:
-            title = f"How we are doing in {data['name']}"
-        f = dfont(int(28 * u * k), 700)
-        while f.getlength(title) > w - 2 * pad and len(title) > 4:
-            title = title[:-2].rstrip() + "…" if not title.endswith("…") else title[:-3].rstrip() + "…"
-        d.text((m + pad, m + pad + 30 * u * k), title, font=f, fill=(255, 255, 255, 255), anchor="lt")
+        title = f"How we are doing in {data['name']}" if st and data.get("name") else "Team stats"
+        top = self._header(d, m, lay, "Team stats", title, data if st else None)
         if not st:
             fm = font(int(17 * u * k), "medium")
             for i, line in enumerate(wrap_text("No active sprint yet. Make one in the Sprints panel of SurplyLive.", fm, int(w - 2 * pad))):
                 d.text((m + pad, m + pad + 100 * u * k + i * 26 * u * k), line, font=fm, fill=(*SOFT, 255), anchor="lt")
             return {"base": to_array(frame_img), "tiles": [], "bars": []}
-        # the three tiles
-        gap = 14 * u * k
-        ty, th = pad + 86 * u * k, 104 * u * k
-        tw = (w - 2 * pad - 2 * gap) / 3
+        # the six tiles: one row in full screen, two rows beside you
         week, before = st.get("week", 0), st.get("weekBefore")
         if before is None:
-            sub, sub_col = "the first week of this sprint", SOFT
-        elif week > before:
-            sub, sub_col = f"▲ {fmt(week - before)} more than the week before", self.ahead_colour
-        elif week < before:
-            sub, sub_col = f"▼ {fmt(before - week)} less than the week before", self.behind_colour
+            wsub, wcol = "first week of the sprint", SOFT
+        elif week != before:
+            up = week > before
+            wsub, wcol = f"{'▲' if up else '▼'} {fmt(abs(week - before))} vs the week before", self.ahead_colour if up else self.behind_colour
         else:
-            sub, sub_col = "the same as the week before", SOFT
-        ws = st.get("weekStories")
-        best = st.get("best")
+            wsub, wcol = "same as the week before", SOFT
+        ws, best = st.get("weekStories"), st.get("best")
         if best:
             bd = sprints_date(best["date"])
-            best_sub = bd.strftime("%A ") + str(bd.day) + bd.strftime(" %b")
-        tiles_spec = [("Last 7 days", fmt(week), "pts", sub, sub_col),
-                      ("Stories closed", str(ws) if ws is not None else fmt(st.get("done")),
-                       "in 7 days" if ws is not None else "pts done", f"{st.get('storiesDone') or 0} in this sprint"
-                       if ws is not None else "no stories imported", SOFT),
-                      ("Best day", fmt(best["points"]) if best else "–", "pts" if best else "",
-                       best_sub if best else "no points yet", GOLD if best else SOFT)]
+            bsub = bd.strftime("%a ") + str(bd.day) + bd.strftime(" %b")
+        sd = st.get("sayDo") or {}
+        sd_val = sd.get("avg") if sd.get("avg") is not None else sd.get("heading")
+        health = {"healthy": ("healthy", self.ahead_colour), "over": ("overcommitting", self.behind_colour),
+                  "under": ("undercommitting", self.accent)}.get(sd.get("health"), ("", SOFT))
+        if sd.get("avg") is not None and sd.get("heading") is not None:
+            sd_sub = f"{health[0]} · last 3 sprints · now {sd['heading']}%"
+        elif sd.get("heading") is not None:
+            sd_sub = f"{health[0]}: where this sprint is heading"
+        else:
+            sd_sub = "needs committed points"
+        sc = st.get("scopeChange") or {}
+        ch = float(sc.get("change") or 0)
+        if abs(ch) < 0.05:
+            sc_val, sc_unit, sc_sub, sc_col = "0", "pts", "no change since the start", (255, 255, 255)
+        else:
+            sc_val, sc_unit = ("+" if ch > 0 else "−") + fmt(abs(ch)), "pts " + ("added" if ch > 0 else "taken out")
+            sc_sub = f"{fmt(sc.get('committed'))} → {fmt(sc.get('scope'))} since the start"
+            sc_col = self.behind_colour if ch > 0 and abs(sc.get("pct") or 0) > 10 else (255, 255, 255)
+        cy = st.get("cycle") or {}
+        if cy.get("avg") is not None:
+            cy_val, cy_unit = fmt(cy["avg"]), "days"
+            cy_sub = f"created to done; earlier {fmt(cy['earlier'])}" if cy.get("earlier") is not None else "from created to done"
+        else:
+            cy_val, cy_unit, cy_sub = "–", "", "needs Created dates in the import"
+        specs = [("Last 7 days", fmt(week), "pts", wsub, wcol),
+                 ("Stories closed", str(ws) if ws is not None else fmt(st.get("done")), "in 7 days" if ws is not None else "pts done",
+                  f"{st.get('storiesDone') or 0} in this sprint" if ws is not None else "no stories imported", SOFT),
+                 ("Best day", fmt(best["points"]) if best else "–", "pts" if best else "", bsub if best else "no points yet",
+                  GOLD if best else SOFT),
+                 ("Say / do", f"{sd_val}%" if sd_val is not None else "–", "", sd_sub, health[1] if sd_val is not None else SOFT),
+                 ("Scope change", sc_val, sc_unit, sc_sub, SOFT, sc_col),
+                 ("Cycle time", cy_val, cy_unit, cy_sub, SOFT)]
+        cols = 6 if self.full else 3
+        gap = 12 * u * k
+        th = (106 if self.full else 96) * u * k
+        tw = (w - 2 * pad - gap * (cols - 1)) / cols
         tiles = []
-        for j, spec in enumerate(tiles_spec):
-            tiles.append((m + pad + j * (tw + gap), m + ty, to_array(self._stat_tile(spec, int(tw), int(th), k))))
+        for j, spec in enumerate(specs):
+            r, c = divmod(j, cols)
+            tiles.append((m + pad + c * (tw + gap), m + top + r * (th + gap), to_array(self._stat_tile(spec, int(tw), int(th), k))))
+        rows = math.ceil(len(specs) / cols)
         # the chart: points per working day
-        cy0 = ty + th + 34 * u * k
+        cy0 = top + rows * (th + gap) + 14 * u * k
         draw_label(d, m + pad, m + cy0, "Points per working day", u * k, self.accent, size=11)
-        base_y = h - pad - 112 * u * k                          # the bars stand on this line
-        top_y = cy0 + 34 * u * k
+        base_y = h - pad - 74 * u * k                          # the bars stand on this line
+        top_y = cy0 + 30 * u * k
         per = st.get("perDay") or []
         days = st.get("days") or []
         n = max(1, len(per))
         vmax = max([1.0] + [v for v in per if v is not None])
-        cw = w - 2 * pad
-        slot = cw / n
+        slot = (w - 2 * pad) / n
         bw = max(4 * u, min(46 * u * k, slot * 0.62))
-        d.line((m + pad, m + base_y, m + w - pad, m + base_y), fill=(255, 255, 255, 60), width=max(1, int(1.2 * u)))
+        d.line((m + pad, m + base_y, m + w - pad, m + base_y), fill=(*mix(self.deep, (255, 255, 255), 0.3), 255), width=max(1, int(1.2 * u)))
         avg = float(st.get("avgPerDay") or 0)
         fl = font(int(10.5 * u * k), "bold")
         if avg > 0:                                            # the team's average as a dashed line
             ay = base_y - (base_y - top_y) * min(1.0, avg / vmax)
             x = pad
             while x < w - pad:
-                d.line((m + x, m + ay, m + min(w - pad, x + 7 * u), m + ay), fill=(255, 255, 255, 110), width=max(1, int(1.4 * u)))
+                d.line((m + x, m + ay, m + min(w - pad, x + 7 * u), m + ay), fill=(*mix(self.deep, (255, 255, 255), 0.5), 255), width=max(1, int(1.4 * u)))
                 x += 13 * u
-            lab = f"AVG {fmt(avg)}"
-            d.text((m + w - pad, m + ay - 4 * u), lab, font=fl, fill=(*SOFT, 230), anchor="rb")
+            d.text((m + w - pad, m + ay - 4 * u), f"AVG {fmt(avg)}", font=fl, fill=(*SOFT, 230), anchor="rb")
         fd = font(int(11 * u * k), "semibold")
         today_i = st.get("todayIndex", -1)
         bars = []
@@ -624,70 +698,292 @@ class Sprint(Effect):
             col = (*SOFT, 255) if v is not None else (*MUTED, 150)
             if i == today_i and v is not None:
                 col = (255, 255, 255, 255)
-            d.text((m + cx, m + base_y + 10 * u * k), label, font=fd, fill=col, anchor="mt")
+            d.text((m + cx, m + base_y + 8 * u * k), label, font=fd, fill=col, anchor="mt")
             if i == today_i and v is not None:
-                d.text((m + cx, m + base_y + 26 * u * k), "TODAY", font=fl, fill=(*self.accent, 255), anchor="mt")
+                d.text((m + cx, m + base_y + 23 * u * k), "TODAY", font=fl, fill=(*self.accent, 255), anchor="mt")
             if v is None:                                      # still to come: a faint outline
-                r = int(6 * u)
-                d.rounded_rectangle((m + cx - bw / 2, m + base_y - 10 * u, m + cx + bw / 2, m + base_y), r,
-                                    outline=(255, 255, 255, 50), width=max(1, int(1.2 * u)))
+                d.rounded_rectangle((m + cx - bw / 2, m + base_y - 10 * u, m + cx + bw / 2, m + base_y), int(6 * u),
+                                    outline=(*mix(self.deep, (255, 255, 255), 0.25), 255), width=max(1, int(1.2 * u)))
                 continue
             bh = (base_y - top_y) * v / vmax
             colour = GOLD if days[i] == best_date else (self.accent if i != today_i else self.ahead_colour)
             sprite = self._bar(int(bw), max(1, int(bh)), colour) if bh >= 1 else None
-            val = self._text(fmt(v), 15 * u * k, (255, 255, 255), "bold")
-            bars.append({"x": m + cx - bw / 2, "base": m + base_y, "h": bh, "sprite": sprite, "val": val,
-                         "cx": m + cx})
+            bars.append({"x": m + cx - bw / 2, "base": m + base_y, "h": bh, "sprite": sprite,
+                         "val": self._text(fmt(v), 15 * u * k, (255, 255, 255), "bold"), "cx": m + cx})
         # the facts along the bottom
-        facts = [f"{st.get('pct', 0)}% done: {fmt(st.get('done'))} of {fmt(st.get('scope'))} pts",
-                 f"{fmt(avg)} pts per day"]
+        facts = [f"{st.get('pct', 0)}% done: {fmt(st.get('done'))} of {fmt(st.get('scope'))} pts", f"{fmt(avg)} pts per day"]
         if st.get("streak", 0) >= 2:
             facts.append(f"{st['streak']} days in a row with progress")
-        if st.get("earlierAvg") is not None:
-            facts.append(f"earlier sprints: {fmt(st['earlierAvg'])} pts on average")
-        fy = h - pad - 24 * u * k
+        conf = st.get("confidence")
+        if conf and conf.get("n"):
+            facts.append(f"goal confidence {conf['avg']:.1f} / 5")
+        big = st.get("biggest")
+        if big:
+            facts.append(f"biggest story: {big['title']} ({fmt(big['points'])} pts)")
+        fy = h - pad - 14 * u * k
         fp = font(int(12.5 * u * k), "semibold")
         x = pad
         for fact in facts:
+            room = w - pad - x - 26 * u * k
+            if fp.getlength(fact) > room:                       # only the biggest story may be cut short
+                if not fact.startswith("biggest") or room < 160 * u:
+                    continue
+                fact = clip(fact, fp, room)
             pw = fp.getlength(fact) + 26 * u * k
-            if x + pw > w - pad:
-                break
             d.rounded_rectangle((m + x, m + fy - 14 * u * k, m + x + pw, m + fy + 14 * u * k), int(14 * u * k),
-                                fill=(255, 255, 255, 22), outline=(255, 255, 255, 50), width=max(1, int(1.2 * u)))
+                                fill=(*self.deep, 235), outline=(255, 255, 255, 60), width=max(1, int(1.2 * u)))
             d.text((m + x + pw / 2, m + fy), fact, font=fp, fill=(238, 242, 247, 255), anchor="mm")
             x += pw + 10 * u * k
-        big = st.get("biggest")
-        if big:
-            line = f"Biggest story closed: {big['title']} ({fmt(big['points'])} pts)"
-            fb = font(int(13 * u * k), "medium")
-            while fb.getlength(line) > w - 2 * pad and len(line) > 10:
-                line = line[:-2] + "…" if not line.endswith("…") else line[:-3] + "…"
-            d.text((m + pad, m + fy - 36 * u * k), line, font=fb, fill=(*SOFT, 255), anchor="lm")
         return {"base": to_array(frame_img), "tiles": tiles, "bars": bars}
 
     def _stat_tile(self, spec, w, h, k):
-        label, value, unit, sub, sub_col = spec
+        label, value, unit, sub, sub_col = spec[:5]
+        value_col = spec[5] if len(spec) > 5 else (255, 255, 255)
+        unit_col = spec[6] if len(spec) > 6 else SOFT
         u, s = self.u, 2
         img = Image.new("RGBA", (w * s, h * s), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
-        d.rounded_rectangle((0, 0, w * s - 1, h * s - 1), int(16 * u * s), fill=(255, 255, 255, 16),
+        d.rounded_rectangle((0, 0, w * s - 1, h * s - 1), int(14 * u * s), fill=(255, 255, 255, 16),
                             outline=(255, 255, 255, 44), width=max(1, int(1.4 * u * s)))
-        p = 14 * u * k * s
-        fl = font(int(11 * u * k * s), "bold")
+        p = 13 * u * k * s
+        fl = font(int(10.5 * u * k * s), "bold")
         tx = p
         for ch in label.upper():
-            d.text((tx, p + 6 * u * s), ch, font=fl, fill=(*MUTED, 255), anchor="lm")
-            tx += fl.getlength(ch) + 1.8 * u * s
-        fv = dfont(int(40 * u * k * s), 700)
-        d.text((p, p + 20 * u * k * s), value, font=fv, fill=(255, 255, 255, 255), anchor="lt")
+            d.text((tx, p + 5 * u * s), ch, font=fl, fill=(*MUTED, 255), anchor="lm")
+            tx += fl.getlength(ch) + 1.6 * u * s
+        fv = dfont(int(34 * u * k * s), 700)
+        vy = p + 15 * u * k * s
+        d.text((p, vy), value, font=fv, fill=(*value_col, 255), anchor="lt")
         if unit:
-            d.text((p + fv.getlength(value) + 7 * u * s, p + 44 * u * k * s), unit,
-                   font=font(int(14 * u * k * s), "semibold"), fill=(*SOFT, 255), anchor="lt")
-        fs = font(int(12 * u * k * s), "semibold")
-        while fs.getlength(sub) > w * s - 2 * p and len(sub) > 6:
-            sub = sub[:-2] + "…" if not sub.endswith("…") else sub[:-3] + "…"
-        d.text((p, h * s - p - 4 * u * s), sub, font=fs, fill=(*sub_col, 255), anchor="lb")
+            fu = font(int(13 * u * k * s), "semibold")
+            ux = p + fv.getlength(value) + 6 * u * s
+            d.text((ux, vy + 19 * u * k * s), clip(unit, fu, w * s - ux - p), font=fu, fill=(*unit_col, 255), anchor="lt")
+        fs = font(int(11.5 * u * k * s), "semibold")
+        lh = 15 * u * k * s
+        lines = wrap_text(sub, fs, int(w * s - 2 * p))
+        if len(lines) > 2:
+            lines = lines[:1] + [clip(" ".join(lines[1:]), fs, w * s - 2 * p)]
+        y = h * s - p + 2 * u * s - lh * (len(lines) - 1)
+        for line in lines:
+            d.text((p, y), line, font=fs, fill=(*sub_col, 255), anchor="ls")
+            y += lh
         return img.resize((w, h), Image.LANCZOS)
+
+    # ---- goal confidence: the team votes 1 to 5 ---------------------------------------------------------
+    CONF_LABELS = ("Not at all", "Doubtful", "Maybe", "Likely", "Very sure")
+
+    def _conf_colour(self, avg):
+        return CORAL if avg < 2.5 else GOLD if avg < 3.5 else self.ahead_colour
+
+    def _build_confidence(self, frame_img, m, lay, data):
+        u, k, pad, w, h = self.u, lay["k"], lay["pad"], lay["w"], lay["h"]
+        d = ImageDraw.Draw(frame_img)
+        top = self._header(d, m, lay, "Goal confidence", "How sure are we to reach the goal?", data)
+        conf = (data or {}).get("confidence") or {}
+        # left: the gauge (drawn each frame); right: one bar per answer
+        left_w = (w - 2 * pad) * 0.42
+        avail = h - top - pad - 64 * u * k                     # above the prompt along the bottom
+        g = {"cx": m + pad + left_w / 2, "r": min(left_w / 2 - 14 * u, (avail - 60 * u * k) * 0.9)}
+        g["cy"] = m + top + (avail - g["r"] - 54 * u * k) / 2 + g["r"]
+        fl = font(int(11 * u * k), "bold")
+        d.text((g["cx"] - g["r"], g["cy"] + 16 * u), "1", font=fl, fill=(*MUTED, 255), anchor="mt")
+        d.text((g["cx"] + g["r"], g["cy"] + 16 * u), "5", font=fl, fill=(*MUTED, 255), anchor="mt")
+        rx0 = pad + left_w + 26 * u * k
+        rows, rh = [], min(56 * u * k, avail / 5)
+        fn = font(int(15 * u * k), "bold")
+        ft = font(int(14.5 * u * k), "semibold")
+        track_x0 = rx0 + 132 * u * k
+        track_x1 = w - pad - 34 * u * k
+        for i in range(5):                                     # 5 at the top
+            val = 5 - i
+            y = top + (avail - 5 * rh) / 2 + i * rh + rh / 2
+            col = self._conf_colour(val)
+            r = 14 * u * k
+            d.ellipse((m + rx0, m + y - r, m + rx0 + 2 * r, m + y + r), fill=(*col, 255))
+            d.text((m + rx0 + r, m + y), str(val), font=fn, fill=(20, 24, 30, 255), anchor="mm")
+            d.text((m + rx0 + 2 * r + 10 * u, m + y), self.CONF_LABELS[val - 1], font=ft, fill=(*SOFT, 255), anchor="lm")
+            d.rounded_rectangle((m + track_x0, m + y - 9 * u * k, m + track_x1, m + y + 9 * u * k), int(9 * u * k),
+                                fill=(*mix(self.deep, (255, 255, 255), 0.1), 255))
+            rows.append({"val": val, "y": m + y, "x0": m + track_x0, "x1": m + track_x1, "hh": 9 * u * k, "col": col})
+        # bottom: how to vote, and the rounds before
+        fy = h - pad - 18 * u * k
+        fp = font(int(13.5 * u * k), "bold")
+        prompt = "Type 1 to 5 in the chat"
+        pw = fp.getlength(prompt) + 30 * u * k
+        d.rounded_rectangle((m + pad, m + fy - 16 * u * k, m + pad + pw, m + fy + 16 * u * k), int(16 * u * k), fill=(*self.accent, 255))
+        d.text((m + pad + pw / 2, m + fy), prompt, font=fp, fill=(10, 22, 34, 255), anchor="mm")
+        today = conf.get("today")
+        earlier = [r for r in conf.get("rounds") or [] if r.get("date") != today and r.get("n")][-5:]
+        if earlier:
+            x = pad + pw + 22 * u * k
+            fe = font(int(12 * u * k), "semibold")
+            d.text((m + x, m + fy), "Before:", font=fe, fill=(*MUTED, 255), anchor="lm")
+            x += fe.getlength("Before:") + 10 * u
+            for r in earlier:
+                dd = sprints_date(r["date"])
+                lab = f"{dd.strftime('%a')} {dd.day}"
+                val = f"{r['avg']:.1f}"
+                need = fe.getlength(lab) + fe.getlength(val) + 30 * u * k
+                if x + need > w - pad:
+                    break
+                col = self._conf_colour(r["avg"])
+                d.ellipse((m + x, m + fy - 4 * u, m + x + 8 * u, m + fy + 4 * u), fill=(*col, 255))
+                d.text((m + x + 13 * u, m + fy), lab, font=fe, fill=(*SOFT, 255), anchor="lm")
+                d.text((m + x + 17 * u + fe.getlength(lab), m + fy), val, font=fe, fill=(255, 255, 255, 255), anchor="lm")
+                x += need
+        return {"base": to_array(frame_img), "gauge": g, "rows": rows}
+
+    def _conf_today(self):
+        conf = (self.data or {}).get("confidence") or {}
+        today = conf.get("today")
+        return next((r for r in conf.get("rounds") or [] if r.get("date") == today), None)
+
+    def _render_confidence(self, frame, b, ox, oy, op, now):
+        u = self.u
+        k = b["lay"]["k"]
+        blend(frame, b["base"], ox, oy, op)
+        r = self._conf_today() or {"counts": [0] * 5, "n": 0, "avg": 0.0}
+        dt = max(0.0, min(0.2, now - (self._conf_t or now)))
+        self._conf_t = now
+        want = [float(c) for c in r["counts"]] + [float(r.get("avg") or 0)]
+        if self._conf_shown is None:
+            self._conf_shown = [0.0] * 6
+        a = 1 - math.exp(-dt * 6)
+        self._conf_shown = [s + (t - s) * a for s, t in zip(self._conf_shown, want)]
+        grow = ease_out_cubic((now - self.view_t0 - 0.3) / 0.8)
+        counts, avg = self._conf_shown[:5], self._conf_shown[5]
+        g = b["gauge"]
+        cx, cy, rr = int(ox + g["cx"]), int(oy + g["cy"]), int(g["r"])
+        thick = max(4, int(18 * u * k))
+        cv2.ellipse(frame, (cx, cy), (rr, rr), 0, 180, 360, mix(self.deep, (255, 255, 255), 0.16), thick, cv2.LINE_AA)
+        if r["n"] and avg >= 1:
+            frac = (avg - 1) / 4 * grow
+            col = self._conf_colour(avg)
+            cv2.ellipse(frame, (cx, cy), (rr, rr), 0, 180, 180 + 180 * frac, col, thick, cv2.LINE_AA)
+            ang = math.pi * (1 - frac)
+            px, py = cx + rr * math.cos(ang), cy - rr * math.sin(ang)
+            cv2.circle(frame, (int(px), int(py)), int(thick * 0.75), (255, 255, 255), -1, cv2.LINE_AA)
+            cv2.circle(frame, (int(px), int(py)), int(thick * 0.5), col, -1, cv2.LINE_AA)
+            big = self._text(f"{avg:.1f}", min(72 * u * k, g["r"] * 0.62), (255, 255, 255), display=True)
+        else:
+            big = self._text("–", min(72 * u * k, g["r"] * 0.62), (255, 255, 255), display=True)
+        blend(frame, big, cx - big.shape[1] / 2, cy - big.shape[0] + 4 * u, op)
+        n = r["n"]
+        sub = self._text("no votes yet" if not n else f"{n} vote{'s' if n != 1 else ''}", 14 * u * k, SOFT, "semibold")
+        blend(frame, sub, cx - sub.shape[1] / 2, cy + 12 * u * k, op)
+        most = max([1.0] + counts)
+        for row in b["rows"]:
+            c = counts[row["val"] - 1]
+            x0, x1, y, hh = ox + row["x0"], ox + row["x1"], oy + row["y"], row["hh"]
+            length = (x1 - x0) * (c / most) * grow
+            if length > 1:
+                pts = (int(x0), int(y - hh), int(x0 + max(length, 2 * hh)), int(y + hh))
+                cv2.rectangle(frame, (pts[0] + int(hh), pts[1]), (pts[2] - int(hh), pts[3]), row["col"], -1, cv2.LINE_AA)
+                cv2.circle(frame, (pts[0] + int(hh), int(y)), int(hh), row["col"], -1, cv2.LINE_AA)
+                cv2.circle(frame, (pts[2] - int(hh), int(y)), int(hh), row["col"], -1, cv2.LINE_AA)
+            num = self._text(str(int(round(c))), 13 * u * k, (255, 255, 255), "bold")
+            blend(frame, num, x1 + 10 * u, y - num.shape[0] / 2, op)
+
+    # ---- value cards: what customers get ------------------------------------------------------------------
+    def _build_value(self, frame_img, m, lay, data):
+        u, k, pad, w, h = self.u, lay["k"], lay["pad"], lay["w"], lay["h"]
+        d = ImageDraw.Draw(frame_img)
+        top = self._header(d, m, lay, "Sprint review", "What customers get", data)
+        values = (data or {}).get("values") or []
+        if not values:
+            fm = font(int(17 * u * k), "medium")
+            for i, line in enumerate(wrap_text("No value cards yet. Add them in the Sprints panel: what customers get from this "
+                                               "sprint, in their words.", fm, int(w - 2 * pad))):
+                d.text((m + pad, m + top + 10 * u * k + i * 26 * u * k), line, font=fm, fill=(*SOFT, 255), anchor="lt")
+            return {"base": to_array(frame_img), "cards": []}
+        n = len(values)
+        cols = (n if n <= 3 else 2 if n == 4 else 3) if self.full else (1 if n <= 3 else 2)
+        rows = math.ceil(n / cols)
+        gap = 14 * u * k
+        area = h - top - pad
+        ch = min(150 * u * k, (area - gap * (rows - 1)) / rows)
+        cw = (w - 2 * pad - gap * (cols - 1)) / cols
+        y0 = top + max(0.0, (area - rows * ch - (rows - 1) * gap) / 2) * 0.6
+        cards = []
+        for j, v in enumerate(values):
+            r, c = divmod(j, cols)
+            cards.append((m + pad + c * (cw + gap), m + y0 + r * (ch + gap), to_array(self._value_card(v, int(cw), int(ch), k))))
+        return {"base": to_array(frame_img), "cards": cards}
+
+    def _value_card(self, v, w, h, k):
+        u, s = self.u, 2
+        img = Image.new("RGBA", (w * s, h * s), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        rad = int(16 * u * s)
+        d.rounded_rectangle((0, 0, w * s - 1, h * s - 1), rad, fill=(*mix(self.deep, (255, 255, 255), 0.07), 245),
+                            outline=(*self.accent, 150), width=max(1, int(1.6 * u * s)))
+        p = 16 * u * k * s
+        x = p
+        pic = None
+        if v.get("image"):
+            try:
+                pic = Image.open(v["image"]).convert("RGBA")
+            except Exception:  # noqa: BLE001 - a missing picture just leaves the card without one
+                pic = None
+        if pic is not None:                                     # the picture on the left, cut to fit
+            ph = int(h * s - 2 * p)
+            pw = int(min(w * s * 0.42, ph * 1.5))
+            sc = max(pw / pic.width, ph / pic.height)
+            pic = pic.resize((max(1, int(pic.width * sc)), max(1, int(pic.height * sc))), Image.LANCZOS)
+            l, t = (pic.width - pw) // 2, (pic.height - ph) // 2
+            pic = pic.crop((l, t, l + pw, t + ph))
+            mask = Image.new("L", (pw, ph), 0)
+            ImageDraw.Draw(mask).rounded_rectangle((0, 0, pw - 1, ph - 1), int(10 * u * s), fill=255)
+            img.paste(pic, (int(p), int(p)), mask)
+            x = p + pw + 16 * u * k * s
+        else:                                                   # a tick in a circle
+            r = 17 * u * k * s
+            cy = p + r
+            d.ellipse((x, cy - r, x + 2 * r, cy + r), fill=(*self.ahead_colour, 255))
+            d.line([(x + r * 0.55, cy + r * 0.02), (x + r * 0.88, cy + r * 0.36), (x + r * 1.48, cy - r * 0.34)],
+                   fill=(14, 40, 26, 255), width=max(2, int(4 * u * s)), joint="curve")
+            x += 2 * r + 14 * u * k * s
+        room = w * s - x - p
+        ft = font(int(19 * u * k * s), "bold")
+        fd = font(int(13 * u * k * s), "medium")
+        lines = wrap_text(v.get("text") or "", ft, int(room))
+        dl = wrap_text(v.get("detail") or "", fd, int(room)) if v.get("detail") else []
+        lh, dh = 25 * u * k * s, 18 * u * k * s
+        fit = int((h * s - 2 * p) // lh)
+        keep = max(1, min(3, fit))
+        if len(lines) > keep:
+            lines = lines[:keep - 1] + [clip(" ".join(lines[keep - 1:]), ft, room)]
+        dkeep = max(0, min(2, int((h * s - 2 * p - len(lines) * lh - 6 * u * s) // dh)))
+        if len(dl) > dkeep:
+            dl = dl[:max(0, dkeep - 1)] + ([clip(" ".join(dl[dkeep - 1:]), fd, room)] if dkeep else [])
+        block = len(lines) * lh + (6 * u * s + len(dl) * dh if dl else 0)
+        y = max(p, (h * s - block) / 2) if pic is not None else p + 2 * u * s
+        for line in lines:
+            d.text((x, y + lh * 0.78), line, font=ft, fill=(255, 255, 255, 255), anchor="ls")
+            y += lh
+        y += 6 * u * s
+        for line in dl:
+            d.text((x, y + dh * 0.78), line, font=fd, fill=(*SOFT, 255), anchor="ls")
+            y += dh
+        return img.resize((w, h), Image.LANCZOS)
+
+    def _render_value(self, frame, b, ox, oy, op, now):
+        u = self.u
+        blend(frame, b["base"], ox, oy, op)
+        st = self.value_step
+        for j, (cx, cy, card) in enumerate(b.get("cards") or []):
+            if st is None:
+                t0 = self.view_t0 + 0.45 + 0.55 * j
+            elif j < st["shown"]:
+                t0 = st["times"][j]
+            else:
+                continue
+            t = (now - t0) / 0.6
+            if t <= 0:
+                continue
+            e = ease_out_back(min(1.0, t))
+            a = min(1.0, t * 1.6)
+            blend(frame, card, ox + cx + (1 - e) * 70 * u, oy + cy, op * a)
 
     def _bar(self, w, h, colour):
         u, s = self.u, 2
@@ -972,8 +1268,8 @@ class Sprint(Effect):
                 if t > 0:
                     blend(frame, tile, ox + tx, oy + ty + (1 - t) * 24 * u, op * t)
             return frame
-        if b["key"][2] == "stats":
-            self._render_stats(frame, b, ox, oy, op, now)
+        if b["key"][2] in ("stats", "confidence", "value"):
+            getattr(self, "_render_" + b["key"][2])(frame, b, ox, oy, op, now)
             return frame
         if not self._has_road() or "road" not in b:
             blend(frame, b["base"], ox, oy, op)

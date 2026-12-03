@@ -104,6 +104,45 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Sprint value: goal, confidence and value cards (version 5.4)
+Points show effort; these show value. All of it stays at team level: no names, no points per person.
+
+**Why it matters.** Each sprint now has a line under the goal (Sprints panel, *Why it matters*), for
+example *So new customers can pay in one click*. It shows under the title of Team stats, the
+confidence vote and the value cards.
+
+**Team stats, redesigned.** Six tiles (two rows beside you, one row in full screen), then the
+points per working day, then the facts along the bottom. The three new tiles:
+* **Say / do:** points done divided by points committed. The big number is the average of the last
+  three closed sprints, with where this sprint is heading at the current pace. 80 to 100% shows as
+  *healthy*; lower as *overcommitting*; always above 100% as *undercommitting*.
+* **Scope change:** points added (or taken out) since the start, like *+4 pts added, 36 → 40*.
+* **Cycle time:** the average number of days from created to done, for the stories done in this
+  sprint. This needs the *Created* column in the Jira export (the CSV export has it). Strictly this
+  is lead time, as the export has no "started" date.
+
+**Goal confidence vote.** Press **Confidence vote**: the screen asks *How sure are we to reach the
+goal?* and the team types 1 to 5 in the Teams or Zoom chat (a message that is just the number,
+like `4` or `4/5`). A gauge shows the average, with a bar for each answer and the rounds before.
+Someone who votes again changes their vote. People in the room can be added with the 1 to 5
+buttons in the panel. Only the counts are saved, one round per day, never who voted what.
+
+**Value cards.** In the panel under *Value cards*, write up to six things customers get from this
+sprint, in their words (*Customers can now pay with iDEAL*), with one line more and an optional
+picture (a screenshot works well). Press **Value cards** at the sprint review: they fly in one
+after another. Press **Next** for one card at a time, so you can talk about each one. The pictures
+are kept in the `sprint_images` folder; updates keep it.
+
+In a session, the Sprint Road cue has two new moments: *Goal confidence vote* and *Value cards*.
+
+| Key | Website address | Icon |
+|---|---|---|
+| Goal confidence vote | `http://127.0.0.1:8765/sprint/confidence` | `sprint-confidence.png` |
+| Value cards | `http://127.0.0.1:8765/sprint/value` | `sprint-value.png` |
+| Value cards, one per Next | `http://127.0.0.1:8765/sprint/value?step=1` | `sprint-value.png` |
+| Next card (in the value cards) | `http://127.0.0.1:8765/sprint/next` | `sprint-next.png` |
+| Add a confidence vote by hand | `http://127.0.0.1:8765/sprint/vote?n=4` | `sprint-confidence.png` |
+
 ## Team stats (version 5.3)
 A statistics page for the whole team, next to the road and the gallery. Press **Team stats** (in
 the Sprints panel under *On screen*, on the Show card, or the Stream Deck key below) and press it

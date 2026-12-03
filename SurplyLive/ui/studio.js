@@ -92,7 +92,7 @@
     if (m === "words") return (sc.words && sc.words.question) || "Current question";
     if (m === "wheel") return (sc.wheel && sc.wheel.question) || "Who's next?";
     if (m === "sprint") { const a = S && S.sprint && S.sprint.active; const mo = (sc.sprint || {}).moment;
-      return (mo === "gallery" ? "Gallery of sprints" : mo === "stats" ? "Team stats: " : mo === "checkin" ? "Check-in: " : "Road to success: ") + (mo === "gallery" ? "" : (a ? a.name : "active sprint")); }
+      return (mo === "gallery" ? "Gallery of sprints" : mo === "stats" ? "Team stats: " : mo === "confidence" ? "Goal confidence: " : mo === "value" ? "Value cards: " : mo === "checkin" ? "Check-in: " : "Road to success: ") + (mo === "gallery" ? "" : (a ? a.name : "active sprint")); }
     if (m === "rating") return (sc.rating && sc.rating.question) || "Current question";
     if (m === "map") return ({ europe: "Europe", world: "World", netherlands: "Netherlands" }[(sc.map || {}).area]) || "Where are you?";
     if (m === "slides") return ((sc.slides || {}).deck || "Current deck") + " · slide " + ((sc.slides || {}).slide || 1);
@@ -389,7 +389,8 @@
     } else if (m === "sprint") {
       const c = sc.sprint || (sc.sprint = { full: false, moment: "" });
       h += field("Moment", '<select id="fSpMoment"><option value="">Reveal the road</option><option value="checkin"' + (c.moment === "checkin" ? " selected" : "") +
-        '>Check-in (closed stories fly in)</option><option value="gallery"' + (c.moment === "gallery" ? " selected" : "") + ">Gallery of closed sprints</option><option value=\"stats\"" + (c.moment === "stats" ? " selected" : "") + ">Team stats</option></select>");
+        '>Check-in (closed stories fly in)</option><option value="gallery"' + (c.moment === "gallery" ? " selected" : "") + ">Gallery of closed sprints</option><option value=\"stats\"" + (c.moment === "stats" ? " selected" : "") + ">Team stats</option><option value=\"confidence\"" +
+        (c.moment === "confidence" ? " selected" : "") + ">Goal confidence vote</option><option value=\"value\"" + (c.moment === "value" ? " selected" : "") + ">Value cards (sprint review)</option></select>");
       h += field("Size", '<select id="fSpFull"><option value="">Beside you</option><option value="full"' + (c.full ? " selected" : "") + ">Full screen</option></select>");
       h += '<p class="hint" style="margin-top:-8px;margin-bottom:14px">The numbers come from the Sprints panel (left).</p>';
     } else if (m === "brb" && sc.show.includes("countdown")) {
@@ -550,7 +551,7 @@
   // ---------------------------------------------------------------- EDIT: the Sprints panel (Road to success)
   // Everything stays on this Mac (sprints.json). No Jira connection, no names of people.
   const SP = { sel: null, creating: false, tab: store.get("sprintTab", "paste"), text: "", file: "", result: null,
-               mapping: {}, sprintName: "", replace: false, msg: "", err: "" };
+               mapping: {}, sprintName: "", replace: false, msg: "", err: "", vEdit: null, vText: "", vDetail: "" };
   const WEATHER = { sunny: ["Sunny", "on track or ahead"], cloudy: ["Cloudy", "a little behind"], storm: ["Storm", "far behind"] };
   const WICON = {
     sunny: '<circle cx="12" cy="12" r="4.2" fill="#FFC861" stroke="none"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="#FFC861"/>',
@@ -564,7 +565,8 @@
   function sprintKey() {
     const d = S.sprint || {};
     return JSON.stringify([d.sprints, d.active && [d.active.now, d.active.weather, d.active.checkins && d.active.checkins.length, d.active.stories,
-      d.active.forecast && d.active.forecast.message], d.settings, d.on, d.full, d.view, d.moment, d.step, SP.sel, SP.creating, SP.tab, SP.result, SP.msg, SP.err]);
+      d.active.forecast && d.active.forecast.message, d.active.why, d.active.values, d.active.confidence], d.settings, d.on, d.full, d.view, d.moment, d.step, d.valueStep,
+      SP.sel, SP.creating, SP.tab, SP.result, SP.msg, SP.err, SP.vEdit]);
   }
 
   function chartSvg(a, mode) {
@@ -665,6 +667,60 @@
       (st.earlierAvg != null ? " · earlier sprints " + nfmt(st.earlierAvg) + " pts on average" : "") + ". Show it with “Team stats” below.</p>";
   }
 
+  // goal confidence: the team votes 1 to 5 (counts only)
+  const CONF = ["Not at all", "Doubtful", "Maybe", "Likely", "Very sure"];
+  function confidenceHtml(a) {
+    const rounds = a.confidence || [], t = new Date();
+    const today = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
+    const r = rounds.length && rounds[rounds.length - 1].date === today ? rounds[rounds.length - 1] : null;
+    const before = rounds.filter((x) => x !== r).slice(-4);
+    let h = '<div class="grp">GOAL CONFIDENCE</div><p class="hint" style="margin-top:0">“How sure are we to reach the sprint goal?” Show the vote and the team types 1 to 5 in the chat. ' +
+      "Or add votes here (for people in the room).</p>";
+    h += '<div class="sp-conf">' + [1, 2, 3, 4, 5].map((n) => '<button class="btn2 small" data-spvote="' + n + '" title="' + CONF[n - 1] + '"><b>' + n + "</b><small>" +
+      ((r && r.counts[n - 1]) || 0) + "</small></button>").join("") + "</div>";
+    h += '<div class="row-btns"><span class="muted small">' + (r ? "Today: " + r.n + " vote" + (r.n === 1 ? "" : "s") + ", average " + Number(r.avg).toFixed(1) + " / 5" : "No votes today yet") +
+      (before.length ? " · before: " + before.map((x) => esc(x.date.slice(5)) + " " + Number(x.avg).toFixed(1)).join(", ") : "") + "</span>" +
+      (r ? '<button id="spConfClear" class="btn2 small">Clear today</button>' : "") + "</div>";
+    return h;
+  }
+
+  // value cards: what customers get, in their words
+  function valuesHtml(a) {
+    const vals = a.values || [];
+    let h = '<div class="grp">VALUE CARDS (SPRINT REVIEW)</div><p class="hint" style="margin-top:0">What customers get from this sprint, in their words. Up to six, with an optional picture.</p>';
+    h += vals.map((v, i) => '<div class="sp-value"><div><b>' + esc(v.text) + "</b>" + (v.detail ? '<div class="muted small">' + esc(v.detail) + "</div>" : "") +
+      (v.image ? '<div class="small sp-pic">Picture added</div>' : "") + '</div><div class="sp-vbtns">' +
+      '<button class="btn2 small" data-spv="up" data-id="' + esc(v.id) + '"' + (i === 0 ? " disabled" : "") + ' title="Move up">↑</button>' +
+      '<button class="btn2 small" data-spv="down" data-id="' + esc(v.id) + '"' + (i === vals.length - 1 ? " disabled" : "") + ' title="Move down">↓</button>' +
+      '<button class="btn2 small" data-spv="edit" data-id="' + esc(v.id) + '">Edit</button>' +
+      '<label class="btn2 small">' + (v.image ? "New picture" : "Picture") + '<input type="file" accept="image/*" data-spvimg="' + esc(v.id) + '" hidden></label>' +
+      (v.image ? '<button class="btn2 small" data-spv="nopic" data-id="' + esc(v.id) + '">No picture</button>' : "") +
+      '<button class="btn2 small" data-spv="del" data-id="' + esc(v.id) + '" title="Remove">✕</button></div></div>').join("");
+    if (vals.length < 6 || SP.vEdit) {
+      h += field(SP.vEdit ? "Change this card" : "New card", '<input id="spVText" type="text" maxlength="90" value="' + esc(SP.vText) + '" placeholder="e.g. Customers can now pay with iDEAL">');
+      h += field("One line more (optional)", '<input id="spVDetail" type="text" maxlength="140" value="' + esc(SP.vDetail) + '" placeholder="e.g. Checkout in one click, on phone and laptop">');
+      h += '<div class="row-btns"><button id="spVSave" class="btn2 small primary">' + (SP.vEdit ? "Save card" : "Add card") + "</button>" +
+        (SP.vEdit ? '<button id="spVCancel" class="btn2 small">Cancel</button>' : "") + "</div>";
+    }
+    return h;
+  }
+
+  // a picture made small in the window before it is sent (at most 1200 px wide)
+  function smallPicture(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const sc = Math.min(1, 1200 / img.width, 900 / img.height), c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(img.width * sc)); c.height = Math.max(1, Math.round(img.height * sc));
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL("image/jpeg", 0.86));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("bad picture")); };
+      img.src = url;
+    });
+  }
+
   function renderSprints(body) {
     const d = S.sprint;
     $("sideTitle").textContent = "Sprints";
@@ -678,10 +734,11 @@
     if (SP.err) h += '<p class="err">' + esc(SP.err) + "</p>";
     if (SP.msg) h += '<p class="sp-ok">' + esc(SP.msg) + "</p>";
     // details
-    const v = SP.creating ? { name: "", goal: "", start: "", end: "", committed: "" } : (cur || {});
+    const v = SP.creating ? { name: "", goal: "", why: "", start: "", end: "", committed: "" } : (cur || {});
     h += '<div class="grp">' + (SP.creating ? "NEW SPRINT" : "SPRINT DETAILS") + "</div>";
     h += field("Name", '<input id="spName" type="text" maxlength="60" value="' + esc(v.name) + '" placeholder="e.g. Sprint 14">');
     h += field("Sprint goal", '<input id="spGoal" type="text" maxlength="120" value="' + esc(v.goal) + '" placeholder="On the finish flag">');
+    h += field("Why it matters", '<input id="spWhy" type="text" maxlength="140" value="' + esc(v.why || "") + '" placeholder="e.g. So new customers can pay in one click">');
     h += '<div class="sp-row">' + field("Start", '<input id="spStart" type="date" value="' + esc(v.start) + '">') + field("End", '<input id="spEnd" type="date" value="' + esc(v.end) + '">') +
       field("Committed points", '<input id="spCommitted" type="number" min="0" step="0.5" value="' + esc(v.committed === "" ? "" : nfmt(v.committed)) + '">') + "</div>";
     if (SP.creating) {
@@ -698,6 +755,8 @@
       h += '<div class="sp-weather">' + wIcon(a.weather) + "<div><b>" + esc(w[0]) + '</b> <span class="muted">' + esc(w[1]) + "</span><div>" + esc((a.forecast || {}).message || "") + "</div></div></div>";
       h += chartSvg(a, (d.settings || {}).mode);
       h += statsHtml(a.stats);
+      h += confidenceHtml(a);
+      h += valuesHtml(a);
       // update data
       h += '<div class="grp">UPDATE DATA</div><div class="seg wide teal sp-tabs">' + [["paste", "Paste"], ["csv", "CSV file"], ["manual", "Manual"]].map(([k, t]) =>
         '<button data-sptab="' + k + '" aria-pressed="' + (SP.tab === k) + '">' + t + "</button>").join("") + "</div>";
@@ -722,10 +781,14 @@
       h += '<div class="grp">ON SCREEN</div><div class="sp-moments">' +
         '<button class="btn2 small' + (d.on ? " show-on" : "") + '" data-spa="toggle">' + (d.on ? "Hide" : "Show (reveal)") + "</button>" +
         '<button class="btn2 small" data-spa="checkin">Check-in</button>' +
-        '<button class="btn2 small" data-spa="next">' + (step ? (step.finished ? "Next: done" : "Next story (" + step.at + "/" + step.of + ")") : "Next story") + "</button>" +
+        '<button class="btn2 small" data-spa="next">' + (d.on && d.view === "value" ? (d.valueStep ? "Next card (" + d.valueStep.at + "/" + d.valueStep.of + ")" : "Cards one by one") :
+          step ? (step.finished ? "Next: done" : "Next story (" + step.at + "/" + step.of + ")") : "Next story") + "</button>" +
         '<button class="btn2 small" data-spa="celebrate">Celebrate</button>' +
         '<button class="btn2 small' + (d.on && d.view === "gallery" ? " show-on" : "") + '" data-spa="gallery">Gallery</button>' +
         '<button class="btn2 small' + (d.on && d.view === "stats" ? " show-on" : "") + '" data-spa="stats">Team stats</button>' +
+        '<button class="btn2 small' + (d.on && d.view === "confidence" ? " show-on" : "") + '" data-spa="confidence">Confidence vote</button>' +
+        '<button class="btn2 small' + (d.on && d.view === "value" ? " show-on" : "") + '" data-spa="value">Value cards</button>' +
+
         '<button class="btn2 small' + (d.full ? " show-on" : "") + '" data-spa="fullscreen">Full screen</button></div>' +
         '<div class="seg wide sp-mode" style="margin-top:10px">' + [["burndown", "Burndown"], ["burnup", "Burnup"]].map(([k, t]) =>
           '<button data-spmode="' + k + '" aria-pressed="' + (((d.settings || {}).mode || "burndown") === k) + '">' + t + "</button>").join("") + "</div>";
@@ -741,7 +804,7 @@
     }
     h += '<p class="hint">Stored on this Mac only (sprints.json). Scores are for the whole team: no names on screen.</p>';
     const keys = [["toggle", "Show / hide"], ["show", "Show (the road draws itself)"], ["hide", "Hide"], ["checkin", "Check-in moment"], ["next", "Next story"],
-      ["celebrate", "Celebrate"], ["gallery", "Gallery of sprints"], ["stats", "Team stats"], ["fullscreen", "Full screen / beside you"], ["mode", "Burndown / burnup"], ["save", "Save today's check-in (from the stories)"]];
+      ["celebrate", "Celebrate"], ["gallery", "Gallery of sprints"], ["stats", "Team stats"], ["confidence", "Goal confidence vote"], ["value", "Value cards"], ["value?step=1", "Value cards, one per Next story press"], ["vote?n=4", "Add a confidence vote by hand (n = 1 to 5)"], ["fullscreen", "Full screen / beside you"], ["mode", "Burndown / burnup"], ["save", "Save today's check-in (from the stories)"]];
     h += '<details class="sp-settings"><summary>Stream Deck keys</summary><p class="hint" style="margin-top:0">Stream Deck: System → Website, “Access in background” on. Icons are in the stream-deck-icons folder (sprint-….png).</p>' +
       keys.map(([k, t]) => '<div class="sp-key"><span>' + esc(t) + "</span><code>http://127.0.0.1:" + (S.port || 8765) + "/sprint/" + k + "</code></div>").join("") + "</details>";
     body.innerHTML = h;
@@ -751,7 +814,7 @@
   function bindSprints(body, cur) {
     const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
     const rerender = () => { sideKey = ""; renderSide(true); };
-    const details = () => ({ name: $("spName").value, goal: $("spGoal").value, start: $("spStart").value, end: $("spEnd").value, committed: $("spCommitted").value });
+    const details = () => ({ name: $("spName").value, goal: $("spGoal").value, why: $("spWhy").value, start: $("spStart").value, end: $("spEnd").value, committed: $("spCommitted").value });
     on("spSel", "change", (e) => { SP.sel = e.target.value; SP.creating = false; SP.err = ""; SP.msg = ""; rerender(); });
     on("spNew", "click", () => { SP.creating = true; SP.err = ""; SP.msg = ""; rerender(); });
     on("spNewCancel", "click", () => { SP.creating = false; rerender(); });
@@ -802,6 +865,35 @@
       rerender();
     });
     body.querySelectorAll("[data-spa]").forEach((b) => b.addEventListener("click", () => spAction(b.dataset.spa)));
+    body.querySelectorAll("[data-spvote]").forEach((b) => b.addEventListener("click", async () => { await spPost("confidence", { vote: b.dataset.spvote }); rerender(); }));
+    on("spConfClear", "click", () => askConfirm("Clear today's votes?", "Today's goal confidence round is removed. Earlier rounds stay.", "Clear", async () => {
+      await spPost("confidence", { counts: [0, 0, 0, 0, 0] }); rerender(); }));
+    on("spVText", "input", (e) => { SP.vText = e.target.value; });
+    on("spVDetail", "input", (e) => { SP.vDetail = e.target.value; });
+    on("spVSave", "click", async () => {
+      if (!SP.vText.trim()) { SP.err = "Write what customers get, for example: Customers can now pay with iDEAL."; rerender(); return; }
+      const j = await spPost("value", { op: "save", id: SP.vEdit, text: SP.vText, detail: SP.vDetail });
+      if (j.ok) { SP.msg = SP.vEdit ? "Card saved." : "Card added."; SP.vEdit = null; SP.vText = ""; SP.vDetail = ""; }
+      rerender();
+    });
+    on("spVCancel", "click", () => { SP.vEdit = null; SP.vText = ""; SP.vDetail = ""; rerender(); });
+    body.querySelectorAll("[data-spv]").forEach((b) => b.addEventListener("click", async () => {
+      const id = b.dataset.id, op = b.dataset.spv, card = ((S.sprint.active || {}).values || []).find((v) => v.id === id) || {};
+      if (op === "edit") { SP.vEdit = id; SP.vText = card.text || ""; SP.vDetail = card.detail || ""; rerender(); return; }
+      if (op === "del") { askConfirm("Remove this card?", "“" + (card.text || "") + "”", "Remove", async () => { await spPost("value", { op: "delete", id }); rerender(); }); return; }
+      if (op === "nopic") await spPost("value", { op: "image", id, image: "" });
+      else await spPost("value", { op: "move", id, step: op === "up" ? -1 : 1 });
+      rerender();
+    }));
+    body.querySelectorAll("[data-spvimg]").forEach((inp) => inp.addEventListener("change", async () => {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      try {
+        const j = await spPost("value", { op: "image", id: inp.dataset.spvimg, image: await smallPicture(f) });
+        if (j.ok) SP.msg = "Picture added.";
+      } catch (e) { SP.err = "That picture could not be read. Try a JPEG or PNG."; }
+      rerender();
+    }));
     body.querySelectorAll("[data-spmode]").forEach((b) => b.addEventListener("click", async () => { await spPost("settings", { mode: b.dataset.spmode }); rerender(); }));
     on("spSetSave", "click", async () => {
       const j = await spPost("settings", { doneStatuses: $("spDoneList").value, cloudy: $("spCloudy").value, storm: $("spStorm").value });
@@ -978,9 +1070,12 @@
         "</b></div><div><small>Days left</small><b>" + (n.daysLeft || 0) + '</b></div><div><small>Weather</small><b class="sp-w">' + wIcon(a.weather, 26) + "</b></div></div>" +
         '<div class="q">' + esc((a.forecast || {}).message || "") + "</div>" +
         '<div class="m-actions"><button class="btn2 amber" data-act="/sprint/checkin">Check-in</button><button class="btn2" data-act="/sprint/next">' +
-        (d.step ? (d.step.finished ? "Next: done" : "Next story (" + d.step.at + "/" + d.step.of + ")") : "Next story") +
+        (d.view === "value" ? (d.valueStep ? "Next card (" + d.valueStep.at + "/" + d.valueStep.of + ")" : "Cards one by one") :
+          d.step ? (d.step.finished ? "Next: done" : "Next story (" + d.step.at + "/" + d.step.of + ")") : "Next story") +
         '</button><button class="btn2" data-act="/sprint/celebrate">Celebrate</button><button class="btn2" data-act="/sprint/gallery">' + (d.view === "gallery" ? "Back to the road" : "Gallery") +
         '</button><button class="btn2" data-act="/sprint/stats">' + (d.view === "stats" ? "Back to the road" : "Team stats") +
+        '</button><button class="btn2" data-act="/sprint/confidence">' + (d.view === "confidence" ? "Back to the road" : "Confidence vote") +
+        '</button><button class="btn2" data-act="/sprint/value">' + (d.view === "value" ? "Back to the road" : "Value cards") +
         '</button><button class="btn2" data-act="/sprint/fullscreen">' + (d.full ? "Beside me" : "Full screen") + '</button><button class="btn2" data-act="/sprint/mode">' +
         ((d.settings || {}).mode === "burnup" ? "Burndown" : "Burnup") + "</button></div>";
       void w;

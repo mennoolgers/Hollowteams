@@ -19,7 +19,7 @@ from sprints import SprintStore
 from timeline import Timelines
 from web import start_server
 
-VERSION = "5.3"
+VERSION = "5.4"
 
 
 def local_ip() -> str:
@@ -122,6 +122,15 @@ class Controller:
         if "wheel" in self.effects.effects:   # whoever writes in the chat during the session is on the wheel
             self.effects.command("wheel", "chat", {"name": name})
         print(f"chat: {voter or name!r} wrote {text[:60]!r}", flush=True)   # visible in surplylive.log
+        fx = self.effects.effects.get("sprint")
+        if fx is not None and fx.is_on() and fx.view == "confidence":   # the team's goal confidence vote
+            vote = self.sprints.chat_vote(text)
+            if vote:
+                try:
+                    self.sprints.confidence_vote(vote, voter=voter or name)
+                    self.push_sprint()
+                except (KeyError, ValueError):
+                    pass
         for listener in ("poll", "choice", "map", "words", "quiz", "rating", "guess"):   # answers for each chat activity
             self.effects.command(listener, "chat", {"name": name, "text": text, "voter": voter or name})
 
@@ -503,7 +512,8 @@ class Controller:
             except Exception as exc:  # noqa: BLE001 - a broken sprints file must never stop the show
                 print("sprints:", exc, flush=True)
 
-    SPRINT_ACTIONS = ("toggle", "show", "hide", "checkin", "next", "celebrate", "mode", "fullscreen", "gallery", "stats", "save")
+    SPRINT_ACTIONS = ("toggle", "show", "hide", "checkin", "next", "celebrate", "mode", "fullscreen", "gallery", "stats", "confidence",
+                      "value", "vote", "save")
 
     def sprint_action(self, action: str, options=None) -> dict:
         """The Stream Deck keys and the buttons in the window. Short answers, for the Stream Deck."""
@@ -523,6 +533,13 @@ class Controller:
             self.push_sprint()
             return {"ok": True, "saved": snap["date"], "done": snap["done"], "remaining": snap["remaining"],
                     "closed": len(snap["closed"])}
+        if action == "vote":                               # a goal confidence vote by hand: /sprint/vote?n=4
+            try:
+                r = self.sprints.confidence_vote(int(float(options.get("n") or 0)))
+            except (KeyError, ValueError) as exc:
+                return {"ok": False, "error": str(exc).strip("'")}
+            self.push_sprint()
+            return {"ok": True, "votes": r["n"], "average": r["avg"]}
         if action not in self.SPRINT_ACTIONS:
             return {"ok": False, "error": "unknown sprint action", "actions": list(self.SPRINT_ACTIONS)}
         self.push_sprint()                                  # the newest numbers first
@@ -540,10 +557,10 @@ class Controller:
         num = lambda v: None if v in (None, "") else float(v)        # noqa: E731
         if what == "create":
             sprint = st.create(body.get("name") or "Sprint", body.get("goal") or "", body["start"], body["end"],
-                               num(body.get("committed")) or 0)
+                               num(body.get("committed")) or 0, why=body.get("why") or "")
             result = {"id": sprint["id"]}
         elif what == "update":
-            fields = {k: body[k] for k in ("name", "goal", "start", "end", "committed") if k in body}
+            fields = {k: body[k] for k in ("name", "goal", "why", "start", "end", "committed") if k in body}
             st.update(str(body.get("id")), **fields)
             result = {}
         elif what == "activate":
@@ -579,6 +596,25 @@ class Controller:
                                    remaining=num(body.get("remaining")) if manual and body.get("done") in (None, "") else None,
                                    scope=num(body.get("scope")))
             result = {"checkin": snap}
+        elif what == "confidence":                          # {"vote": 4} or {"counts": [0, 1, 3, 2, 0]}
+            if body.get("vote") not in (None, ""):
+                result = {"round": st.confidence_vote(int(body["vote"]))}
+            else:
+                result = {"round": st.confidence_set(body.get("counts") or [])}
+        elif what == "value":                               # the value cards
+            op, vid = body.get("op"), body.get("id") or None
+            if op == "save":
+                result = {"card": st.value_save(body.get("text"), body.get("detail"), vid)}
+            elif op == "delete":
+                st.value_delete(vid)
+                result = {}
+            elif op == "move":
+                st.value_move(vid, int(body.get("step") or 0))
+                result = {}
+            elif op == "image":
+                result = {"card": st.value_image(vid, body.get("image") or "")}
+            else:
+                raise KeyError("unknown value card action")
         else:
             raise KeyError("unknown sprint action")
         self.push_sprint()
@@ -759,7 +795,7 @@ class Controller:
         if "rating" in fx:
             scene["rating"] = {"question": fx["rating"].question, "again": False}
         if "sprint" in fx:
-            scene["sprint"] = {"full": fx["sprint"].full, "moment": fx["sprint"].view if fx["sprint"].view in ("gallery", "stats") else ""}
+            scene["sprint"] = {"full": fx["sprint"].full, "moment": fx["sprint"].view if fx["sprint"].view in ("gallery", "stats", "confidence", "value") else ""}
         return self.timelines.clean_scene(scene)
 
     def open_path(self, what):

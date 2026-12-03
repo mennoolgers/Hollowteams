@@ -4,16 +4,22 @@ Everything is stored locally in sprints.json in the SurplyLive folder (no Jira c
 admin rights needed). Scoring is at team level only: no names of people are read or stored.
 
 A sprint:
-  {"id", "name", "goal", "start": "2026-12-01", "end": "2026-12-12", "committed": 40,
+  {"id", "name", "goal", "why": "So new customers can pay in one click",
+   "start": "2026-12-01", "end": "2026-12-12", "committed": 40,
    "created": "2026-11-30T10:00:00", "status": "active" | "closed",
-   "stories": {"SL-101": {"key", "title", "points", "status", "resolved": "2026-12-03" | ""}},
-   "checkins": [{"date", "done", "remaining", "scope", "closed": ["SL-101", ...]}]}
+   "stories": {"SL-101": {"key", "title", "points", "status", "resolved": "2026-12-03" | "",
+                          "created": "2026-11-28" | ""}},
+   "checkins": [{"date", "done", "remaining", "scope", "closed": ["SL-101", ...]}],
+   "confidence": [{"date", "counts": [n1, n2, n3, n4, n5], "n", "avg"}],   (team votes, no names)
+   "values": [{"id", "text", "detail", "image": "" | "<file in sprint_images>"}]}
 
 The calculations (ideal line on working days, the team's current numbers, forecast, weather)
 are plain functions, so they are easy to test (tests/test_sprints.py).
 """
+import base64
 import json
 import math
+import re
 import threading
 import uuid
 from datetime import date, datetime, timedelta
@@ -21,6 +27,8 @@ from datetime import date, datetime, timedelta
 from settings import HERE
 
 DATA_FILE = HERE / "sprints.json"
+IMAGES = HERE / "sprint_images"                 # pictures for the value cards
+CONFIDENCE_VOTE = re.compile(r"^\s*([1-5])\s*(?:/\s*5|out of 5)?\s*[!.]*\s*$", re.I)
 DEFAULT_SETTINGS = {
     "done_statuses": ["Done", "Closed", "Resolved"],
     "cloudy_behind": 0.0,      # behind the ideal line by more than this share of the commitment: cloudy
@@ -370,7 +378,9 @@ def team_stats(sprint, today, settings=None, sprints_list=()):
             break
     now = current(sprint, today, settings)
     elapsed = max(1, len([d for d in days if d <= until]))
-    earlier = [sprint_result(x, settings) for x in sprints_list if x.get("status") == "closed" and x["id"] != sprint["id"]]
+    closed = sorted((x for x in sprints_list if x.get("status") == "closed" and x["id"] != sprint["id"]),
+                    key=lambda x: x["end"])
+    earlier = [sprint_result(x, settings) for x in closed]
     sizes = {"small": 0, "medium": 0, "large": 0}
     for x in done_stories:
         pts = float(x.get("points") or 0)
@@ -390,7 +400,83 @@ def team_stats(sprint, today, settings=None, sprints_list=()):
         "earlierAvg": round(sum(e["done"] for e in earlier) / len(earlier), 1) if earlier else None,
         "earlierBest": max((e["done"] for e in earlier), default=None),
         "earlierCount": len(earlier),
+        "sayDo": say_do(sprint, today, settings, closed, earlier),
+        "scopeChange": scope_change(sprint, now),
+        "cycle": cycle_time(sprint, today, settings, closed),
+        "confidence": (sprint.get("confidence") or [None])[-1],
     }
+
+
+def say_do(sprint, today, settings, closed, results):
+    """Commitment reliability: points done / points committed. For earlier sprints (the last five)
+    and where this sprint is heading at the current pace."""
+    rows = []
+    for x, r in zip(closed[-5:], results[-5:]):
+        committed = float(x.get("committed") or 0) or r["scope"]
+        if committed:
+            rows.append({"name": x["name"], "pct": round(100 * r["done"] / committed)})
+    committed = float(sprint.get("committed") or 0)
+    now = current(sprint, today, settings)
+    heading = None
+    if committed:
+        fc = forecast(sprint, today, settings)
+        projected = now["done"] if now["daysLeft"] <= 0 else min(now["scope"], now["done"] + fc["pace"] * now["daysLeft"])
+        heading = round(100 * projected / committed)
+    last3 = [r["pct"] for r in rows[-3:]]
+    avg = round(sum(last3) / len(last3)) if last3 else None
+    value = avg if avg is not None else heading
+    if value is None:
+        health = None
+    elif value < 80:
+        health = "over"                                   # done much less than promised: overcommitting
+    elif value > 100 and (len(last3) >= 2 and min(last3) > 100):
+        health = "under"                                  # always more than promised: undercommitting
+    else:
+        health = "healthy"
+    return {"earlier": rows, "avg": avg, "heading": heading,
+            "soFar": round(100 * now["done"] / committed) if committed else None, "health": health}
+
+
+def scope_change(sprint, now=None):
+    """Points added (or taken out) since the start: the total now against the commitment."""
+    committed = float(sprint.get("committed") or 0)
+    scope = float((now or current(sprint))["scope"])
+    change = round(scope - committed, 2) if committed else 0.0
+    return {"committed": committed, "scope": scope, "change": change,
+            "pct": round(100 * change / committed) if committed else 0}
+
+
+def _days_open(story):
+    try:
+        return (to_date(story["resolved"]) - to_date(story["created"])).days
+    except (KeyError, ValueError, TypeError):
+        return None
+
+
+def cycle_time(sprint, today=None, settings=None, closed=()):
+    """Average calendar days from created to done, for the stories done in this sprint (needs the
+    Created column in the import). Also the average of earlier sprints that have it."""
+    def times(x, until=None):
+        out = []
+        for st in (x.get("stories") or {}).values():
+            if st.get("resolved") and st.get("created") and story_done(st, settings) and \
+                    (until is None or to_date(st["resolved"]) <= until):
+                d = _days_open(st)
+                if d is not None and d >= 0:
+                    out.append(d)
+        return out
+    now = times(sprint, to_date(today) if today else None)
+    earlier = [t for x in closed[-3:] for t in times(x)]
+    med = None
+    if now:
+        srt = sorted(now)
+        mid = len(srt) // 2
+        med = srt[mid] if len(srt) % 2 else (srt[mid - 1] + srt[mid]) / 2
+    return {"avg": round(sum(now) / len(now), 1) if now else None, "median": med, "n": len(now),
+            "earlier": round(sum(earlier) / len(earlier), 1) if earlier else None}
+
+
+
 
 
 def scene_data(sprint, today, settings=None, sprints_list=()):
@@ -404,7 +490,9 @@ def scene_data(sprint, today, settings=None, sprints_list=()):
     for d, done, rem, sc in actual_line(sprint, today, settings):
         actual[workday_index(sprint, d)] = (round(done, 2), round(rem, 2), round(sc, 2))
     fc = forecast(sprint, today, settings)
-    return {"id": sprint["id"], "name": sprint["name"], "goal": sprint.get("goal") or "",
+    return {"id": sprint["id"], "name": sprint["name"], "goal": sprint.get("goal") or "", "why": sprint.get("why") or "",
+            "confidence": {"rounds": (sprint.get("confidence") or [])[-8:], "today": today.isoformat()},
+            "values": [dict(v, image=str(IMAGES / v["image"]) if v.get("image") else "") for v in sprint.get("values") or []],
             "start": sprint["start"], "end": sprint["end"], "committed": committed,
             "mode": settings.get("mode", "burndown"), "days": [d.isoformat() for d in days],
             "ideal": [round(committed * (1 - i / (n - 1)), 2) if n > 1 else 0.0 for i in range(n)],
@@ -425,6 +513,7 @@ class SprintStore:
         self.path = path
         self.lock = threading.Lock()
         self._today = today                                   # tests set a fixed day
+        self._voters = {}                                     # (sprint, day) -> {voter: vote}: memory only, never saved
         self.data = self._load()
 
     def today(self):
@@ -473,12 +562,13 @@ class SprintStore:
     def active(self):
         return next((s for s in self.data["sprints"] if s.get("status") == "active"), None)
 
-    def create(self, name, goal, start, end, committed, activate=True):
+    def create(self, name, goal, start, end, committed, activate=True, why=""):
         start, end = to_date(start), to_date(end)
         if end < start:
             raise ValueError("The end date is before the start date.")
         sprint = {"id": uuid.uuid4().hex[:10], "name": str(name).strip()[:60] or "Sprint",
-                  "goal": str(goal or "").strip()[:120], "start": start.isoformat(), "end": end.isoformat(),
+                  "goal": str(goal or "").strip()[:120], "why": str(why or "").strip()[:140],
+                  "start": start.isoformat(), "end": end.isoformat(),
                   "committed": max(0.0, float(committed or 0)), "created": datetime.now().isoformat(timespec="seconds"),
                   "status": "closed", "stories": {}, "checkins": []}
         with self.lock:
@@ -493,9 +583,9 @@ class SprintStore:
         if sprint is None:
             raise KeyError(sprint_id)
         with self.lock:
-            for key in ("name", "goal"):
+            for key, most in (("name", 60), ("goal", 120), ("why", 140)):
                 if key in fields:
-                    sprint[key] = str(fields[key] or "").strip()[:60 if key == "name" else 120]
+                    sprint[key] = str(fields[key] or "").strip()[:most]
             for key in ("start", "end"):
                 if fields.get(key):
                     sprint[key] = to_date(fields[key]).isoformat()
@@ -526,9 +616,147 @@ class SprintStore:
             self._write()
 
     def delete(self, sprint_id):
+        sprint = self.get(sprint_id)
         with self.lock:
             self.data["sprints"] = [s for s in self.data["sprints"] if s["id"] != sprint_id]
             self._write()
+        for v in (sprint or {}).get("values") or []:
+            if v.get("image"):
+                try:
+                    (IMAGES / v["image"]).unlink()
+                except OSError:
+                    pass
+
+    # ---- goal confidence: the team votes 1 to 5 (counts only, never who voted what)
+    def confidence_vote(self, value, voter=None, sprint_id=None):
+        """One vote for today's round. A voter (from the chat) who votes again changes their vote;
+        votes without a voter (typed in the panel) just add up. Who voted is kept in memory only."""
+        value = int(value)
+        if not 1 <= value <= 5:
+            raise ValueError("A vote is a number from 1 to 5.")
+        sprint = self.get(sprint_id) if sprint_id else self.active()
+        if sprint is None:
+            raise KeyError("no active sprint")
+        day = self.today().isoformat()
+        with self.lock:
+            rounds = sprint.setdefault("confidence", [])
+            if not rounds or rounds[-1]["date"] != day:
+                rounds.append({"date": day, "counts": [0, 0, 0, 0, 0], "n": 0, "avg": 0.0})
+            r = rounds[-1]
+            seen = self._voters.setdefault((sprint["id"], day), {})
+            if voter is not None and voter in seen:
+                r["counts"][seen[voter] - 1] = max(0, r["counts"][seen[voter] - 1] - 1)
+            if voter is not None:
+                seen[voter] = value
+            r["counts"][value - 1] += 1
+            self._tally(r)
+            self._write()
+        return r
+
+    @staticmethod
+    def _tally(r):
+        r["n"] = sum(r["counts"])
+        r["avg"] = round(sum((i + 1) * c for i, c in enumerate(r["counts"])) / r["n"], 2) if r["n"] else 0.0
+
+    def confidence_set(self, counts, sprint_id=None):
+        """Type or correct today's counts (five numbers for 1 to 5); all zero removes today's round."""
+        sprint = self.get(sprint_id) if sprint_id else self.active()
+        if sprint is None:
+            raise KeyError("no active sprint")
+        counts = [max(0, int(c or 0)) for c in list(counts)[:5]] + [0] * max(0, 5 - len(list(counts)))
+        day = self.today().isoformat()
+        with self.lock:
+            rounds = sprint.setdefault("confidence", [])
+            if rounds and rounds[-1]["date"] == day:
+                rounds.pop()
+            self._voters.pop((sprint["id"], day), None)
+            r = None
+            if sum(counts):
+                r = {"date": day, "counts": counts}
+                self._tally(r)
+                rounds.append(r)
+            self._write()
+        return r
+
+    @staticmethod
+    def chat_vote(text):
+        """1 to 5 when a chat message is just that number (like "4" or "4/5"), else None."""
+        m = CONFIDENCE_VOTE.match(str(text or ""))
+        return int(m[1]) if m else None
+
+    # ---- value cards: what customers get, in their words
+    def _values(self, sprint_id=None):
+        sprint = self.get(sprint_id) if sprint_id else self.active()
+        if sprint is None:
+            raise KeyError("no active sprint")
+        return sprint, sprint.setdefault("values", [])
+
+    def value_save(self, text, detail="", value_id=None, sprint_id=None):
+        text = str(text or "").strip()[:90]
+        if not text:
+            raise ValueError("Write what customers get, for example: Customers can now pay with iDEAL.")
+        sprint, values = self._values(sprint_id)
+        with self.lock:
+            card = next((v for v in values if v["id"] == value_id), None) if value_id else None
+            if card is None:
+                if len(values) >= 6:
+                    raise ValueError("Six value cards at most: keep the ones that matter most.")
+                card = {"id": uuid.uuid4().hex[:8], "image": ""}
+                values.append(card)
+            card.update(text=text, detail=str(detail or "").strip()[:140])
+            self._write()
+        return card
+
+    def value_delete(self, value_id, sprint_id=None):
+        sprint, values = self._values(sprint_id)
+        card = next((v for v in values if v["id"] == value_id), None)
+        if card is None:
+            raise KeyError(value_id)
+        with self.lock:
+            values.remove(card)
+            self._write()
+        self._drop_image(card)
+
+    def value_move(self, value_id, step, sprint_id=None):
+        sprint, values = self._values(sprint_id)
+        i = next((n for n, v in enumerate(values) if v["id"] == value_id), None)
+        if i is None:
+            raise KeyError(value_id)
+        j = max(0, min(len(values) - 1, i + int(step)))
+        with self.lock:
+            values.insert(j, values.pop(i))
+            self._write()
+
+    def value_image(self, value_id, data_url, sprint_id=None):
+        """A picture (a JPEG or PNG data URL, made small by the window) for a card; empty removes it."""
+        sprint, values = self._values(sprint_id)
+        card = next((v for v in values if v["id"] == value_id), None)
+        if card is None:
+            raise KeyError(value_id)
+        self._drop_image(card)
+        name = ""
+        if data_url:
+            m = re.match(r"^data:image/(jpeg|png);base64,(.+)$", str(data_url), re.S)
+            if not m:
+                raise ValueError("Choose a JPEG or PNG picture.")
+            raw = base64.b64decode(m[2])
+            if len(raw) > 6 * 1024 * 1024:
+                raise ValueError("That picture is too big.")
+            IMAGES.mkdir(exist_ok=True)
+            name = f"{sprint['id']}-{card['id']}-{uuid.uuid4().hex[:4]}.{'jpg' if m[1] == 'jpeg' else 'png'}"
+            (IMAGES / name).write_bytes(raw)
+        with self.lock:
+            card["image"] = name
+            self._write()
+        return card
+
+    @staticmethod
+    def _drop_image(card):
+        if card.get("image"):
+            try:
+                (IMAGES / card["image"]).unlink()
+            except OSError:
+                pass
 
     def update_settings(self, **fields):
         with self.lock:
@@ -604,11 +832,11 @@ class SprintStore:
         old = sprint.get("stories") or {}
         added = [k for k in stories if k not in old]
         changed = [k for k in stories if k in old and any(old[k].get(f) != stories[k][f]
-                                                         for f in ("title", "points", "status", "resolved"))]
+                                                         for f in ("title", "points", "status", "resolved", "created"))]
         removed = [k for k in old if k not in stories] if replace else []
         merged = {} if replace else dict(old)
         for k, v in stories.items():
-            merged[k] = {f: v[f] for f in ("key", "title", "points", "status", "resolved")}
+            merged[k] = {f: v.get(f, "") for f in ("key", "title", "points", "status", "resolved", "created")}
         # stories done now that no earlier check-in has counted yet
         trial = dict(sprint, stories=merged)
         calc = from_stories(trial, self.today(), self.settings)
@@ -642,6 +870,8 @@ class SprintStore:
         today = self.today()
         now = current(sprint, today, self.settings)
         return {**{k: sprint[k] for k in ("id", "name", "goal", "start", "end", "committed", "status")},
+                "why": sprint.get("why") or "", "values": sprint.get("values") or [],
+                "confidence": (sprint.get("confidence") or [])[-8:],
                 "now": now, "weather": weather(sprint, today, self.settings),
                 "forecast": forecast(sprint, today, self.settings),
                 "ideal": [(d.isoformat(), round(v, 2)) for d, v in ideal_line(sprint)],
@@ -657,7 +887,8 @@ class SprintStore:
 
     def overview(self):
         return {"active": self.summary(), "settings": {k: v for k, v in self.settings.items()},
-                "sprints": [{k: s[k] for k in ("id", "name", "goal", "start", "end", "committed", "status", "created")}
+                "sprints": [{**{k: s[k] for k in ("id", "name", "goal", "start", "end", "committed", "status", "created")},
+                             "why": s.get("why") or ""}
                             for s in sorted(self.data["sprints"], key=lambda s: s["start"], reverse=True)]}
 
 
@@ -673,14 +904,26 @@ def demo_sprint(today):
                ("DEMO-107", "Case study: logistics", 5), ("DEMO-108", "Onboarding video", 3)]
     worked = [d for d in working_days(start, today)]
     sprint = {"id": "demo", "name": "Demo sprint", "goal": "Launch the spring campaign",
-              "start": start.isoformat(), "end": end.isoformat(), "committed": 40.0,
+              "why": "So new customers find us in spring and sign up in one go",
+              "start": start.isoformat(), "end": end.isoformat(), "committed": 36.0,
               "created": datetime.now().isoformat(timespec="seconds"), "status": "active", "stories": {}, "checkins": []}
     for i, (key, title, pts) in enumerate(stories):
         resolved = ""
         if i < max(0, len(worked) - 1) and i < 5:            # the first stories are done, one per working day
             resolved = worked[min(i + 1, len(worked) - 1)].isoformat()
+        created = (start - timedelta(days=(3 + 2 * i) % 7)).isoformat()
         sprint["stories"][key] = {"key": key, "title": title, "points": float(pts),
-                                  "status": "Done" if resolved else "In Progress", "resolved": resolved}
+                                  "status": "Done" if resolved else "In Progress", "resolved": resolved, "created": created}
+    sprint["values"] = [
+        {"id": "v1", "text": "New customers get a warm welcome email", "detail": "Sent the moment they sign up, with three tips to get started", "image": ""},
+        {"id": "v2", "text": "Dutch visitors see prices in their own language", "detail": "Fewer questions to support about what is included", "image": ""},
+        {"id": "v3", "text": "Anyone can sign up for the spring webinar", "detail": "One landing page, live in all channels", "image": ""}]
+    sprint["confidence"] = []
+    for d, counts in ((start + timedelta(days=1), [0, 1, 3, 2, 0]), (start + timedelta(days=3), [0, 0, 2, 4, 1])):
+        if d < today:
+            r = {"date": d.isoformat(), "counts": counts}
+            SprintStore._tally(r)
+            sprint["confidence"].append(r)
     first_week_end = start + timedelta(days=4)
     if first_week_end < today:                                # a check-in at the end of week one
         done, scope, keys = from_stories(sprint, first_week_end)
