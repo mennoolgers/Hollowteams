@@ -551,7 +551,8 @@
   // ---------------------------------------------------------------- EDIT: the Sprints panel (Road to success)
   // Everything stays on this Mac (sprints.json). No Jira connection, no names of people.
   const SP = { sel: null, creating: false, tab: store.get("sprintTab", "paste"), text: "", file: "", result: null,
-               mapping: {}, sprintName: "", replace: false, msg: "", err: "", vEdit: null, vText: "", vDetail: "" };
+               mapping: {}, sprintName: "", replace: false, msg: "", err: "", vEdit: null, vText: "", vDetail: "",
+               jEdit: false, jBoards: null, jBoardName: "", jCheckin: store.get("jiraCheckin", true), jResult: null, jBusy: false, jUrl: null, jEmail: null, jToken: "" };
   const WEATHER = { sunny: ["Sunny", "on track or ahead"], cloudy: ["Cloudy", "a little behind"], storm: ["Storm", "far behind"] };
   const WICON = {
     sunny: '<circle cx="12" cy="12" r="4.2" fill="#FFC861" stroke="none"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="#FFC861"/>',
@@ -566,7 +567,8 @@
     const d = S.sprint || {};
     return JSON.stringify([d.sprints, d.active && [d.active.now, d.active.weather, d.active.checkins && d.active.checkins.length, d.active.stories,
       d.active.forecast && d.active.forecast.message, d.active.why, d.active.values, d.active.confidence], d.settings, d.on, d.full, d.view, d.moment, d.step, d.valueStep,
-      SP.sel, SP.creating, SP.tab, SP.result, SP.msg, SP.err, SP.vEdit]);
+      SP.sel, SP.creating, SP.tab, SP.result, SP.msg, SP.err, SP.vEdit,
+      d.jira, SP.jEdit, SP.jBoards, SP.jResult, SP.jBusy]);
   }
 
   function chartSvg(a, mode) {
@@ -664,7 +666,43 @@
       (st.weekStories == null ? "–" : st.weekStories) + "</b></div><div><small>Per day</small><b>" + nfmt(st.avgPerDay) + "</b></div><div><small>Streak</small><b>" + (st.streak || 0) + "</b></div></div>" +
       '<div class="sp-bars">' + bars + "</div>" +
       '<p class="hint">Best day ' + esc(best) + (st.biggest ? " · biggest story " + esc(st.biggest.key) + " (" + nfmt(st.biggest.points) + " pts)" : "") +
-      (st.earlierAvg != null ? " · earlier sprints " + nfmt(st.earlierAvg) + " pts on average" : "") + ". Show it with “Team stats” below.</p>";
+      (st.earlierAvg != null ? " · earlier sprints " + nfmt(st.earlierAvg) + " pts on average" : "") + ". Show it with “Team stats” above.</p>";
+  }
+
+  // the optional Jira connection (read-only; the token never comes back to the window)
+  function jiraHtml(j) {
+    let h = "";
+    if (!j.url || !j.hasToken || SP.jEdit) {
+      h += '<p class="hint" style="margin-top:0">Get your stories straight from Jira. You need a personal API token, no admin rights: in Jira Cloud go to ' +
+        "id.atlassian.com, Security, API tokens, Create API token. People are never fetched.</p>";
+      h += field("Jira address", '<input id="spJUrl" type="text" value="' + esc(SP.jUrl != null ? SP.jUrl : j.url || "") + '" placeholder="yourcompany.atlassian.net">');
+      h += field("Your email (Jira Cloud)", '<input id="spJEmail" type="text" inputmode="email" autocomplete="email" value="' + esc(SP.jEmail != null ? SP.jEmail : j.email || "") + '" placeholder="Leave empty for Jira Server with a personal access token">');
+      h += field("API token", '<input id="spJToken" type="password" autocomplete="off" value="' + esc(SP.jToken) + '" placeholder="' + (j.hasToken ? "Saved. Type a new one to replace it." : "Paste your API token here") + '">');
+      h += '<div class="row-btns"><button id="spJSave" class="btn2 small primary"' + (SP.jBusy ? " disabled" : "") + ">" + (SP.jBusy ? "Connecting…" : "Connect") + "</button>" +
+        (SP.jEdit ? '<button id="spJEditCancel" class="btn2 small">Cancel</button>' : "") + (j.url || j.hasToken ? '<button id="spJForget" class="btn2 small">Disconnect</button>' : "") + "</div>";
+      h += '<p class="hint">The token stays on this Mac (jira.json, readable by you only). It is never shown on screen.</p>';
+      return h;
+    }
+    if (!j.board || SP.jBoards) {
+      h += '<p class="sp-ok" style="margin-top:0">Connected to ' + esc(j.url.replace(/^https?:\/\//, "")) + ".</p>";
+      h += '<div class="sp-row">' + field("Find your board", '<input id="spJBoardName" type="text" value="' + esc(SP.jBoardName) + '" placeholder="Part of the board name, or leave empty">') + "</div>";
+      h += '<div class="row-btns"><button id="spJFind" class="btn2 small primary"' + (SP.jBusy ? " disabled" : "") + ">" + (SP.jBusy ? "Looking…" : "Find boards") + "</button>" +
+        (j.board ? '<button id="spJBoardsCancel" class="btn2 small">Cancel</button>' : "") + "</div>";
+      if (SP.jBoards) h += SP.jBoards.length ? '<div class="sp-boards">' + SP.jBoards.map((b) => '<button class="btn2 small" data-spjboard="' + b.id + '" data-name="' + esc(b.name) + '">' + esc(b.name) +
+        (b.type && b.type !== "scrum" ? ' <span class="muted">(' + esc(b.type) + ")</span>" : "") + "</button>").join("") + "</div>" : SP.jSearched ? '<p class="hint">No boards found with that name.</p>' : "";
+      return h;
+    }
+    h += '<div class="sp-jira"><div><small class="muted">Board</small><b>' + esc(j.board.name) + '</b></div><div class="sp-vbtns"><button id="spJBoards" class="btn2 small">Change board</button>' +
+      '<button id="spJEdit" class="btn2 small">Connection</button></div></div>';
+    h += '<label class="sp-check"><input id="spJCheckin" type="checkbox"' + (SP.jCheckin ? " checked" : "") + "> Also save today's check-in</label>";
+    h += '<div class="row-btns"><button id="spJFetch" class="btn2 primary"' + (SP.jBusy ? " disabled" : "") + ">" + (SP.jBusy ? "Getting the stories…" : "Get stories from Jira") + "</button></div>";
+    const r = SP.jResult;
+    if (r) h += '<ul class="sp-sum"><li>' + (r.imported || 0) + " stories</li><li>" + (r.added || []).length + " new</li><li>" + (r.changed || []).length + " changed</li><li>" +
+      (r.newly_closed || []).length + " closed since the last check-in</li>" + ((r.removed || []).length ? "<li>" + r.removed.length + " left the sprint</li>" : "") + "</ul>" +
+      (r.new_sprint ? '<p class="hint">“' + esc(r.sprint) + "” is new here: it was made from Jira (name, dates and goal) and is the active sprint now. Its commitment is the total at this first fetch.</p>" : "") +
+      (r.checkin ? '<p class="hint">Check-in saved for ' + esc(r.checkin.date) + ".</p>" : "");
+    h += '<p class="hint">Gets the active sprint of this board: key, summary, status, story points, created and resolved dates. Stream Deck: /sprint/jira (add ?checkin=1 to save the check-in too).</p>';
+    return h;
   }
 
   // goal confidence: the team votes 1 to 5 (counts only)
@@ -754,13 +792,12 @@
         "</b></div><div><small>Remaining</small><b>" + nfmt(n.remaining) + "</b></div><div><small>Days left</small><b>" + (n.daysLeft || 0) + "</b></div></div>";
       h += '<div class="sp-weather">' + wIcon(a.weather) + "<div><b>" + esc(w[0]) + '</b> <span class="muted">' + esc(w[1]) + "</span><div>" + esc((a.forecast || {}).message || "") + "</div></div></div>";
       h += chartSvg(a, (d.settings || {}).mode);
-      h += statsHtml(a.stats);
-      h += confidenceHtml(a);
-      h += valuesHtml(a);
       // update data
-      h += '<div class="grp">UPDATE DATA</div><div class="seg wide teal sp-tabs">' + [["paste", "Paste"], ["csv", "CSV file"], ["manual", "Manual"]].map(([k, t]) =>
+      h += '<div class="grp">UPDATE DATA</div><div class="seg wide teal sp-tabs">' + [["jira", "Jira"], ["paste", "Paste"], ["csv", "CSV file"], ["manual", "Manual"]].map(([k, t]) =>
         '<button data-sptab="' + k + '" aria-pressed="' + (SP.tab === k) + '">' + t + "</button>").join("") + "</div>";
-      if (SP.tab === "paste") {
+      if (SP.tab === "jira") {
+        h += jiraHtml(d.jira || {});
+      } else if (SP.tab === "paste") {
         h += '<textarea id="spText" class="sp-paste" placeholder="Copy the rows from a Jira list or a spreadsheet, with the header line, and paste them here.">' + esc(SP.text) + "</textarea>" +
           (SP.result ? importResultHtml(SP.result) : '<button id="spRead" class="btn2 primary small">Read the rows</button>');
       } else if (SP.tab === "csv") {
@@ -774,7 +811,7 @@
           '<button id="spManual" class="btn2 primary small">Save check-in</button><p class="hint">Type the points done or the points remaining for today.</p>';
       }
       const last = (a.checkins || [])[(a.checkins || []).length - 1];
-      if (SP.tab !== "manual") h += '<div class="row-btns"><button id="spCheckin" class="btn2 small amber"' + (a.stories ? "" : " disabled") + '>Save check-in</button><span class="muted small sp-last">' +
+      if (SP.tab !== "manual" && SP.tab !== "jira") h += '<div class="row-btns"><button id="spCheckin" class="btn2 small amber"' + (a.stories ? "" : " disabled") + '>Save check-in</button><span class="muted small sp-last">' +
         (a.stories ? a.stories + " stories" : "No stories yet") + (last ? " · last check-in " + esc(last.date) : "") + "</span></div>";
       // on screen
       const step = d.step;
@@ -792,6 +829,9 @@
         '<button class="btn2 small' + (d.full ? " show-on" : "") + '" data-spa="fullscreen">Full screen</button></div>' +
         '<div class="seg wide sp-mode" style="margin-top:10px">' + [["burndown", "Burndown"], ["burnup", "Burnup"]].map(([k, t]) =>
           '<button data-spmode="' + k + '" aria-pressed="' + (((d.settings || {}).mode || "burndown") === k) + '">' + t + "</button>").join("") + "</div>";
+      h += statsHtml(a.stats);
+      h += confidenceHtml(a);
+      h += valuesHtml(a);
       // settings
       const st = d.settings || {};
       h += '<details class="sp-settings"><summary>Settings</summary>' +
@@ -801,10 +841,11 @@
         '<button id="spSetSave" class="btn2 small">Save settings</button></details>';
     } else if (!a && !SP.creating) {
       h += '<p class="hint">No active sprint. Make one with “New sprint”, or make a closed sprint active again.</p>';
+      if ((d.jira || {}).ready) h += '<button id="spJFetch" class="btn2 small primary">Get the sprint from Jira</button>';
     }
     h += '<p class="hint">Stored on this Mac only (sprints.json). Scores are for the whole team: no names on screen.</p>';
     const keys = [["toggle", "Show / hide"], ["show", "Show (the road draws itself)"], ["hide", "Hide"], ["checkin", "Check-in moment"], ["next", "Next story"],
-      ["celebrate", "Celebrate"], ["gallery", "Gallery of sprints"], ["stats", "Team stats"], ["confidence", "Goal confidence vote"], ["value", "Value cards"], ["value?step=1", "Value cards, one per Next story press"], ["vote?n=4", "Add a confidence vote by hand (n = 1 to 5)"], ["fullscreen", "Full screen / beside you"], ["mode", "Burndown / burnup"], ["save", "Save today's check-in (from the stories)"]];
+      ["celebrate", "Celebrate"], ["gallery", "Gallery of sprints"], ["stats", "Team stats"], ["confidence", "Goal confidence vote"], ["value", "Value cards"], ["value?step=1", "Value cards, one per Next story press"], ["vote?n=4", "Add a confidence vote by hand (n = 1 to 5)"], ["jira", "Get the stories from Jira"], ["jira?checkin=1", "Get the stories from Jira and save the check-in"], ["fullscreen", "Full screen / beside you"], ["mode", "Burndown / burnup"], ["save", "Save today's check-in (from the stories)"]];
     h += '<details class="sp-settings"><summary>Stream Deck keys</summary><p class="hint" style="margin-top:0">Stream Deck: System → Website, “Access in background” on. Icons are in the stream-deck-icons folder (sprint-….png).</p>' +
       keys.map(([k, t]) => '<div class="sp-key"><span>' + esc(t) + "</span><code>http://127.0.0.1:" + (S.port || 8765) + "/sprint/" + k + "</code></div>").join("") + "</details>";
     body.innerHTML = h;
@@ -865,6 +906,40 @@
       rerender();
     });
     body.querySelectorAll("[data-spa]").forEach((b) => b.addEventListener("click", () => spAction(b.dataset.spa)));
+    const jira = async (payload, busy) => {
+      SP.jBusy = true; rerender();
+      const j = await spPost("jira", payload);
+      SP.jBusy = false;
+      return j;
+    };
+    on("spJSave", "click", async () => {
+      const url = $("spJUrl").value.trim(), email = $("spJEmail").value.trim(), token = $("spJToken").value.trim();
+      SP.jUrl = url; SP.jEmail = email; SP.jToken = token;
+      if (!url) { SP.err = "Fill in your Jira address, like yourcompany.atlassian.net."; rerender(); return; }
+      const j = await jira({ op: "save", url, email, token });
+      if (j.ok) { SP.jEdit = false; SP.jBoards = null; SP.jUrl = SP.jEmail = null; SP.jToken = ""; SP.msg = "Connected to Jira."; }
+      rerender();
+    });
+    on("spJEdit", "click", () => { SP.jEdit = true; rerender(); });
+    on("spJEditCancel", "click", () => { SP.jEdit = false; SP.jUrl = SP.jEmail = null; SP.jToken = ""; rerender(); });
+    on("spJForget", "click", () => askConfirm("Disconnect from Jira?", "The address, email and token are removed from this Mac. Your sprints stay.", "Disconnect", async () => {
+      const j = await spPost("jira", { op: "forget" }); if (j.ok) { SP.jEdit = false; SP.jBoards = null; SP.jResult = null; SP.msg = "Disconnected from Jira."; } rerender(); }));
+    on("spJBoardName", "input", (e) => { SP.jBoardName = e.target.value; });
+    on("spJBoardName", "keydown", (e) => { if (e.key === "Enter") $("spJFind").click(); });
+    on("spJFind", "click", async () => { const j = await jira({ op: "boards", name: SP.jBoardName }); if (j.ok) { SP.jBoards = j.boards; SP.jSearched = true; } rerender(); });
+    on("spJBoards", "click", () => { SP.jBoards = []; SP.jSearched = false; rerender(); });
+    on("spJBoardsCancel", "click", () => { SP.jBoards = null; rerender(); });
+    body.querySelectorAll("[data-spjboard]").forEach((b) => b.addEventListener("click", async () => {
+      const j = await spPost("jira", { op: "board", id: b.dataset.spjboard, name: b.dataset.name });
+      if (j.ok) { SP.jBoards = null; SP.jResult = null; SP.msg = "Board chosen. Press “Get stories from Jira”."; }
+      rerender();
+    }));
+    on("spJCheckin", "change", (e) => { SP.jCheckin = e.target.checked; store.set("jiraCheckin", SP.jCheckin); });
+    on("spJFetch", "click", async () => {
+      const j = await jira({ op: "fetch", checkin: SP.jCheckin });
+      if (j.ok) { SP.jResult = j; SP.sel = (S.sprint.active || {}).id || SP.sel; SP.creating = false; SP.tab = "jira"; SP.msg = j.message || "Stories fetched from Jira."; }
+      rerender();
+    });
     body.querySelectorAll("[data-spvote]").forEach((b) => b.addEventListener("click", async () => { await spPost("confidence", { vote: b.dataset.spvote }); rerender(); }));
     on("spConfClear", "click", () => askConfirm("Clear today's votes?", "Today's goal confidence round is removed. Earlier rounds stay.", "Clear", async () => {
       await spPost("confidence", { counts: [0, 0, 0, 0, 0] }); rerender(); }));

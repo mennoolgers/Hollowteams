@@ -21,5 +21,7 @@ sprints.json
 sprints.json.tmp
 sprints.broken.json
 sprint_images/
+jira.json
+jira.json.tmp
 recordings/
 summaries/

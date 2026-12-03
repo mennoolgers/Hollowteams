@@ -16,3 +16,5 @@ pyobjc-framework-ApplicationServices>=10.0; sys_platform == "darwin"
 pywebview>=5.0; sys_platform == "darwin"
 sounddevice>=0.5
 soundfile>=0.12
+# Trusted certificates for the optional Jira connection:
+certifi>=2024.2.2

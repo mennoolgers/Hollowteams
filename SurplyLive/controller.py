@@ -16,10 +16,11 @@ from recorder import Recorder
 from runclock import RunClock
 from session import SessionLog
 from sprints import SprintStore
+from jira import JiraClient, JiraConfig
 from timeline import Timelines
 from web import start_server
 
-VERSION = "5.4"
+VERSION = "5.5"
 
 
 def local_ip() -> str:
@@ -80,6 +81,7 @@ class Controller:
         if "map" in self.effects.effects and self.state.get("map_area"):
             self.effects.command("map", "choose", {"name": self.state["map_area"]})
         self.sprints = SprintStore()        # the team's sprints (sprints.json), for the Road to success
+        self.jira = JiraConfig()            # the optional Jira connection (jira.json), read-only
         self._sprint_day = None
         self.push_sprint()
         self.timelines = Timelines(self.effects, self.state)
@@ -513,7 +515,7 @@ class Controller:
                 print("sprints:", exc, flush=True)
 
     SPRINT_ACTIONS = ("toggle", "show", "hide", "checkin", "next", "celebrate", "mode", "fullscreen", "gallery", "stats", "confidence",
-                      "value", "vote", "save")
+                      "value", "vote", "save", "jira")
 
     def sprint_action(self, action: str, options=None) -> dict:
         """The Stream Deck keys and the buttons in the window. Short answers, for the Stream Deck."""
@@ -533,6 +535,13 @@ class Controller:
             self.push_sprint()
             return {"ok": True, "saved": snap["date"], "done": snap["done"], "remaining": snap["remaining"],
                     "closed": len(snap["closed"])}
+        if action == "jira":                               # fetch the stories from Jira: /sprint/jira (?checkin=1)
+            try:
+                r = self.fetch_jira(checkin=str(options.get("checkin", "")).lower() in ("1", "true", "yes"))
+            except (KeyError, ValueError) as exc:
+                return {"ok": False, "error": str(exc).strip("'")}
+            return {"ok": True, "stories": r.get("imported", 0), "closed": len(r.get("newly_closed") or []),
+                    "checkin": bool(r.get("checkin"))}
         if action == "vote":                               # a goal confidence vote by hand: /sprint/vote?n=4
             try:
                 r = self.sprints.confidence_vote(int(float(options.get("n") or 0)))
@@ -596,6 +605,26 @@ class Controller:
                                    remaining=num(body.get("remaining")) if manual and body.get("done") in (None, "") else None,
                                    scope=num(body.get("scope")))
             result = {"checkin": snap}
+        elif what == "jira":                                # the Jira connection
+            op = body.get("op")
+            if op == "save":                                # address, email, token: tested, then saved
+                fields = {"url": body.get("url"), "email": body.get("email"), "token": body.get("token") or None}
+                JiraClient(self.jira.trial(**fields)).test()
+                self.jira.update(**fields)
+                result = {"tested": True}
+            elif op == "boards":
+                result = {"boards": JiraClient(self.jira).boards(body.get("name") or "")}
+            elif op == "board":
+                self.jira.update(board={"id": int(body["id"]), "name": str(body.get("name") or "")[:80]})
+                result = {}
+            elif op == "fetch":
+                result = self.fetch_jira(checkin=bool(body.get("checkin")))
+                return {k: v for k, v in result.items() if k != "ok"}
+            elif op == "forget":
+                self.jira.forget()
+                result = {}
+            else:
+                raise KeyError("unknown Jira action")
         elif what == "confidence":                          # {"vote": 4} or {"counts": [0, 1, 3, 2, 0]}
             if body.get("vote") not in (None, ""):
                 result = {"round": st.confidence_vote(int(body["vote"]))}
@@ -618,6 +647,17 @@ class Controller:
         else:
             raise KeyError("unknown sprint action")
         self.push_sprint()
+        return result
+
+    def fetch_jira(self, checkin=False):
+        """The active sprint of the chosen Jira board into SurplyLive (and today's check-in if asked)."""
+        fetched = JiraClient(self.jira).fetch()
+        result = self.sprints.import_jira(fetched)
+        if checkin:
+            snap = self.sprints.save_checkin()
+            result["checkin"] = {"date": snap["date"], "done": snap["done"], "closed": len(snap["closed"])}
+        self.push_sprint()
+        print(f"jira: {result.get('imported', 0)} stories from {fetched['sprint']['name']}", flush=True)
         return result
 
     def apply_settings(self, changed: list) -> list:
@@ -756,7 +796,7 @@ class Controller:
                     save_state(self.state)
                 self._map_seen = area
         if "sprint" in fx:
-            data["sprint"] = {**fx["sprint"].summary(), **self.sprints.overview()}
+            data["sprint"] = {**fx["sprint"].summary(), **self.sprints.overview(), "jira": self.jira.public()}
         data["timeline"] = self.timelines.summary()
         fx_highlight = fx.get("highlight")
         if fx_highlight is not None and not fx_highlight.is_on() and self.highlighted is not None \

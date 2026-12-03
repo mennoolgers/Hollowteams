@@ -97,8 +97,10 @@ def done_statuses(settings):
 
 
 def story_done(story, settings=None):
-    """Done when it has a resolved date, or a status in the done list."""
-    return bool(story.get("resolved")) or str(story.get("status") or "").strip().lower() in done_statuses(settings)
+    """Done when it has a resolved date, Jira says its status is a done status, or its status is in
+    the done list."""
+    return bool(story.get("resolved")) or bool(story.get("done")) or \
+        str(story.get("status") or "").strip().lower() in done_statuses(settings)
 
 
 def from_stories(sprint, day=None, settings=None):
@@ -829,14 +831,24 @@ class SprintStore:
         stories = result["stories"]
         if sprint_name:
             stories = {k: v for k, v in stories.items() if v.get("sprint") == sprint_name}
+        if sprint_name:
+            result["message"] += f", {len(stories)} in {sprint_name}"
+        return self._merge(sprint, stories, result, replace, dry_run, mapping, remembered)
+
+    FIELDS = ("key", "title", "points", "status", "resolved", "created", "done")
+
+    def _merge(self, sprint, stories, result, replace=False, dry_run=False, mapping=None, remembered=None):
+        """Put imported stories into the sprint (by key, never twice) and say what changed."""
         old = sprint.get("stories") or {}
         added = [k for k in stories if k not in old]
-        changed = [k for k in stories if k in old and any(old[k].get(f) != stories[k][f]
+        changed = [k for k in stories if k in old and any(old[k].get(f, "") != stories[k].get(f, "")
                                                          for f in ("title", "points", "status", "resolved", "created"))]
         removed = [k for k in old if k not in stories] if replace else []
         merged = {} if replace else dict(old)
         for k, v in stories.items():
-            merged[k] = {f: v.get(f, "") for f in ("key", "title", "points", "status", "resolved", "created")}
+            merged[k] = {f: v.get(f, "") for f in self.FIELDS if f != "done"}
+            if v.get("done"):
+                merged[k]["done"] = True
         # stories done now that no earlier check-in has counted yet
         trial = dict(sprint, stories=merged)
         calc = from_stories(trial, self.today(), self.settings)
@@ -848,8 +860,6 @@ class SprintStore:
         result.update(imported=len(stories), added=added, changed=changed, removed=removed,
                       newly_closed=newly, scope=calc[1] if calc else 0, done=calc[0] if calc else 0,
                       saved=False)
-        if sprint_name:
-            result["message"] += f", {len(stories)} in {sprint_name}"
         if dry_run:
             return result
         with self.lock:
@@ -857,10 +867,37 @@ class SprintStore:
             if not float(sprint.get("committed") or 0) and calc:
                 sprint["committed"] = calc[1]                 # no commitment typed yet: the imported total
             if mapping:
-                self.data["settings"]["mapping"] = {**remembered, **{f: h for f, h in mapping.items() if h}}
+                self.data["settings"]["mapping"] = {**(remembered or {}), **{f: h for f, h in mapping.items() if h}}
             self._write()
         result["saved"] = True
         return result
+
+    def import_jira(self, fetched):
+        """Stories fetched from Jira (jira.JiraClient.fetch). The Jira sprint gets its own sprint here,
+        matched by its Jira id: made the first time (name, goal and dates from Jira, the commitment is
+        the total at that moment), and made active. Then its stories are replaced by Jira's list."""
+        js = fetched["sprint"]
+        sprint = next((s for s in self.data["sprints"] if s.get("jira_id") == js["id"]), None)
+        start = to_date(js["start"]) if js.get("start") else self.today()
+        end = to_date(js["end"]) if js.get("end") else start + timedelta(days=11)
+        if end < start:
+            end = start
+        new = sprint is None
+        if new:
+            sprint = self.create(js["name"], js.get("goal") or "", start, end, 0)
+        with self.lock:
+            sprint["jira_id"] = js["id"]
+            sprint["name"] = str(js["name"]).strip()[:60] or sprint["name"]
+            sprint["start"], sprint["end"] = start.isoformat(), end.isoformat()
+            if js.get("goal") and not sprint.get("goal"):
+                sprint["goal"] = str(js["goal"]).strip()[:120]
+            if sprint.get("status") != "active":
+                self._activate(sprint["id"])
+            self._write()
+        n = len(fetched["stories"])
+        result = {"ok": True, "message": f"{n} stor{'y' if n == 1 else 'ies'} from Jira, {js['name']}",
+                  "errors": [], "new_sprint": new, "sprint": sprint["name"]}
+        return self._merge(sprint, fetched["stories"], result, replace=True)
 
     # ---- for the window and the scene
     def summary(self, sprint=None):

@@ -104,6 +104,38 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Jira connection (version 5.5)
+Get your stories straight from Jira, with your own API token. No admin rights needed, and paste and
+CSV keep working as before (nothing depends on the connection).
+
+**Set it up once** (Sprints panel, *Update data*, the **Jira** tab):
+1. **Jira address:** like `yourcompany.atlassian.net`.
+2. **Your email** and **API token**. Jira Cloud: make the token at id.atlassian.com, Security, API
+   tokens, Create API token. Jira Server or Data Center: leave the email empty and use a personal
+   access token.
+3. Press **Connect**. SurplyLive checks it with Jira first, and only saves it when Jira says yes.
+4. **Find your board** (type part of its name) and choose it.
+
+**Then, each time:** press **Get stories from Jira** (tick *Also save today's check-in* if you
+like). It fetches the board's active sprint: key, summary, status, story points, created and
+resolved dates. The first time a Jira sprint comes in, SurplyLive makes a sprint for it with the
+name, dates and goal from Jira and makes it the active sprint; its commitment is the total at that
+first fetch (you can change it). After that, the same sprint is updated. Your own goal and *why it
+matters* are never overwritten. Stories that left the sprint in Jira are removed here too.
+
+* A story counts as done when Jira puts its status in the done column, whatever the status is called.
+* Sub-tasks are skipped. The story points field is found by itself (the board's estimate field).
+* **People are never fetched:** assignee, reporter and similar fields are not even asked for.
+* The connection is kept in `jira.json` in the SurplyLive folder, readable by you only. The token is
+  never shown in the window, on screen or in the log. *Disconnect* removes it.
+* When Jira cannot be reached (no internet, VPN, or your company blocks API tokens), the panel says
+  why in plain words.
+
+| Key | Website address | Icon |
+|---|---|---|
+| Get the stories from Jira | `http://127.0.0.1:8765/sprint/jira` | `sprint-jira.png` |
+| Get the stories and save the check-in | `http://127.0.0.1:8765/sprint/jira?checkin=1` | `sprint-jira.png` |
+
 ## Sprint value: goal, confidence and value cards (version 5.4)
 Points show effort; these show value. All of it stays at team level: no names, no points per person.
 

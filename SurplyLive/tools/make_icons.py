@@ -357,11 +357,20 @@ def main():
     # Road to success (sprints): a road along the ideal line to a chequered flag, the team as a dot
     green, amber_c = (75, 211, 138), (245, 165, 90)
     for name, text in (("sprint", "Sprint road"), ("sprint-checkin", "Check-in"), ("sprint-next", "Next story"),
-                       ("sprint-celebrate", "Celebrate"), ("sprint-gallery", "Gallery"), ("sprint-stats", "Team stats"), ("sprint-confidence", "Confidence"), ("sprint-value", "Value cards"), ("sprint-mode", "Burn up/down"),
+                       ("sprint-celebrate", "Celebrate"), ("sprint-gallery", "Gallery"), ("sprint-stats", "Team stats"), ("sprint-confidence", "Confidence"), ("sprint-value", "Value cards"), ("sprint-jira", "From Jira"), ("sprint-mode", "Burn up/down"),
                        ("sprint-fullscreen", "Full screen"), ("sprint-save", "Save check-in")):
         img = glow_spot(base(c), (30, 14, 114, 98), green, alpha=55)
         d = ImageDraw.Draw(img)
-        if name == "sprint-confidence":                           # a gauge with a needle
+        if name == "sprint-jira":                                 # a cloud with an arrow down into a list
+            d.ellipse((30 * k, 22 * k, 70 * k, 58 * k), fill=white)
+            d.ellipse((54 * k, 12 * k, 100 * k, 56 * k), fill=white)
+            d.ellipse((84 * k, 28 * k, 114 * k, 58 * k), fill=white)
+            d.rectangle((48 * k, 40 * k, 100 * k, 58 * k), fill=white)
+            d.line((72 * k, 30 * k, 72 * k, 74 * k), fill=(38, 132, 255), width=7 * k)
+            d.polygon([(60 * k, 66 * k), (84 * k, 66 * k), (72 * k, 82 * k)], fill=(38, 132, 255))
+            for i, y in enumerate((86, 96)):
+                d.rounded_rectangle((34 * k, y * k, 110 * k, (y + 6) * k), 3 * k, fill=green if i == 0 else (111, 168, 220))
+        elif name == "sprint-confidence":                           # a gauge with a needle
             d.arc((26 * k, 22 * k, 118 * k, 114 * k), 180, 360, fill=(255, 255, 255, 70), width=12 * k)
             d.arc((26 * k, 22 * k, 118 * k, 114 * k), 180, 315, fill=green, width=12 * k)
             d.line((72 * k, 68 * k, 101 * k, 39 * k), fill=white, width=5 * k)

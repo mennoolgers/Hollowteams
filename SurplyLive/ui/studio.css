@@ -498,3 +498,9 @@ body.remote-view .mac-only { display: none !important; }
 .sp-value .sp-pic { color: #4BD38A; margin-top: 3px; }
 .sp-vbtns { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: 52%; }
 .sp-vbtns .btn2 { padding: 4px 8px; }
+/* Jira connection */
+.sp-jira { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; margin: 4px 0 10px;
+  border: 1px solid rgba(255,255,255,.12); border-radius: 10px; background: rgba(255,255,255,.03); }
+.sp-jira small { display: block; font-size: 11px; }
+.sp-boards { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; max-height: 240px; overflow: auto; }
+.sp-boards .btn2 { text-align: left; justify-content: flex-start; }
