@@ -17,5 +17,7 @@ music/*
 config.yaml.bak
 people_probe.txt
 ratings.json
+sprints.json
+sprints.json.tmp
 recordings/
 summaries/
