@@ -104,7 +104,7 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
-## Jira connection (version 5.5)
+## Jira connection (version 5.5.1)
 Get your stories straight from Jira, with your own API token. No admin rights needed, and paste and
 CSV keep working as before (nothing depends on the connection).
 
@@ -130,6 +130,23 @@ matters* are never overwritten. Stories that left the sprint in Jira are removed
   never shown in the window, on screen or in the log. *Disconnect* removes it.
 * When Jira cannot be reached (no internet, VPN, or your company blocks API tokens), the panel says
   why in plain words.
+* SurplyLive only **reads** from Jira. It never sends, changes or deletes anything there.
+
+**A read-only token (recommended).** At id.atlassian.com, Security, API tokens, choose *Create API
+token with scopes*, pick **Jira**, and select only these read scopes:
+
+| Scope | What SurplyLive reads with it |
+|---|---|
+| `read:board-scope:jira-software` | finding your board and its active sprint |
+| `read:sprint:jira-software` | the sprint and the stories in it |
+| `read:issue-details:jira` | each story's summary, status, points and dates |
+| `read:jql:jira` | needed by Jira for the list of stories in a sprint |
+| `read:board-scope.admin:jira-software` | which field holds your story points (read-only, despite "admin" in the name) |
+| `read:jira-work` | backup for finding the story points field |
+
+Tokens with scopes only work through api.atlassian.com; SurplyLive finds that route by itself (it
+asks your Jira site for its public cloud id) and remembers it. If *Connect* works but *Get stories*
+says Jira does not allow something, a scope is missing: make a new token with the full list.
 
 | Key | Website address | Icon |
 |---|---|---|

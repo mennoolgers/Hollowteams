@@ -30,16 +30,25 @@ ISSUES = [issue("SL-1", "Login page", 5, "Klaar", "done", "2026-12-01T14:00:00.0
 
 class FakeJira:
     """Answers like Jira Cloud. Records every request."""
-    def __init__(self, status=200, issues=ISSUES, page=2):
-        self.status, self.issues, self.page, self.requests = status, issues, page, []
+    def __init__(self, status=200, issues=ISSUES, page=2, scoped=False):
+        self.status, self.issues, self.page, self.requests, self.scoped = status, issues, page, [], scoped
 
     def __call__(self, req):
         self.requests.append(req)
         if self.status != 200:
             raise urllib.error.HTTPError(req.full_url, self.status, "no", {}, io.BytesIO(b""))
+        assert req.get_method() == "GET"                                    # SurplyLive only reads
         url = urllib.parse.urlsplit(req.full_url)
         q = dict(urllib.parse.parse_qsl(url.query))
         p = url.path
+        if self.scoped:                     # a token with scopes: only through api.atlassian.com
+            if url.netloc == "api.atlassian.com" and p.startswith("/ex/jira/abc-123/"):
+                p = p[len("/ex/jira/abc-123"):]
+            elif p == "/_edge/tenant_info":
+                assert not req.get_header("Authorization")                  # the cloud id is public
+                return io.BytesIO(b'{"cloudId": "abc-123"}')
+            else:
+                raise urllib.error.HTTPError(req.full_url, 401, "no", {}, io.BytesIO(b""))
         if p.endswith("/myself"):
             body = {"accountId": "x"}
         elif p == "/rest/agile/1.0/board":
@@ -121,6 +130,19 @@ class Client(unittest.TestCase):
             JiraClient(trial, FakeJira(status=401)).test()
         self.assertFalse(fresh.public()["hasToken"])
         self.assertFalse((Path(self.dir.name) / "other.json").exists())
+
+    def test_token_with_scopes_goes_through_api_atlassian_com(self):
+        fake = FakeJira(scoped=True)
+        trial = self.cfg.trial(token="scoped-token")
+        JiraClient(trial, fake).test()
+        self.assertEqual(trial.data["api_base"], "https://api.atlassian.com/ex/jira/abc-123")
+        self.assertNotIn("api_base", JiraConfig(self.cfg.path).data)       # a trial saves nothing
+        self.cfg.update(token="scoped-token")
+        self.cfg.data["api_base"] = trial.data["api_base"]
+        got = JiraClient(self.cfg, fake).fetch()
+        self.assertEqual(len(got["stories"]), 4)
+        later = [r.full_url for r in fake.requests[-3:]]
+        self.assertTrue(all(u.startswith("https://api.atlassian.com/ex/jira/abc-123/") for u in later))
 
     def test_token_stays_private(self):
         self.assertNotIn("secret", json.dumps(self.cfg.public()))

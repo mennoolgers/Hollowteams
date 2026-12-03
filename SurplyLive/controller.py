@@ -20,7 +20,7 @@ from jira import JiraClient, JiraConfig
 from timeline import Timelines
 from web import start_server
 
-VERSION = "5.5"
+VERSION = "5.5.1"
 
 
 def local_ip() -> str:
@@ -609,8 +609,12 @@ class Controller:
             op = body.get("op")
             if op == "save":                                # address, email, token: tested, then saved
                 fields = {"url": body.get("url"), "email": body.get("email"), "token": body.get("token") or None}
-                JiraClient(self.jira.trial(**fields)).test()
+                trial = self.jira.trial(**fields)
+                JiraClient(trial).test()
                 self.jira.update(**fields)
+                if trial.data.get("api_base"):              # a token with scopes: through api.atlassian.com
+                    self.jira.data["api_base"] = trial.data["api_base"]
+                    self.jira.save()
                 result = {"tested": True}
             elif op == "boards":
                 result = {"boards": JiraClient(self.jira).boards(body.get("name") or "")}

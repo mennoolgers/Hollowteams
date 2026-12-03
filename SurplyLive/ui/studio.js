@@ -674,7 +674,7 @@
     let h = "";
     if (!j.url || !j.hasToken || SP.jEdit) {
       h += '<p class="hint" style="margin-top:0">Get your stories straight from Jira. You need a personal API token, no admin rights: in Jira Cloud go to ' +
-        "id.atlassian.com, Security, API tokens, Create API token. People are never fetched.</p>";
+        "id.atlassian.com, Security, API tokens, Create API token. A read-only token with scopes is best: the scopes are listed in the README. People are never fetched, and nothing is ever sent to Jira.</p>";
       h += field("Jira address", '<input id="spJUrl" type="text" value="' + esc(SP.jUrl != null ? SP.jUrl : j.url || "") + '" placeholder="yourcompany.atlassian.net">');
       h += field("Your email (Jira Cloud)", '<input id="spJEmail" type="text" inputmode="email" autocomplete="email" value="' + esc(SP.jEmail != null ? SP.jEmail : j.email || "") + '" placeholder="Leave empty for Jira Server with a personal access token">');
       h += field("API token", '<input id="spJToken" type="password" autocomplete="off" value="' + esc(SP.jToken) + '" placeholder="' + (j.hasToken ? "Saved. Type a new one to replace it." : "Paste your API token here") + '">');
