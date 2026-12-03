@@ -552,7 +552,7 @@
   // Everything stays on this Mac (sprints.json). No Jira connection, no names of people.
   const SP = { sel: null, creating: false, tab: store.get("sprintTab", "paste"), text: "", file: "", result: null,
                mapping: {}, sprintName: "", replace: false, msg: "", err: "", vEdit: null, vText: "", vDetail: "",
-               jEdit: false, jBoards: null, jBoardName: "", jCheckin: store.get("jiraCheckin", true), jResult: null, jBusy: false, jUrl: null, jEmail: null, jToken: "" };
+               jEdit: false, jBoards: null, jBoardName: "", jCheckin: store.get("jiraCheckin", true), jResult: null, jBusy: false, jUrl: null, jEmail: null, jToken: "", jSteps: null };
   const WEATHER = { sunny: ["Sunny", "on track or ahead"], cloudy: ["Cloudy", "a little behind"], storm: ["Storm", "far behind"] };
   const WICON = {
     sunny: '<circle cx="12" cy="12" r="4.2" fill="#FFC861" stroke="none"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="#FFC861"/>',
@@ -568,7 +568,7 @@
     return JSON.stringify([d.sprints, d.active && [d.active.now, d.active.weather, d.active.checkins && d.active.checkins.length, d.active.stories,
       d.active.forecast && d.active.forecast.message, d.active.why, d.active.values, d.active.confidence], d.settings, d.on, d.full, d.view, d.moment, d.step, d.valueStep,
       SP.sel, SP.creating, SP.tab, SP.result, SP.msg, SP.err, SP.vEdit,
-      d.jira, SP.jEdit, SP.jBoards, SP.jResult, SP.jBusy]);
+      d.jira, SP.jEdit, SP.jBoards, SP.jResult, SP.jBusy, SP.jSteps]);
   }
 
   function chartSvg(a, mode) {
@@ -679,7 +679,10 @@
       h += field("Your email (Jira Cloud)", '<input id="spJEmail" type="text" inputmode="email" autocomplete="email" value="' + esc(SP.jEmail != null ? SP.jEmail : j.email || "") + '" placeholder="Leave empty for Jira Server with a personal access token">');
       h += field("API token", '<input id="spJToken" type="password" autocomplete="off" value="' + esc(SP.jToken) + '" placeholder="' + (j.hasToken ? "Saved. Type a new one to replace it." : "Paste your API token here") + '">');
       h += '<div class="row-btns"><button id="spJSave" class="btn2 small primary"' + (SP.jBusy ? " disabled" : "") + ">" + (SP.jBusy ? "Connecting…" : "Connect") + "</button>" +
+        '<button id="spJCheck" class="btn2 small"' + (SP.jBusy ? " disabled" : "") + ">Check the connection</button>" +
         (SP.jEdit ? '<button id="spJEditCancel" class="btn2 small">Cancel</button>' : "") + (j.url || j.hasToken ? '<button id="spJForget" class="btn2 small">Disconnect</button>' : "") + "</div>";
+      if (SP.jSteps) h += '<div class="sp-steps">' + SP.jSteps.map((st) => '<div class="' + (st.ok ? "ok" : "no") + '"><span>' + (st.ok ? "✓" : "✕") + "</span><div><b>" + esc(st.step) +
+        "</b><br>" + esc(st.detail) + "</div></div>").join("") + '<p class="hint">You can select and copy this list to share it: it never contains your token.</p></div>';
       h += '<p class="hint">The token stays on this Mac (jira.json, readable by you only). It is never shown on screen.</p>';
       return h;
     }
@@ -918,6 +921,13 @@
       if (!url) { SP.err = "Fill in your Jira address, like yourcompany.atlassian.net."; rerender(); return; }
       const j = await jira({ op: "save", url, email, token });
       if (j.ok) { SP.jEdit = false; SP.jBoards = null; SP.jUrl = SP.jEmail = null; SP.jToken = ""; SP.msg = "Connected to Jira."; }
+      rerender();
+    });
+    on("spJCheck", "click", async () => {
+      const url = $("spJUrl").value.trim(), email = $("spJEmail").value.trim(), token = $("spJToken").value.trim();
+      SP.jUrl = url; SP.jEmail = email; SP.jToken = token;
+      const j = await jira({ op: "diagnose", url, email, token });
+      SP.jSteps = j.ok ? j.steps : null;
       rerender();
     });
     on("spJEdit", "click", () => { SP.jEdit = true; rerender(); });

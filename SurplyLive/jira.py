@@ -32,6 +32,20 @@ POINT_NAMES = ("story points", "story point estimate", "story points estimate", 
 TIMEOUT = 20
 
 
+SSL_MESSAGE = ("A secure connection to Jira could not be made. Run update_mac.command once more, or ask IT "
+               "whether Jira can be reached from this Mac.")
+
+
+def _jira_message(err):
+    """Jira's own short explanation from an error answer (never longer than a line)."""
+    try:
+        body = json.loads(err.read().decode("utf-8", "replace") or "{}")
+    except Exception:  # noqa: BLE001
+        return ""
+    msg = body.get("message") or " ".join(body.get("errorMessages") or []) if isinstance(body, dict) else ""
+    return " ".join(str(msg or "").split())[:160]
+
+
 class JiraError(ValueError):
     """A problem with a plain message for the panel."""
 
@@ -105,12 +119,14 @@ class JiraConfig:
                 self.data.pop("points_field", None)
                 self.data.pop("board", None)
                 self.data.pop("api_base", None)
+                self.data.pop("api_auth", None)
             self.data["url"] = new
         if email is not None:
-            self.data["email"] = str(email).strip()
+            self.data["email"] = "".join(str(email).split())
         if token:                                               # empty: keep the saved token
-            self.data["token"] = str(token).strip()
+            self.data["token"] = "".join(str(token).split())   # tokens never have spaces: drop pasted ones
             self.data.pop("api_base", None)                     # a new token may be a different kind
+            self.data.pop("api_auth", None)
         if board is not None:
             self.data["board"] = board or None
             self.data.pop("points_field", None)
@@ -144,70 +160,134 @@ class JiraClient:
         if not d.get("url") or not d.get("token"):
             raise JiraError("Fill in the Jira address and the API token first.")
         base = d.get("api_base") or d["url"]
+        style = d.get("api_auth") or ("basic" if d.get("email") else "bearer")
         try:
-            return self._request(base, path, params)
+            return self._request(base, path, params, style)
         except urllib.error.HTTPError as e:
+            first = (e.code, _jira_message(e))
             if e.code in (401, 403) and d.get("email") and not base.startswith(GATEWAY):
                 gateway = self._gateway()                      # perhaps a token with scopes
                 if gateway:
-                    try:
-                        data = self._request(gateway, path, params)
-                    except urllib.error.HTTPError as e2:
-                        raise self._http_error(e2.code, scoped=True) from None
-                    except (urllib.error.URLError, OSError, ValueError):
-                        raise self._http_error(e.code) from None
-                    d["api_base"] = gateway
-                    self.cfg.remember()
-                    return data
-            raise self._http_error(e.code, scoped=base.startswith(GATEWAY)) from None
+                    last = first
+                    for try_style in ("basic", "bearer"):      # Atlassian's docs say basic; some need bearer
+                        try:
+                            data = self._request(gateway, path, params, try_style)
+                        except urllib.error.HTTPError as e2:
+                            last = (e2.code, _jira_message(e2))
+                            continue
+                        except (urllib.error.URLError, OSError, ValueError):
+                            break
+                        d["api_base"], d["api_auth"] = gateway, try_style
+                        self.cfg.remember()
+                        return data
+                    raise self._http_error(*last, scoped=True) from None
+            raise self._http_error(*first, scoped=base.startswith(GATEWAY)) from None
         except ssl.SSLError:
-            raise JiraError("A secure connection to Jira could not be made. Run update_mac.command once more, "
-                            "or ask IT whether Jira can be reached from this Mac.") from None
+            raise JiraError(SSL_MESSAGE) from None
         except (urllib.error.URLError, OSError) as e:
-            reason = getattr(e, "reason", e)
-            if isinstance(reason, ssl.SSLError):
-                raise JiraError("A secure connection to Jira could not be made. Run update_mac.command once more, "
-                                "or ask IT whether Jira can be reached from this Mac.") from None
+            if isinstance(getattr(e, "reason", e), ssl.SSLError):
+                raise JiraError(SSL_MESSAGE) from None
             raise JiraError(f"Could not reach Jira at {d['url']}. Check the address and the internet "
                             "(or the VPN).") from None
         except ValueError:
             raise JiraError("Jira sent something that is not readable. Is the address the Jira site itself?") from None
 
-    def _request(self, base, path, params=None, auth=True):
-        """One read (GET) request. SurplyLive never sends anything else to Jira."""
+    def _request(self, base, path, params=None, style="basic"):
+        """One read (GET) request. SurplyLive never sends anything else to Jira.
+        style: "basic" (email and token), "bearer" (the token alone) or None (no token: public)."""
         d = self.cfg.data
         url = base + path + ("?" + urllib.parse.urlencode(params) if params else "")
         req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "SurplyLive"}, method="GET")
-        if auth and d.get("email"):
-            pair = f"{d['email']}:{d['token']}".encode()
+        if style == "basic":
+            pair = f"{d.get('email', '')}:{d['token']}".encode()
             req.add_header("Authorization", "Basic " + base64.b64encode(pair).decode())
-        elif auth:
+        elif style == "bearer":
             req.add_header("Authorization", "Bearer " + d["token"])
         with self.opener(req) as resp:
             return json.loads(resp.read().decode("utf-8") or "{}")
 
-    def _gateway(self):
-        """api.atlassian.com/ex/jira/<cloud id> for this site, or None. The cloud id is public."""
+    def diagnose(self):
+        """Every step of the connection, one by one, in plain words: where it goes wrong. Never shows
+        the token; Jira's own short answer is included."""
+        d = self.cfg.data
+        steps = []
+
+        def add(name, ok, detail):
+            steps.append({"step": name, "ok": ok, "detail": detail})
+
+        def call(base, path, style, params=None):
+            try:
+                self._request(base, path, params, style)
+                return True, "works"
+            except urllib.error.HTTPError as e:
+                msg = _jira_message(e)
+                return False, f"Jira answered {e.code}" + (f": {msg}" if msg else "")
+            except Exception as e:  # noqa: BLE001
+                reason = getattr(e, "reason", e)
+                if isinstance(reason, ssl.SSLError) or isinstance(e, ssl.SSLError):
+                    return False, "no secure connection (certificates): " + type(reason).__name__
+                return False, f"could not reach it ({type(reason).__name__}: {str(reason)[:120]})"
+
+        url, email, token = d.get("url") or "", d.get("email") or "", d.get("token") or ""
+        add("Jira address", bool(url), url or "missing")
+        add("Email", bool(email) and "@" in email and " " not in email,
+            (email[:2] + "…@" + email.split("@")[-1]) if "@" in email else ("empty (only for Jira Server)" if not email else "does not look like an email"))
+        shape = f"{len(token)} characters"
+        if token.startswith("ATATT"):
+            shape += ", looks like an Atlassian API token"
+        elif token:
+            shape += ", does not start with ATATT like Atlassian API tokens do (is this the token itself, not its name?)"
+        if any(c.isspace() for c in token):
+            shape += ", contains a space or line break"
+        add("API token", bool(token) and not any(c.isspace() for c in token), shape if token else "missing")
+        if not url or not token:
+            return steps
         try:
-            info = self._request(self.cfg.data["url"], "/_edge/tenant_info", auth=False)
-            cloud_id = str(info.get("cloudId") or "").strip()
-        except Exception:  # noqa: BLE001 - not a Jira Cloud site, or not reachable: no gateway
-            return None
-        return GATEWAY + cloud_id if cloud_id and all(c.isalnum() or c == "-" for c in cloud_id) else None
+            info = self._request(url, "/_edge/tenant_info", style=None)
+            cloud_id = str(info.get("cloudId") or "")
+            add("Reach the Jira site", True, "Jira Cloud, cloud id found" if cloud_id else "reached (no cloud id: Jira Server?)")
+        except Exception as e:  # noqa: BLE001
+            cloud_id = ""
+            ok, detail = call(url, "/status", None)
+            add("Reach the Jira site", ok, detail if not ok else "reached (no cloud id: Jira Server?)")
+        gateway = GATEWAY + cloud_id if cloud_id else None
+        api = 3 if self.cloud else 2
+        tries = [("Site, email + token (classic token)", url, "basic" if email else "bearer")]
+        if gateway:
+            tries += [("api.atlassian.com, email + token (token with scopes)", gateway, "basic"),
+                      ("api.atlassian.com, token alone (token with scopes)", gateway, "bearer")]
+        for name, base, style in tries:
+            ok, detail = call(base, "/rest/agile/1.0/board", style, {"maxResults": 1})
+            add(name + ": boards", ok, detail)
+            if not ok:
+                ok2, detail2 = call(base, f"/rest/api/{api}/serverInfo", style)
+                add(name + ": basic Jira info", ok2, detail2)
+        return steps
 
     @staticmethod
-    def _http_error(code, scoped=False):
+    def _http_error(code, message="", scoped=False):
+        said = f" (Jira says: {message})" if message else ""
         if code == 401:
             return JiraError("Jira did not accept the email and token. Check both (Jira Cloud needs your email "
-                             "plus an API token)." + (" For a token with scopes, also check its scopes." if scoped else ""))
+                             "plus an API token)." + (" For a token with scopes, also check its scopes." if scoped else "") +
+                             said + " Press Check the connection to see each step.")
         if code == 403:
             return JiraError("The token works, but Jira does not allow this. " +
                              ("The token may be missing a scope (see the list in the README), or you cannot "
                               "see this board." if scoped else
-                              "Your company may have closed API access, or you cannot see this board."))
+                              "Your company may have closed API access, or you cannot see this board.") + said)
         if code == 404:
-            return JiraError("Jira could not find this. Check the address, or choose the board again.")
-        return JiraError(f"Jira answered with an error ({code}). Try again in a moment.")
+            return JiraError("Jira could not find this. Check the address, or choose the board again." + said)
+        return JiraError(f"Jira answered with an error ({code}). Try again in a moment." + said)
+
+    def _gateway(self):
+        """api.atlassian.com/ex/jira/<cloud id> for this site, or None. The cloud id is public."""
+        try:
+            info = self._request(self.cfg.data["url"], "/_edge/tenant_info", style=None)
+            cloud_id = str(info.get("cloudId") or "").strip()
+        except Exception:  # noqa: BLE001 - not a Jira Cloud site, or not reachable: no gateway
+            return None
+        return GATEWAY + cloud_id if cloud_id and all(c.isalnum() or c == "-" for c in cloud_id) else None
 
     def test(self):
         """Is the address and token right? Asks for one board: nothing about you is read."""

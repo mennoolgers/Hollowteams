@@ -30,8 +30,9 @@ ISSUES = [issue("SL-1", "Login page", 5, "Klaar", "done", "2026-12-01T14:00:00.0
 
 class FakeJira:
     """Answers like Jira Cloud. Records every request."""
-    def __init__(self, status=200, issues=ISSUES, page=2, scoped=False):
+    def __init__(self, status=200, issues=ISSUES, page=2, scoped=False, scoped_auth="Basic"):
         self.status, self.issues, self.page, self.requests, self.scoped = status, issues, page, [], scoped
+        self.scoped_auth = scoped_auth
 
     def __call__(self, req):
         self.requests.append(req)
@@ -43,13 +44,18 @@ class FakeJira:
         p = url.path
         if self.scoped:                     # a token with scopes: only through api.atlassian.com
             if url.netloc == "api.atlassian.com" and p.startswith("/ex/jira/abc-123/"):
+                if not (req.get_header("Authorization") or "").startswith(self.scoped_auth):
+                    raise urllib.error.HTTPError(req.full_url, 401, "no", {}, io.BytesIO(
+                        b'{"code": 401, "message": "Unauthorized; scope does not match"}'))
                 p = p[len("/ex/jira/abc-123"):]
             elif p == "/_edge/tenant_info":
                 assert not req.get_header("Authorization")                  # the cloud id is public
                 return io.BytesIO(b'{"cloudId": "abc-123"}')
             else:
                 raise urllib.error.HTTPError(req.full_url, 401, "no", {}, io.BytesIO(b""))
-        if p.endswith("/myself"):
+        if p.endswith("/serverInfo"):
+            body = {"version": "1001.0.0"}
+        elif p.endswith("/myself"):
             body = {"accountId": "x"}
         elif p == "/rest/agile/1.0/board":
             body = {"values": [{"id": 7, "name": "Team Rocket", "type": "scrum", "location": {"projectKey": "SL"}}]}
@@ -143,6 +149,27 @@ class Client(unittest.TestCase):
         self.assertEqual(len(got["stories"]), 4)
         later = [r.full_url for r in fake.requests[-3:]]
         self.assertTrue(all(u.startswith("https://api.atlassian.com/ex/jira/abc-123/") for u in later))
+
+    def test_bearer_when_basic_is_refused(self):
+        fake = FakeJira(scoped=True, scoped_auth="Bearer")
+        trial = self.cfg.trial(token="ATATTscoped")
+        JiraClient(trial, fake).test()
+        self.assertEqual(trial.data["api_auth"], "bearer")
+
+    def test_check_the_connection(self):
+        trial = self.cfg.trial(token="ATATTscoped")
+        steps = {s["step"]: s for s in JiraClient(trial, FakeJira(scoped=True)).diagnose()}
+        self.assertTrue(steps["API token"]["ok"])
+        self.assertTrue(steps["Reach the Jira site"]["ok"])
+        self.assertFalse(steps["Site, email + token (classic token): boards"]["ok"])
+        self.assertTrue(steps["api.atlassian.com, email + token (token with scopes): boards"]["ok"])
+        bad = {s["step"]: s for s in JiraClient(trial, FakeJira(scoped=True, scoped_auth="Nobody")).diagnose()}
+        self.assertIn("scope does not match", bad["api.atlassian.com, email + token (token with scopes): boards"]["detail"])
+        self.assertNotIn("ATATTscoped", json.dumps(list(bad.values())))
+        pasted = self.cfg.trial(token="ATATT3x abc\ndef ")                 # copied across a line break
+        self.assertEqual(pasted.data["token"], "ATATT3xabcdef")
+        odd = {s["step"]: s for s in JiraClient(self.cfg.trial(token="Token for SurplyLive"), FakeJira()).diagnose()}
+        self.assertIn("not its name", odd["API token"]["detail"])
 
     def test_token_stays_private(self):
         self.assertNotIn("secret", json.dumps(self.cfg.public()))

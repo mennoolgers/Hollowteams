@@ -504,3 +504,8 @@ body.remote-view .mac-only { display: none !important; }
 .sp-jira small { display: block; font-size: 11px; }
 .sp-boards { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; max-height: 240px; overflow: auto; }
 .sp-boards .btn2 { text-align: left; justify-content: flex-start; }
+.sp-steps { margin: 10px 0; padding: 10px 12px; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; background: rgba(0,0,0,.18); user-select: text; }
+.sp-steps > div { display: flex; gap: 10px; padding: 5px 0; font-size: 12.5px; line-height: 1.35; }
+.sp-steps span { font-weight: 700; width: 14px; flex: none; }
+.sp-steps .ok span { color: #4BD38A; }
+.sp-steps .no span { color: #F5A55A; }
