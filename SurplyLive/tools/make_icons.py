@@ -271,7 +271,8 @@ def main():
 
     # Spin the wheel: the top of a big wheel with a gold slice under the pointer
     for name, text in (("wheel", "Wheel"), ("wheel-spin", "Spin"), ("wheel-remove", "Winner off"),
-                       ("wheel-names", "Get names")):
+                       ("wheel-names", "Get names"), ("standup", "Stand-up"), ("standup-spin", "Spin"),
+                       ("standup-reset", "All back")):
         img = base(c)
         layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
         ld = ImageDraw.Draw(layer)
@@ -292,7 +293,14 @@ def main():
         img = Image.alpha_composite(img, layer)
         d = ImageDraw.Draw(img)
         d.polygon([(63 * k, 28 * k), (81 * k, 28 * k), (72 * k, 44 * k)], fill=(255, 200, 97), outline=white, width=2 * k)
-        if name == "wheel-spin":
+        if name == "standup":                  # the card that comes up
+            d.rounded_rectangle((90 * k, 8 * k, 134 * k, 46 * k), 6 * k, fill=rgb(c["deep"]), outline=white, width=2 * k)
+            for i, w in enumerate((30, 22, 26)):
+                d.rounded_rectangle((97 * k, (16 + i * 9) * k, (97 + w) * k, (20 + i * 9) * k), 2 * k, fill=white if i else rgb(c["accent"]))
+        if name == "standup-reset":
+            d.arc((90 * k, 8 * k, 128 * k, 46 * k), 30, 330, fill=rgb(c["accent"]), width=5 * k)
+            d.polygon([(124 * k, 4 * k), (132 * k, 18 * k), (117 * k, 16 * k)], fill=rgb(c["accent"]))
+        if name in ("wheel-spin", "standup-spin"):
             d.arc((88 * k, 10 * k, 126 * k, 48 * k), 200, 470, fill=white, width=5 * k)
             d.polygon([(118 * k, 8 * k), (128 * k, 20 * k), (114 * k, 22 * k)], fill=white)
         if name == "wheel-names":

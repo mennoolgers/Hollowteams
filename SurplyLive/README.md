@@ -104,6 +104,23 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
+## Stand-up wheel (version 5.7)
+
+A wheel with the people of the active sprint. When it stops on someone, their card comes up: what
+they work on, written by you before the session. No Jira and no points: a stand-up, not a score.
+
+* **Before the session:** Sprints panel, *Stand-up wheel*. Add each person with a first name, up to
+  three lines on what they work on and, if needed, what they need help with. Start a line with a
+  story key (like `SL-12 Login page`) and the key shows as a tag. *Same people as …* copies the names
+  from an earlier sprint (the cards start empty).
+* **During the stand-up:** *Show the wheel*, then *Spin*. The card follows the stop. Whoever had a turn
+  leaves the wheel, so the next spin picks someone else; the last person still gets a spin.
+  *Everyone back* puts them all on again.
+* **Stream Deck:** `/effect/standup` (show / hide), `/effect/standup/spin`, `/effect/standup/reset`.
+  Icons: `standup.png`, `standup-spin.png`, `standup-reset.png` in `stream-deck-icons`.
+
+The names and cards are stored with the sprint in sprints.json, on this Mac only.
+
 ## Jira connection (version 5.5.1)
 
 **Boards without sprints (5.6).** If your Jira board has no sprints yet (Kanban), make the sprint in

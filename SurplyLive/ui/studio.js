@@ -551,7 +551,7 @@
   // ---------------------------------------------------------------- EDIT: the Sprints panel (Road to success)
   // Everything stays on this Mac (sprints.json). No Jira connection, no names of people.
   const SP = { sel: null, creating: false, tab: store.get("sprintTab", "paste"), text: "", file: "", result: null,
-               mapping: {}, sprintName: "", replace: false, msg: "", err: "", vEdit: null, vText: "", vDetail: "",
+               mapping: {}, sprintName: "", replace: false, msg: "", err: "", vEdit: null, vText: "", vDetail: "", tEdit: null, tName: "", tItems: ["", "", ""], tNote: "",
                jEdit: false, jBoards: null, jBoardName: "", jCheckin: store.get("jiraCheckin", true), jResult: null, jBusy: false, jUrl: null, jEmail: null, jToken: "", jSteps: null };
   const WEATHER = { sunny: ["Sunny", "on track or ahead"], cloudy: ["Cloudy", "a little behind"], storm: ["Storm", "far behind"] };
   const WICON = {
@@ -567,7 +567,7 @@
     const d = S.sprint || {};
     return JSON.stringify([d.sprints, d.active && [d.active.now, d.active.weather, d.active.checkins && d.active.checkins.length, d.active.stories,
       d.active.forecast && d.active.forecast.message, d.active.why, d.active.values, d.active.confidence], d.settings, d.on, d.full, d.view, d.moment, d.step, d.valueStep,
-      SP.sel, SP.creating, SP.tab, SP.result, SP.msg, SP.err, SP.vEdit,
+      SP.sel, SP.creating, SP.tab, SP.result, SP.msg, SP.err, SP.vEdit, d.active && d.active.team, SP.tEdit, S.standup, (S.effects || []).filter((e) => e.name === "standup").map((e) => e.on),
       d.jira, SP.jEdit, SP.jBoards, SP.jResult, SP.jBusy, SP.jSteps]);
   }
 
@@ -749,6 +749,37 @@
     return h;
   }
 
+  // the stand-up wheel: who is in the sprint, and a card each, written before the session
+  function teamHtml(a, d) {
+    const team = a.team || [], su = S.standup || {}, on = has("standup") && S.effects.some((e) => e.name === "standup" && e.on);
+    let h = '<div class="grp">STAND-UP WHEEL</div><p class="hint" style="margin-top:0">Who is in this sprint (first names), and what each person works on. The wheel picks someone and shows their card. Nothing comes from Jira.</p>';
+    h += team.map((p) => '<div class="sp-value"><div><b>' + esc(p.name) + "</b>" +
+      ((p.items || []).length ? (p.items || []).map((x, i) => '<div class="muted small">' + (i + 1) + ". " + esc(x) + "</div>").join("") : '<div class="muted small">No card yet</div>') +
+      (p.note ? '<div class="small sp-help">Needs help with: ' + esc(p.note) + "</div>" : "") +
+      '</div><div class="sp-vbtns"><button class="btn2 small" data-spt="edit" data-id="' + esc(p.id) + '">Edit</button>' +
+      '<button class="btn2 small" data-spt="del" data-id="' + esc(p.id) + '" title="Remove">✕</button></div></div>').join("");
+    if (!team.length) {
+      const earlier = (d.sprints || []).filter((x) => x.id !== a.id && (x.team || 0) > 0);
+      if (earlier.length) h += '<div class="row-btns"><button class="btn2 small" id="spTCopy" data-from="' + esc(earlier[0].id) + '">Same people as ' + esc(earlier[0].name) + "</button></div>";
+    }
+    if (team.length < 16 || SP.tEdit) {
+      h += field(SP.tEdit ? "Change this person" : "Add a person", '<input id="spTName" type="text" maxlength="24" value="' + esc(SP.tName) + '" placeholder="First name">');
+      for (let i = 0; i < 3; i++) h += field(i === 0 ? "Working on (up to three lines; start with a story key like SL-12 to show it as a tag)" : "",
+        '<input id="spTItem' + i + '" data-spti="' + i + '" type="text" maxlength="90" value="' + esc(SP.tItems[i] || "") + '" placeholder="' + ["e.g. SL-12 Login with the company account", "e.g. Reviewing the search change", "optional"][i] + '">');
+      h += field("Needs help with (optional)", '<input id="spTNote" type="text" maxlength="90" value="' + esc(SP.tNote) + '" placeholder="e.g. Access to the test environment">');
+      h += '<div class="row-btns"><button id="spTSave" class="btn2 small primary">' + (SP.tEdit ? "Save" : "Add") + "</button>" +
+        (SP.tEdit ? '<button id="spTCancel" class="btn2 small">Cancel</button>' : "") + "</div>";
+    }
+    if (has("standup")) {
+      h += '<div class="row-btns"><button class="btn2 small' + (on ? " show-on" : "") + '" data-spsu="/effect/standup">' + (on ? "Hide the wheel" : "Show the wheel") + "</button>" +
+        '<button class="btn2 small primary" data-spsu="/effect/standup/spin"' + (su.spinning ? " disabled" : "") + ">Spin</button>" +
+        '<button class="btn2 small" data-spsu="/effect/standup/reset">Everyone back</button></div>';
+      if (on) h += '<p class="hint">' + (su.winner ? "On screen: " + esc(su.winner) + "'s card. " : "") + (su.count || 0) + " still to go.</p>";
+      h += '<p class="hint">Stream Deck: /effect/standup (show / hide), /effect/standup/spin, /effect/standup/reset.</p>';
+    }
+    return h;
+  }
+
   // a picture made small in the window before it is sent (at most 1200 px wide)
   function smallPicture(file) {
     return new Promise((resolve, reject) => {
@@ -838,6 +869,7 @@
       h += statsHtml(a.stats);
       h += confidenceHtml(a);
       h += valuesHtml(a);
+      h += teamHtml(a, d);
       // settings
       const st = d.settings || {};
       h += '<details class="sp-settings"><summary>Settings</summary>' +
@@ -957,6 +989,23 @@
     body.querySelectorAll("[data-spvote]").forEach((b) => b.addEventListener("click", async () => { await spPost("confidence", { vote: b.dataset.spvote }); rerender(); }));
     on("spConfClear", "click", () => askConfirm("Clear today's votes?", "Today's goal confidence round is removed. Earlier rounds stay.", "Clear", async () => {
       await spPost("confidence", { counts: [0, 0, 0, 0, 0] }); rerender(); }));
+    on("spTName", "input", (e) => { SP.tName = e.target.value; });
+    on("spTNote", "input", (e) => { SP.tNote = e.target.value; });
+    body.querySelectorAll("[data-spti]").forEach((inp) => inp.addEventListener("input", () => { SP.tItems[+inp.dataset.spti] = inp.value; }));
+    on("spTSave", "click", async () => {
+      if (!SP.tName.trim()) { SP.err = "Type a first name."; rerender(); return; }
+      const j = await spPost("team", { op: "save", id: SP.tEdit, name: SP.tName, items: SP.tItems, note: SP.tNote });
+      if (j.ok) { SP.msg = SP.tEdit ? "Saved." : SP.tName.trim() + " added."; SP.tEdit = null; SP.tName = ""; SP.tItems = ["", "", ""]; SP.tNote = ""; }
+      rerender();
+    });
+    on("spTCancel", "click", () => { SP.tEdit = null; SP.tName = ""; SP.tItems = ["", "", ""]; SP.tNote = ""; rerender(); });
+    on("spTCopy", "click", async (e) => { const j = await spPost("team", { op: "copy", from: e.currentTarget.dataset.from }); if (j.ok) SP.msg = "Names copied. Write their cards."; rerender(); });
+    body.querySelectorAll("[data-spt]").forEach((b) => b.addEventListener("click", async () => {
+      const id = b.dataset.id, p = ((S.sprint.active || {}).team || []).find((x) => x.id === id) || {};
+      if (b.dataset.spt === "edit") { SP.tEdit = id; SP.tName = p.name || ""; SP.tItems = [0, 1, 2].map((i) => (p.items || [])[i] || ""); SP.tNote = p.note || ""; rerender(); return; }
+      askConfirm("Remove " + (p.name || "this person") + "?", "Their card is removed from this sprint.", "Remove", async () => { await spPost("team", { op: "delete", id }); rerender(); });
+    }));
+    body.querySelectorAll("[data-spsu]").forEach((b) => b.addEventListener("click", () => press(b.dataset.spsu)));
     on("spVText", "input", (e) => { SP.vText = e.target.value; });
     on("spVDetail", "input", (e) => { SP.vDetail = e.target.value; });
     on("spVSave", "click", async () => {

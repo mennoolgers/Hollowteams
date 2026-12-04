@@ -20,7 +20,7 @@ from jira import JiraClient, JiraConfig
 from timeline import Timelines
 from web import start_server
 
-VERSION = "5.6"
+VERSION = "5.7"
 
 
 def local_ip() -> str:
@@ -508,6 +508,9 @@ class Controller:
     def push_sprint(self):
         """Hand the latest sprint numbers to the scene."""
         self._sprint_day = self.sprints.today()
+        if "standup" in self.effects.effects:                # the stand-up wheel: the active sprint's team
+            active = self.sprints.active()
+            self.effects.command("standup", "team", {"people": (active or {}).get("team") or []})
         if "sprint" in self.effects.effects:
             try:
                 self.effects.command("sprint", "data", {"payload": self.sprints.scene()})
@@ -658,6 +661,17 @@ class Controller:
                 result = {"card": st.value_image(vid, body.get("image") or "")}
             else:
                 raise KeyError("unknown value card action")
+        elif what == "team":                                # the stand-up wheel: people and their cards
+            op, pid = body.get("op"), body.get("id") or None
+            if op == "save":
+                result = {"person": st.team_save(body.get("name"), body.get("items") or [], body.get("note") or "", pid)}
+            elif op == "delete":
+                st.team_delete(pid)
+                result = {}
+            elif op == "copy":
+                result = {"count": st.team_copy(str(body.get("from") or ""))}
+            else:
+                raise KeyError("unknown team action")
         else:
             raise KeyError("unknown sprint action")
         self.push_sprint()
@@ -799,6 +813,8 @@ class Controller:
             data["guess"] = fx["guess"].summary()
         if "choice" in fx:
             data["choice"] = fx["choice"].summary()
+        if "standup" in fx:
+            data["standup"] = fx["standup"].summary()
         if "wheel" in fx:
             data["wheel"] = fx["wheel"].summary()
             data["wheel"]["namesNote"] = self.chat.names_note if self.chat is not None else ""

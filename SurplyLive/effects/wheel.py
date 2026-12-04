@@ -62,6 +62,7 @@ class Wheel(Effect):
     keep_on_reload = ("call", "chatters", "added", "tapped_out", "removed", "winners", "winner", "question",
                       "angle")
     title = "Spin the wheel"
+    min_pool = 2              # names needed before a spin
     kind = "toggle"
     layer = 72
 
@@ -137,7 +138,7 @@ class Wheel(Effect):
         try:
             self._pointer()
             count = len(self.eligible())
-            self._tag(f"{self.question.upper()}  ·  {count} {'PERSON' if count == 1 else 'PEOPLE'}")
+            self._tag(self._tag_text(count))
             dfont(int(34 * self.u), 700)
         except Exception:  # noqa: BLE001 - only a head start
             pass
@@ -192,7 +193,7 @@ class Wheel(Effect):
         if self._spin is not None:
             return
         pool = self.eligible()
-        if len(pool) < 2:
+        if len(pool) < self.min_pool:
             # not enough names yet: get them from Teams and spin as soon as they are in
             self.want_names = True
             self._pending_spin = now + 10
@@ -484,11 +485,18 @@ class Wheel(Effect):
         blend(frame, pointer, cx - pointer.shape[1] / 2, cy - r - 30 * u, min(1.0, level * 1.4))
         # the corner tag
         count = len(self.eligible())
-        tag = self._tag(f"{self.question.upper()}  ·  {count} {'PERSON' if count == 1 else 'PEOPLE'}"
-                        if count >= 2 or (count and self._pending_spin is None)
-                        else f"{self.question.upper()}  ·  WAITING FOR NAMES")
+        tag = self._tag(self._tag_text(count))
         blend(frame, tag, W - 24 * u - tag.shape[1], 22 * u, min(1.0, level * 1.4))   # top right: the logo has top left
-        # the winner
+        self._draw_winner(frame, now, cx, cy, r, level)
+        return frame
+
+    def _tag_text(self, count):
+        return (f"{self.question.upper()}  ·  {count} {'PERSON' if count == 1 else 'PEOPLE'}"
+                if count >= 2 or (count and self._pending_spin is None)
+                else f"{self.question.upper()}  ·  WAITING FOR NAMES")
+
+    def _draw_winner(self, frame, now, cx, cy, r, level):
+        u = self.u
         if self._won_at and self.winner and self._spin is None:
             name = self.everyone().get(self.winner, "")
             if name:
@@ -500,4 +508,3 @@ class Wheel(Effect):
                                         interpolation=cv2.INTER_LINEAR)
                 by = cy - r - 40 * u - banner.shape[0] + 20 * u
                 blend(frame, banner, cx - banner.shape[1] / 2, by, min(1.0, t * 2) * min(1.0, level * 1.4))
-        return frame

@@ -496,6 +496,7 @@ body.remote-view .mac-only { display: none !important; }
 .sp-value { display: flex; gap: 10px; justify-content: space-between; align-items: flex-start; padding: 10px 12px; margin-bottom: 8px;
   border: 1px solid rgba(255,255,255,.12); border-radius: 10px; background: rgba(255,255,255,.03); }
 .sp-value .sp-pic { color: #4BD38A; margin-top: 3px; }
+.sp-value .sp-help { color: #FFC44D; margin-top: 3px; }
 .sp-vbtns { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: 52%; }
 .sp-vbtns .btn2 { padding: 4px 8px; }
 /* Jira connection */

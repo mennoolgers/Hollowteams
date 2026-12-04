@@ -687,6 +687,57 @@ class SprintStore:
         return int(m[1]) if m else None
 
     # ---- value cards: what customers get, in their words
+    # ---- the stand-up wheel: who is in the sprint, and a card each, made before the session
+    def _team(self, sprint_id=None):
+        sprint = self.get(sprint_id) if sprint_id else self.active()
+        if sprint is None:
+            raise KeyError("no active sprint")
+        return sprint, sprint.setdefault("team", [])
+
+    def team_save(self, name, items=(), note="", person_id=None, sprint_id=None):
+        """A first name and up to three lines on what they work on (typed by you, before the session)."""
+        name = " ".join(str(name or "").split())[:24]
+        if not name:
+            raise ValueError("Type a first name.")
+        lines = [" ".join(str(x or "").split())[:90] for x in (items or [])]
+        lines = [x for x in lines if x][:3]
+        sprint, team = self._team(sprint_id)
+        with self.lock:
+            card = next((p for p in team if p["id"] == person_id), None) if person_id else None
+            if any(p["name"].lower() == name.lower() and p is not card for p in team):
+                raise ValueError(f"{name} is already in the team.")
+            if card is None:
+                if len(team) >= 16:
+                    raise ValueError("Sixteen people at most.")
+                card = {"id": uuid.uuid4().hex[:8]}
+                team.append(card)
+            card.update(name=name, items=lines, note=" ".join(str(note or "").split())[:90])
+            self._write()
+        return card
+
+    def team_delete(self, person_id, sprint_id=None):
+        sprint, team = self._team(sprint_id)
+        card = next((p for p in team if p["id"] == person_id), None)
+        if card is None:
+            raise KeyError(person_id)
+        with self.lock:
+            team.remove(card)
+            self._write()
+
+    def team_copy(self, from_id, sprint_id=None):
+        """The names from an earlier sprint (the cards start empty: what people do changes)."""
+        source = self.get(from_id)
+        if source is None:
+            raise KeyError(from_id)
+        sprint, team = self._team(sprint_id)
+        have = {p["name"].lower() for p in team}
+        with self.lock:
+            for p in source.get("team") or []:
+                if p["name"].lower() not in have and len(team) < 16:
+                    team.append({"id": uuid.uuid4().hex[:8], "name": p["name"], "items": [], "note": ""})
+            self._write()
+        return len(team)
+
     def _values(self, sprint_id=None):
         sprint = self.get(sprint_id) if sprint_id else self.active()
         if sprint is None:
@@ -921,6 +972,7 @@ class SprintStore:
         now = current(sprint, today, self.settings)
         return {**{k: sprint[k] for k in ("id", "name", "goal", "start", "end", "committed", "status")},
                 "why": sprint.get("why") or "", "values": sprint.get("values") or [],
+                "team": sprint.get("team") or [],
                 "confidence": (sprint.get("confidence") or [])[-8:],
                 "now": now, "weather": weather(sprint, today, self.settings),
                 "forecast": forecast(sprint, today, self.settings),
@@ -938,7 +990,7 @@ class SprintStore:
     def overview(self):
         return {"active": self.summary(), "settings": {k: v for k, v in self.settings.items()},
                 "sprints": [{**{k: s[k] for k in ("id", "name", "goal", "start", "end", "committed", "status", "created")},
-                             "why": s.get("why") or ""}
+                             "why": s.get("why") or "", "team": len(s.get("team") or [])}
                             for s in sorted(self.data["sprints"], key=lambda s: s["start"], reverse=True)]}
 
 
