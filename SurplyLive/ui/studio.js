@@ -752,7 +752,7 @@
   // the stand-up wheel: who is in the sprint, and a card each, written before the session
   function teamHtml(a, d) {
     const team = a.team || [], su = S.standup || {}, on = has("standup") && S.effects.some((e) => e.name === "standup" && e.on);
-    let h = '<div class="grp">STAND-UP WHEEL</div><p class="hint" style="margin-top:0">Who is in this sprint (first names), and what each person works on. The wheel picks someone and shows their card. Nothing comes from Jira.</p>';
+    let h = '<div class="grp">STAND-UP DECK</div><p class="hint" style="margin-top:0">Who is in this sprint (first names), and what each person works on. The deck shuffles, one card flips to a name, then flips again into their story card. Nothing comes from Jira.</p>';
     h += team.map((p) => '<div class="sp-value"><div><b>' + esc(p.name) + "</b>" +
       ((p.items || []).length ? (p.items || []).map((x, i) => '<div class="muted small">' + (i + 1) + ". " + esc(x) + "</div>").join("") : '<div class="muted small">No card yet</div>') +
       (p.note ? '<div class="small sp-help">Needs help with: ' + esc(p.note) + "</div>" : "") +
@@ -771,11 +771,11 @@
         (SP.tEdit ? '<button id="spTCancel" class="btn2 small">Cancel</button>' : "") + "</div>";
     }
     if (has("standup")) {
-      h += '<div class="row-btns"><button class="btn2 small' + (on ? " show-on" : "") + '" data-spsu="/effect/standup">' + (on ? "Hide the wheel" : "Show the wheel") + "</button>" +
-        '<button class="btn2 small primary" data-spsu="/effect/standup/spin"' + (su.spinning ? " disabled" : "") + ">Spin</button>" +
+      h += '<div class="row-btns"><button class="btn2 small' + (on ? " show-on" : "") + '" data-spsu="/effect/standup">' + (on ? "Hide the deck" : "Show the deck") + "</button>" +
+        '<button class="btn2 small primary" data-spsu="/effect/standup/spin"' + (su.spinning ? " disabled" : "") + ">Draw a card</button>" +
         '<button class="btn2 small" data-spsu="/effect/standup/reset">Everyone back</button></div>';
-      if (on) h += '<p class="hint">' + (su.winner ? "On screen: " + esc(su.winner) + "'s card. " : "") + (su.count || 0) + " still to go.</p>";
-      h += '<p class="hint">Stream Deck: /effect/standup (show / hide), /effect/standup/spin, /effect/standup/reset.</p>';
+      if (on) h += '<p class="hint">' + (su.winner ? "On screen: " + esc(su.winner) + "'s story card. " : "") + (su.count || 0) + " still to go.</p>";
+      h += '<p class="hint">Stream Deck: /effect/standup (show / hide), /effect/standup/spin (draw a card), /effect/standup/reset (everyone back).</p>';
     }
     return h;
   }

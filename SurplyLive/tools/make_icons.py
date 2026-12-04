@@ -271,8 +271,7 @@ def main():
 
     # Spin the wheel: the top of a big wheel with a gold slice under the pointer
     for name, text in (("wheel", "Wheel"), ("wheel-spin", "Spin"), ("wheel-remove", "Winner off"),
-                       ("wheel-names", "Get names"), ("standup", "Stand-up"), ("standup-spin", "Spin"),
-                       ("standup-reset", "All back")):
+                       ("wheel-names", "Get names")):
         img = base(c)
         layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
         ld = ImageDraw.Draw(layer)
@@ -293,14 +292,7 @@ def main():
         img = Image.alpha_composite(img, layer)
         d = ImageDraw.Draw(img)
         d.polygon([(63 * k, 28 * k), (81 * k, 28 * k), (72 * k, 44 * k)], fill=(255, 200, 97), outline=white, width=2 * k)
-        if name == "standup":                  # the card that comes up
-            d.rounded_rectangle((90 * k, 8 * k, 134 * k, 46 * k), 6 * k, fill=rgb(c["deep"]), outline=white, width=2 * k)
-            for i, w in enumerate((30, 22, 26)):
-                d.rounded_rectangle((97 * k, (16 + i * 9) * k, (97 + w) * k, (20 + i * 9) * k), 2 * k, fill=white if i else rgb(c["accent"]))
-        if name == "standup-reset":
-            d.arc((90 * k, 8 * k, 128 * k, 46 * k), 30, 330, fill=rgb(c["accent"]), width=5 * k)
-            d.polygon([(124 * k, 4 * k), (132 * k, 18 * k), (117 * k, 16 * k)], fill=rgb(c["accent"]))
-        if name in ("wheel-spin", "standup-spin"):
+        if name == "wheel-spin":
             d.arc((88 * k, 10 * k, 126 * k, 48 * k), 200, 470, fill=white, width=5 * k)
             d.polygon([(118 * k, 8 * k), (128 * k, 20 * k), (114 * k, 22 * k)], fill=white)
         if name == "wheel-names":
@@ -310,6 +302,29 @@ def main():
         if name == "wheel-remove":
             d.ellipse((96 * k, 8 * k, 130 * k, 42 * k), fill=(224, 122, 95), outline=white, width=2 * k)
             d.line((105 * k, 25 * k, 121 * k, 25 * k), fill=white, width=5 * k)
+        label(img, text, white); finish(img, name)
+
+    # Stand-up deck: a fan of face-down cards, one flipped to a name card
+    for name, text in (("standup", "Stand-up"), ("standup-spin", "Draw"), ("standup-reset", "All back")):
+        img = base(c)
+        acc = rgb(c["accent"])
+        for i in range(5):
+            card = Image.new("RGBA", (46 * k, 66 * k), (0, 0, 0, 0)); cd = ImageDraw.Draw(card)
+            cd.rounded_rectangle((k, k, 45 * k, 65 * k), 6 * k, fill=(16, 52, 90), outline=acc, width=2 * k)
+            cd.text((23 * k, 33 * k), "?", font=font(26, "Bold"), fill=acc, anchor="mm")
+            card = card.rotate(24 - i * 12, expand=True, resample=Image.BICUBIC)
+            img.alpha_composite(card, ((18 + i * 14) * k, (34 + abs(i - 2) * 3) * k))
+        d = ImageDraw.Draw(img)
+        if name == "standup":
+            d.rounded_rectangle((86 * k, 10 * k, 132 * k, 74 * k), 7 * k, fill=rgb(c["deep"]), outline=white, width=2 * k)
+            d.text((109 * k, 34 * k), "A", font=font(24, "Bold"), fill=white, anchor="mm")
+            d.rounded_rectangle((99 * k, 52 * k, 119 * k, 55 * k), k, fill=acc)
+        if name == "standup-spin":
+            d.arc((90 * k, 8 * k, 128 * k, 46 * k), 200, 470, fill=white, width=5 * k)
+            d.polygon([(118 * k, 6 * k), (128 * k, 18 * k), (114 * k, 20 * k)], fill=white)
+        if name == "standup-reset":
+            d.arc((90 * k, 8 * k, 128 * k, 46 * k), 30, 330, fill=acc, width=5 * k)
+            d.polygon([(124 * k, 4 * k), (132 * k, 18 * k), (117 * k, 16 * k)], fill=acc)
         label(img, text, white); finish(img, name)
 
     # Guess the number: a measuring tape with dots for guesses and a coral pin for the answer

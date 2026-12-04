@@ -104,20 +104,21 @@ show the latest question from the chat, show my next selected question, or hide 
 | Hide question | `http://127.0.0.1:8765/chat/hide` | `chat-hide.png` |
 | Latest question from the chat (not from your selection) | `http://127.0.0.1:8765/chat/question` | `chat-question.png` |
 
-## Stand-up wheel (version 5.7)
+## Stand-up deck (version 5.8)
 
-A wheel with the people of the active sprint. When it stops on someone, their card comes up: what
-they work on, written by you before the session. No Jira and no points: a stand-up, not a score.
+The people of the active sprint as a small deck of face-down cards in the bottom-right corner. Press
+*Draw a card*: the deck shuffles, one card flies out and flips over to show a name. Then it flips
+once more and grows into that person's story card, beside you: what they work on, written by you
+before the session. Your face stays free. No Jira and no points: a stand-up, not a score.
 
-* **Before the session:** Sprints panel, *Stand-up wheel*. Add each person with a first name, up to
+* **Before the session:** Sprints panel, *Stand-up deck*. Add each person with a first name, up to
   three lines on what they work on and, if needed, what they need help with. Start a line with a
   story key (like `SL-12 Login page`) and the key shows as a tag. *Same people as …* copies the names
   from an earlier sprint (the cards start empty).
-* **During the stand-up:** *Show the wheel*, then *Spin*. The card follows the stop. Whoever had a turn
-  leaves the wheel, so the next spin picks someone else; the last person still gets a spin.
-  *Everyone back* puts them all on again.
-* **Stream Deck:** `/effect/standup` (show / hide), `/effect/standup/spin`, `/effect/standup/reset`.
-  Icons: `standup.png`, `standup-spin.png`, `standup-reset.png` in `stream-deck-icons`.
+* **During the stand-up:** *Show the deck*, then *Draw a card*. Whoever had a turn leaves the deck;
+  the next draw sends the story card away and picks someone else. *Everyone back* puts them all in again.
+* **Stream Deck:** `/effect/standup` (show / hide), `/effect/standup/spin` (draw a card),
+  `/effect/standup/reset` (everyone back). Icons: `standup.png`, `standup-spin.png`, `standup-reset.png`.
 
 The names and cards are stored with the sprint in sprints.json, on this Mac only.
 

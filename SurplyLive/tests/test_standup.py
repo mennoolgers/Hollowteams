@@ -53,6 +53,7 @@ class Team(unittest.TestCase):
 @unittest.skipUnless(HAVE_CV, "OpenCV is not installed here (it is in the app's .venv)")
 class Drawing(unittest.TestCase):
     def test_everyone_gets_a_turn_and_a_card(self):
+        """The deck: shuffle, the name card flips, then the story card; each person once."""
         import numpy as np
         from effects.standup import Standup
         ctx = {"width": 1280, "height": 720, "fps": 30,
@@ -66,17 +67,17 @@ class Drawing(unittest.TestCase):
         fx.set(True, t, {})
         for _ in range(4):
             fx.handle("spin", t, {})
-            for _ in range(int(8.5 * 30)):
+            for _ in range(int(7 * 30)):
                 t0 = time.perf_counter()
                 out = fx.render(frame.copy(), t)
                 slow.append(time.perf_counter() - t0)
                 t += 1 / 30
-                if fx._spin is not None:
-                    time.sleep(0.001)
+                if fx._draw is not None:
+                    time.sleep(0.001)                                    # room for the cards drawn in the background
             seen.append(fx.summary()["winner"])
         self.assertEqual(sorted(seen[:3]), ["Anna", "Bo", "Cy"])         # each once, then nobody is left
         self.assertEqual(fx.summary()["count"], 0)
-        self.assertIn("EVERYONE HAD A TURN", fx._tag_text(0))
+        self.assertIn("EVERYONE HAD A TURN", fx._tag_text())
         self.assertNotEqual(int(out.mean()), 90)
         slow.sort()
         self.assertLess(slow[int(len(slow) * 0.95)], 0.025)
