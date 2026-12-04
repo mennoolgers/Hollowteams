@@ -775,7 +775,7 @@
         '<button class="btn2 small primary" data-spsu="/effect/standup/spin"' + (su.spinning ? " disabled" : "") + ">Draw a card</button>" +
         '<button class="btn2 small" data-spsu="/effect/standup/reset">Everyone back</button></div>';
       if (on) h += '<p class="hint">' + (su.winner ? "On screen: " + esc(su.winner) + "'s story card. " : "") + (su.count || 0) + " still to go.</p>";
-      h += '<p class="hint">Stream Deck: /effect/standup (show / hide), /effect/standup/spin (draw a card), /effect/standup/reset (everyone back).</p>';
+      h += '<p class="hint">Stream Deck: /sprint/standup (show / hide), /sprint/draw (draw a card), /sprint/everyone (everyone back). Icons: sprint-standup.png, sprint-draw.png and sprint-everyone.png in the stream-deck-icons folder.</p>';
     }
     return h;
   }
@@ -883,9 +883,13 @@
     }
     h += '<p class="hint">Stored on this Mac only (sprints.json). Scores are for the whole team: no names on screen.</p>';
     const keys = [["toggle", "Show / hide"], ["show", "Show (the road draws itself)"], ["hide", "Hide"], ["checkin", "Check-in moment"], ["next", "Next story"],
-      ["celebrate", "Celebrate"], ["gallery", "Gallery of sprints"], ["stats", "Team stats"], ["confidence", "Goal confidence vote"], ["value", "Value cards"], ["value?step=1", "Value cards, one per Next story press"], ["vote?n=4", "Add a confidence vote by hand (n = 1 to 5)"], ["jira", "Get the stories from Jira"], ["jira?checkin=1", "Get the stories from Jira and save the check-in"], ["fullscreen", "Full screen / beside you"], ["mode", "Burndown / burnup"], ["save", "Save today's check-in (from the stories)"]];
+      ["celebrate", "Celebrate"], ["gallery", "Gallery of sprints"], ["stats", "Team stats"], ["confidence", "Goal confidence vote"], ["value", "Value cards"], ["value?step=1", "Value cards, one per Next story press"], ["vote?n=4", "Add a confidence vote by hand (n = 1 to 5)"], ["jira", "Get the stories from Jira"], ["jira?checkin=1", "Get the stories from Jira and save the check-in"], ["fullscreen", "Full screen / beside you"], ["mode", "Burndown / burnup"], ["save", "Save today's check-in (from the stories)"],
+      ["standup", "Stand-up deck: show / hide"], ["draw", "Stand-up deck: draw a card"], ["everyone", "Stand-up deck: everyone back"]];
+    const icons = { toggle: "sprint", show: "sprint", checkin: "sprint-checkin", next: "sprint-next", celebrate: "sprint-celebrate", gallery: "sprint-gallery",
+      stats: "sprint-stats", confidence: "sprint-confidence", value: "sprint-value", "value?step=1": "sprint-value", jira: "sprint-jira", "jira?checkin=1": "sprint-jira",
+      fullscreen: "sprint-fullscreen", mode: "sprint-mode", save: "sprint-save", standup: "sprint-standup", draw: "sprint-draw", everyone: "sprint-everyone" };
     h += '<details class="sp-settings"><summary>Stream Deck keys</summary><p class="hint" style="margin-top:0">Stream Deck: System → Website, “Access in background” on. Icons are in the stream-deck-icons folder (sprint-….png).</p>' +
-      keys.map(([k, t]) => '<div class="sp-key"><span>' + esc(t) + "</span><code>http://127.0.0.1:" + (S.port || 8765) + "/sprint/" + k + "</code></div>").join("") + "</details>";
+      keys.map(([k, t]) => '<div class="sp-key"><span>' + esc(t) + (icons[k] ? ' <span class="muted small">· icon ' + icons[k] + ".png</span>" : "") + "</span><code>http://127.0.0.1:" + (S.port || 8765) + "/sprint/" + k + "</code></div>").join("") + "</details>";
     body.innerHTML = h;
     bindSprints(body, cur);
   }

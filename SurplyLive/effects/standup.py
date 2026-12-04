@@ -82,10 +82,10 @@ class Standup(Effect):
         self._lock = threading.Lock()
         self._version = 0
         # sizes (720p units)
-        self.back_w, self.back_h = int(104 * u), int(146 * u)
+        self.back_w, self.back_h = int(160 * u), int(224 * u)
         self.name_w, self.name_h = int(230 * u), int(322 * u)
         self.story_w = int(min(self.W * 0.36, 460 * u))
-        self.deck_x, self.deck_y = self.W - 120 * u, self.H - 112 * u     # centre of the deck
+        self.deck_x, self.deck_y = self.W - 180 * u, self.H - 150 * u     # centre of the deck
 
     # ---- who is in the deck
     def everyone(self) -> dict:
@@ -197,12 +197,12 @@ class Standup(Effect):
         img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(6 * u * s)))
         d = ImageDraw.Draw(img)
         x0, y0, x1, y1 = pad * s, pad * s, (pad + w) * s, (pad + h) * s
-        d.rounded_rectangle((x0, y0, x1, y1), 14 * u * s, fill=(*mix(deep, primary, 0.6), 255), outline=(*accent, 255), width=int(2 * u * s))
-        d.rounded_rectangle((x0 + 9 * u * s, y0 + 9 * u * s, x1 - 9 * u * s, y1 - 9 * u * s), 9 * u * s, outline=(*accent, 120), width=int(1.5 * u * s))
-        for i in range(-6, 12):                     # a light diagonal pattern
+        d.rounded_rectangle((x0, y0, x1, y1), 18 * u * s, fill=(*mix(deep, primary, 0.6), 255), outline=(*accent, 255), width=int(2 * u * s))
+        d.rounded_rectangle((x0 + 12 * u * s, y0 + 12 * u * s, x1 - 12 * u * s, y1 - 12 * u * s), 11 * u * s, outline=(*accent, 120), width=int(1.5 * u * s))
+        for i in range(-10, 14):                     # a light diagonal pattern
             xa = x0 + i * 16 * u * s
-            d.line((xa, y1 - 12 * u * s, xa + (h - 24) * u * s * 0.5, y0 + 12 * u * s), fill=(*accent, 22), width=int(2 * u * s))
-        d.text(((x0 + x1) / 2, (y0 + y1) / 2), "?", font=dfont(int(52 * u * s), 700), fill=(*accent, 235), anchor="mm")
+            d.line((xa, y1 - 12 * u * s, xa + (h - 24 * u) * s * 0.5, y0 + 12 * u * s), fill=(*accent, 22), width=int(2 * u * s))
+        d.text(((x0 + x1) / 2, (y0 + y1) / 2), "?", font=dfont(int(78 * u * s), 700), fill=(*accent, 235), anchor="mm")
         img = img.resize((W // s, H // s), Image.LANCZOS)
         self._static["back"] = to_array(img)
         return self._static["back"]
@@ -347,7 +347,7 @@ class Standup(Effect):
         out = []
         for i in range(n):
             f = (i - (n - 1) / 2)
-            out.append((self.deck_x + f * 14 * u, self.deck_y + abs(f) * 4 * u, f * 7.0))
+            out.append((self.deck_x + f * 20 * u, self.deck_y + abs(f) * 6 * u, f * 7.0))
         return out
 
     def render(self, frame, now):
@@ -363,9 +363,20 @@ class Standup(Effect):
             self._start(now)
         back = self._back()
         story_cx = W - 30 * u - self.story_w / 2
-        story_cy = H / 2 - 20 * u
+        story_cy = H / 2 - 40 * u
         dr = self._draw
         t = now - dr["t0"] if dr else None
+        # the deck sinks half out of view while a card is out (room for the cards), and rises to shuffle
+        if dr:
+            if t < 0.35:
+                sink = (1 - ease_out_cubic(t / 0.35)) if dr.get("prev") else 0.0
+            elif t < T_FLY + 0.25:
+                sink = 0.0
+            else:
+                sink = ease_in_out_cubic(min(1.0, (t - T_FLY - 0.25) / 0.6))
+        else:
+            sink = 1.0 if (self.winner and self._done_at) else 0.0
+        sink_px = sink * self.back_h * 0.55
         # the previous story card leaves to the right
         if dr and dr.get("prev") and t < AWAY:
             sp = self._sprites.get(("story", dr["prev"]))
@@ -382,12 +393,12 @@ class Standup(Effect):
                 p = t / SHUFFLE
                 side = -1 if i % 2 == 0 else 1
                 wave = math.sin(p * math.pi * 4 + i * 0.6) * (1 - abs(2 * p - 1) ** 3)
-                x += side * wave * 34 * u
-                y -= abs(wave) * 10 * u
+                x += side * wave * 56 * u
+                y -= abs(wave) * 16 * u
                 ang += side * wave * 10
             else:
                 ang += math.sin(now * 1.4 + i) * 0.8     # a calm breath while waiting
-            self._place(frame, back, x, y + drop, ang, opacity=alpha)
+            self._place(frame, back, x, y + drop + sink_px, ang, opacity=alpha)
         # the drawn card
         if dr:
             key = dr["key"]
@@ -395,7 +406,7 @@ class Standup(Effect):
             story_sp = self._sprites.get(("story", key))
             top = places[-1] if places else (self.deck_x, self.deck_y, 0)
             bw, bh = back.shape[1], back.shape[0]
-            ncx, ncy = story_cx, H / 2 - 10 * u
+            ncx, ncy = story_cx, H / 2 - 40 * u
             if T_FLY <= t < T_FLIP1:                     # flies out of the deck, growing
                 k = ease_in_out_cubic((t - T_FLY) / FLY)
                 arc = math.sin(k * math.pi) * 70 * u

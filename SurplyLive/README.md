@@ -117,8 +117,10 @@ before the session. Your face stays free. No Jira and no points: a stand-up, not
   from an earlier sprint (the cards start empty).
 * **During the stand-up:** *Show the deck*, then *Draw a card*. Whoever had a turn leaves the deck;
   the next draw sends the story card away and picks someone else. *Everyone back* puts them all in again.
-* **Stream Deck:** `/effect/standup` (show / hide), `/effect/standup/spin` (draw a card),
-  `/effect/standup/reset` (everyone back). Icons: `standup.png`, `standup-spin.png`, `standup-reset.png`.
+* **Stream Deck:** `/sprint/standup` (show / hide), `/sprint/draw` (draw a card), `/sprint/everyone`
+  (everyone back). Icons in `stream-deck-icons`: `sprint-standup.png`, `sprint-draw.png`,
+  `sprint-everyone.png`. (The older addresses `/effect/standup`, `/effect/standup/spin` and
+  `/effect/standup/reset` keep working.)
 
 The names and cards are stored with the sprint in sprints.json, on this Mac only.
 

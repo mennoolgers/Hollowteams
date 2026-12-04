@@ -20,7 +20,7 @@ from jira import JiraClient, JiraConfig
 from timeline import Timelines
 from web import start_server
 
-VERSION = "5.8"
+VERSION = "5.8.1"
 
 
 def local_ip() -> str:
@@ -523,6 +523,12 @@ class Controller:
     def sprint_action(self, action: str, options=None) -> dict:
         """The Stream Deck keys and the buttons in the window. Short answers, for the Stream Deck."""
         options = options or {}
+        if action in ("standup", "draw", "everyone"):      # the stand-up deck: /sprint/standup, /sprint/draw, /sprint/everyone
+            if "standup" not in self.effects.effects:
+                return {"ok": False, "error": "the stand-up deck is missing"}
+            self.push_sprint()                              # the newest team first
+            self.effects.command("standup", {"standup": "press", "draw": "spin", "everyone": "reset"}[action])
+            return {"ok": True, "standup": action}
         if "sprint" not in self.effects.effects:
             return {"ok": False, "error": "the Road to success effect is missing"}
         if action == "mode":

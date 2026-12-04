@@ -305,7 +305,7 @@ def main():
         label(img, text, white); finish(img, name)
 
     # Stand-up deck: a fan of face-down cards, one flipped to a name card
-    for name, text in (("standup", "Stand-up"), ("standup-spin", "Draw"), ("standup-reset", "All back")):
+    for name, text in (("sprint-standup", "Stand-up"), ("sprint-draw", "Draw"), ("sprint-everyone", "All back")):
         img = base(c)
         acc = rgb(c["accent"])
         for i in range(5):
@@ -315,14 +315,14 @@ def main():
             card = card.rotate(24 - i * 12, expand=True, resample=Image.BICUBIC)
             img.alpha_composite(card, ((18 + i * 14) * k, (34 + abs(i - 2) * 3) * k))
         d = ImageDraw.Draw(img)
-        if name == "standup":
+        if name == "sprint-standup":
             d.rounded_rectangle((86 * k, 10 * k, 132 * k, 74 * k), 7 * k, fill=rgb(c["deep"]), outline=white, width=2 * k)
             d.text((109 * k, 34 * k), "A", font=font(24, "Bold"), fill=white, anchor="mm")
             d.rounded_rectangle((99 * k, 52 * k, 119 * k, 55 * k), k, fill=acc)
-        if name == "standup-spin":
+        if name == "sprint-draw":
             d.arc((90 * k, 8 * k, 128 * k, 46 * k), 200, 470, fill=white, width=5 * k)
             d.polygon([(118 * k, 6 * k), (128 * k, 18 * k), (114 * k, 20 * k)], fill=white)
-        if name == "standup-reset":
+        if name == "sprint-everyone":
             d.arc((90 * k, 8 * k, 128 * k, 46 * k), 30, 330, fill=acc, width=5 * k)
             d.polygon([(124 * k, 4 * k), (132 * k, 18 * k), (117 * k, 16 * k)], fill=acc)
         label(img, text, white); finish(img, name)
